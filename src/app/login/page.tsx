@@ -156,6 +156,9 @@ export default function Login() {
             </span>
           </button>
           {msg && <p className="xs b8" style={{ color: "var(--tail)", textAlign: "center" }}>{msg}</p>}
+          <p className="xs mu" style={{ textAlign: "center", marginTop: 4 }}>
+            By continuing you agree to our <a href="/terms" style={{ color: "var(--p)" }}>Terms</a> and <a href="/privacy" style={{ color: "var(--p)" }}>Privacy policy</a>.
+          </p>
         </div>
       ) : (
         <form onSubmit={verify} className="w-full flex flex-col gap-3">

@@ -1,0 +1,53 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Privacy policy - PassPal" };
+
+const CONTACT = "musazerubbabel@gmail.com";
+const UPDATED = "20 October 2026";
+
+// Plain-language privacy policy (needed for Google sign-in, and for students).
+export default function Privacy() {
+  const H = ({ children }: { children: React.ReactNode }) => <h2 className="h2" style={{ marginTop: 22, marginBottom: 6 }}>{children}</h2>;
+  const P = ({ children }: { children: React.ReactNode }) => <p className="sm" style={{ lineHeight: 1.6, marginTop: 6 }}>{children}</p>;
+  return (
+    <main className="pgf" style={{ paddingBottom: 60 }}>
+      <Link href="/" className="sm b9" style={{ color: "var(--p)" }}>← PassPal</Link>
+      <h1 className="h1" style={{ marginTop: 14 }}>Privacy policy</h1>
+      <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated {UPDATED}</p>
+      <P>PassPal is a study app for university students. This page explains, in plain words, what we collect, why, and what you can do about it. We never sell your data.</P>
+
+      <H>What we collect</H>
+      <P><b>Your account:</b> your email address, and if you sign in with Google, your name and profile photo from Google. If you add a passkey, your device keeps the secret part; we only store a public key that can&apos;t be used to sign in on its own.</P>
+      <P><b>Your profile:</b> the name, username, school, department, level, courses and photo you choose to add.</P>
+      <P><b>Your studying:</b> notes and handouts you save or upload, quizzes and essay questions made for you, your answers and marks, chats with Kiki, study time, streaks and XP.</P>
+      <P><b>Things you share:</b> past questions you upload to the class library, tutor profiles, session requests, and study-buddy activity.</P>
+
+      <H>Why we use it</H>
+      <P>Only to run PassPal: to sign you in, make quizzes and mark essays from your notes, track your progress, and let you connect with study buddies and tutors.</P>
+
+      <H>Who can see it</H>
+      <P><b>Only you:</b> your handouts, quizzes, answers, essays and chats.</P>
+      <P><b>Other PassPal students:</b> past questions you share (with your first name), your tutor profile if you become a tutor, and your name, username, photo and streak for your study buddies and for tutors or students you book sessions with.</P>
+
+      <H>Services we use</H>
+      <P><b>Supabase</b> stores your account and data on servers in London, UK. <b>Vercel</b> hosts the website. <b>Anthropic</b> (the maker of Claude) runs the AI: when you make a quiz, mark an essay, upload a file or chat with Kiki, that text or file is sent to Anthropic to produce the result. Anthropic does not use it to train its models. <b>Google</b> handles &quot;Continue with Google&quot; if you choose it. <b>Resend</b> sends our sign-in emails.</P>
+
+      <H>Cookies and your device</H>
+      <P>We use cookies only to keep you signed in, and to remember whether you chose &quot;Keep me signed in&quot;. PassPal also keeps a few things on your device, like handouts for offline reading, your theme and an unfinished quiz. No advertising or tracking cookies.</P>
+
+      <H>Your choices</H>
+      <P>You can edit your profile at any time, delete handouts and past questions you uploaded, remove passkeys, and sign out of all devices from Settings. To get a copy of your data or have your account and data deleted, email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a> and we&apos;ll do it within 30 days.</P>
+
+      <H>Keeping data safe</H>
+      <P>Your data travels over encrypted connections, and the database only lets each student read their own private data. No system is perfect, so please don&apos;t upload anything you wouldn&apos;t want stored online.</P>
+
+      <H>Age</H>
+      <P>PassPal is for university students. If you are under 13, please don&apos;t use it.</P>
+
+      <H>Changes and contact</H>
+      <P>If this policy changes, we&apos;ll update the date above. Questions? Email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a>.</P>
+      <p className="xs mu" style={{ marginTop: 26 }}><Link href="/terms" style={{ color: "var(--p)" }}>Terms of use</Link></p>
+    </main>
+  );
+}
