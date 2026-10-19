@@ -1,0 +1,38 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+import RegisterSW from "@/components/RegisterSW";
+
+export const metadata: Metadata = {
+  title: "PassPal - Study smarter, pass your exams",
+  description: "Quizzes from your notes, essay marking, past questions, study buddies and tutors. With Kiki the parrot.",
+  manifest: "/manifest.json",
+  icons: { icon: "/favicon.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "PassPal" },
+};
+
+export const viewport: Viewport = {
+  width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#F2F5F8",
+};
+
+// Runs before the page paints, so the saved theme shows straight away with no white flash.
+const themeScript = `(function(){try{var s=localStorage,t=s.getItem('pp-theme')||'auto',a=s.getItem('pp-accent')||'green',h=document.documentElement;
+var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);h.dataset.theme=d?'dark':'light';h.dataset.accent=a;
+if(s.getItem('pp-motion'))h.dataset.motion='reduce';if(s.getItem('pp-text'))h.dataset.text='lg';}catch(e){}})();`;
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en" data-theme="light" data-accent="green" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" />
+      </head>
+      <body>
+        <div className="app">{children}</div>
+        <RegisterSW />
+      </body>
+    </html>
+  );
+}

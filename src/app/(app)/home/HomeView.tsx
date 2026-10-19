@@ -1,0 +1,147 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { Avatar, Kiki, KikiFace } from "@/components/Kiki";
+import { Bolt, Flame, Icon } from "@/components/Icon";
+import { bucket, ymd } from "@/lib/greetings";
+import { courseColor } from "@/lib/courses";
+
+type Props = {
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number;
+  days: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
+};
+const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
+
+export default function HomeView(p: Props) {
+  // Dates depend on the phone's clock, so they are worked out in the browser after the first render.
+  const [today, setToday] = useState("");
+  const [yesterday, setYesterday] = useState("");
+  const [hi, setHi] = useState("Hello");
+  const [resume, setResume] = useState<{ href: string; label: string } | null>(null);
+  useEffect(() => {
+    const n = new Date();
+    setToday(ymd(n));
+    setYesterday(ymd(new Date(n.getTime() - 86400000)));
+    setHi(HI[bucket(n.getHours())]);
+    try { const r = JSON.parse(localStorage.getItem("pp-resume") || "null"); if (r?.href) setResume(r); } catch {}
+  }, []);
+
+  const alive = !!today && (p.last === today || p.last === yesterday);
+  const streak = alive ? p.streak : 0;
+  const secs = p.days.find((d) => d.day === today)?.seconds ?? 0;
+  const mins = Math.floor(secs / 60);
+  const pct = Math.min(100, Math.round((mins / Math.max(1, p.goal)) * 100));
+  const done = new Set(p.days.filter((d) => d.seconds > 0).map((d) => d.day));
+  if (p.last) done.add(p.last);
+
+  // Monday to Sunday of the current week.
+  const week = (() => {
+    if (!today) return [] as string[];
+    const n = new Date(today + "T12:00:00");
+    const dow = (n.getDay() + 6) % 7;
+    return Array.from({ length: 7 }, (_, i) => ymd(new Date(n.getTime() + (i - dow) * 86400000)));
+  })();
+  const weekDone = week.filter((d) => done.has(d)).length;
+
+  const tiles: [string, string, string, string, string][] = [
+    ["/practice/generate", "target", "Make a quiz", "From your notes", "var(--p)"],
+    ["/practice/essay", "pencil", "Essay marking", "Kiki grades you", "var(--grape)"],
+    ["/library?tab=papers", "book", "Past questions", "Shared by the class", "var(--sky)"],
+    ["/tutors", "user", "Find a tutor", "Verified only", "var(--gold)"],
+  ];
+
+  return (
+    <main className="pg">
+      <div className="flex items-center justify-between" style={{ gap: 8 }}>
+        <Link href="/me" className="flex items-center gap-3" style={{ minWidth: 0 }}>
+          {p.avatar ? <Avatar url={p.avatar} name={p.name} size={46} /> : <KikiFace size={46} ring="var(--p)" />}
+          <div style={{ minWidth: 0 }}>
+            <p className="xs mu b8">{hi}</p>
+            <p className="h2" style={{ fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</p>
+          </div>
+        </Link>
+        <div className="flex gap-2">
+          <Link href="/me" className="pill" aria-label={`${streak} day streak`}><Flame muted={!streak} />{streak}</Link>
+          <Link href="/me" className="pill" aria-label={`${p.xp} XP`}><Bolt />{p.xp}</Link>
+        </div>
+      </div>
+
+      <div style={{ marginTop: 14, borderRadius: 28, background: "linear-gradient(160deg, var(--p), var(--pd))", color: "var(--onp)",
+        padding: "18px 18px 16px", position: "relative", overflow: "hidden", boxShadow: "0 5px 0 color-mix(in srgb, var(--pd) 70%, #000)" }}>
+        <div style={{ position: "absolute", right: -16, bottom: -6 }}><Kiki mood={pct >= 100 ? "cheer" : "wave"} size={128} /></div>
+        <p className="xs b9" style={{ opacity: 0.85 }}>Daily goal</p>
+        <p className="f" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.05, marginTop: 2 }}>
+          {pct >= 100 ? "Goal smashed!" : `${mins} of ${p.goal} min`}
+        </p>
+        <div className="bar" style={{ width: 170, marginTop: 12, background: "rgba(0,0,0,.18)" }}><i style={{ width: `${pct}%`, background: "#fff" }} /></div>
+        <Link href={resume?.href || "/practice/generate"} className="btn white sm2" style={{ width: 150, marginTop: 14, marginBottom: 2 }}>
+          {resume ? "Resume quiz" : mins > 0 ? "Keep going" : "Start practising"}
+        </Link>
+      </div>
+
+      <div className="card" style={{ marginTop: 14, padding: "12px 14px 14px", borderRadius: 24 }}>
+        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
+          <p className="h3" style={{ fontSize: 16 }}>This week</p>
+          <p className="xs mu b8">{weekDone ? `${weekDone} day${weekDone === 1 ? "" : "s"} strong` : "Start your week"}</p>
+        </div>
+        <div className="flex justify-between">
+          {week.map((d) => {
+            const ok = done.has(d), isT = d === today;
+            const letter = "SMTWTFS"[new Date(d + "T12:00:00").getDay()];
+            return (
+              <div key={d} className="flex flex-col items-center gap-1">
+                <span className="xs b8" style={{ color: isT ? "var(--p)" : "var(--muted)" }}>{letter}</span>
+                <div className="av" style={{ width: 34, height: 34, color: "#fff",
+                  background: ok ? "linear-gradient(180deg,#FFC83D,#FF9F1C)" : "var(--track)",
+                  border: isT && !ok ? "2.5px solid var(--p)" : undefined, boxShadow: ok ? "inset 0 -3px 0 rgba(0,0,0,.12)" : undefined }}>
+                  {ok ? <Icon name="check" size={18} sw={3.2} /> : isT ? <Flame size={18} /> : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <Link href="/buddies" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px" }}>
+        <div className="ico-t" style={{ background: "var(--grape)", color: "#fff" }}><Icon name="users" size={22} /></div>
+        <div style={{ flex: 1 }}>
+          <p className="h3" style={{ fontSize: 16 }}>Study buddies</p>
+          <p className="xs mu">{p.pending ? "Someone wants to study with you" : "Keep each other's streaks alive"}</p>
+        </div>
+        {p.pending > 0 && <span className="av b9 xs" style={{ width: 24, height: 24, background: "var(--tail)", color: "#fff" }}>{p.pending}</span>}
+        <Icon name="chev" size={18} sw={3} className="fa" />
+      </Link>
+
+      <h2 className="h2" style={{ margin: "18px 0 10px" }}>Practice</h2>
+      <div className="grid grid-cols-2 gap-3">
+        {tiles.map(([href, ic, t, s, col]) => (
+          <Link key={t} href={href} className="card" style={{ padding: 14, minHeight: 112 }}>
+            <div className="ico-t" style={{ background: col, color: col === "var(--gold)" ? "var(--ink-on-gold)" : "#fff" }}><Icon name={ic} size={22} /></div>
+            <p className="h3" style={{ marginTop: 12 }}>{t}</p>
+            <p className="xs mu" style={{ marginTop: 2 }}>{s}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div className="flex items-baseline justify-between" style={{ margin: "18px 0 10px" }}>
+        <h2 className="h2">Your courses</h2>
+        <Link href="/me/courses" className="sm b9" style={{ color: "var(--p)" }}>See all</Link>
+      </div>
+      {p.courses.length === 0 ? (
+        <Link href="/me/courses" className="card flat flex items-center gap-3" style={{ padding: 14, borderStyle: "dashed" }}>
+          <Icon name="plus" size={20} sw={3} className="mu" /><p className="mu sm b8">Add your courses to see readiness here</p>
+        </Link>
+      ) : (
+        <div className="flex gap-3 noscroll" style={{ overflowX: "auto", margin: "0 -20px", padding: "0 20px 6px" }}>
+          {p.courses.map((c, i) => (
+            <Link key={c.id} href={`/me/courses/${c.id}`} className="card" style={{ width: 128, flex: "none", padding: 12 }}>
+              <p className="xs b8 mu">{c.code}</p>
+              <p className="f" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>{c.pct}%</p>
+              <div className="bar thin" style={{ marginTop: 8 }}><i style={{ width: `${c.pct}%`, background: courseColor(i) }} /></div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}

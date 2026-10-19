@@ -1,0 +1,56 @@
+# PassPal
+
+A study app for Nigerian university students, built as an installable website (a PWA): quizzes from your own notes, essay marking, Kiki the parrot study buddy, a shared past-questions library, study buddies and tutors.
+
+## Going live: the checklist
+
+Do these in order. Each step says where to click.
+
+### 1. Supabase (the database and logins)
+
+1. Open your PassPal project at supabase.com. If it says **Paused**, click **Restore**.
+2. **SQL Editor → New query**: paste everything in `supabase/migrations/004_v2_extras.sql`, then click **Run**. (001 to 003 are already on your database. Only run them if you ever start a brand new project.)
+3. **Authentication → URL Configuration**:
+   - Site URL: your live address (for example `https://passpal.vercel.app`). Use `http://localhost:3000` while testing on your computer.
+   - Redirect URLs: add `http://localhost:3000/**` and `https://YOUR-LIVE-ADDRESS/**`.
+4. **Authentication → Emails → Templates**: in both **Magic Link** and **Confirm signup**, add this line so students also get a 6-digit code (needed for the installed app on iPhones):
+   `Your PassPal code is {{ .Token }}`
+5. Supabase's built-in email sender only sends about 2 emails an hour. Before real students join, set up free custom SMTP (Resend is a good choice) under **Project Settings → Authentication → SMTP**.
+
+### 2. Anthropic (Kiki's brain)
+
+1. At console.anthropic.com, buy about **$5** of credit and turn **auto-reload off**. Your Claude Pro subscription does not cover this; it is separate.
+2. **API Keys → Create key**. Copy it. It starts with `sk-ant-`. Never share it or put it in GitHub.
+
+PassPal uses **Claude Haiku 5.5**, the cheapest current model. With $5 you get thousands of quizzes, chats and markings.
+
+### 3. Run it on your computer (optional)
+
+```
+npm install
+copy .env.example .env.local      (then fill in the three values)
+npm run dev
+```
+
+Open http://localhost:3000.
+
+### 4. Put it online with Vercel (free)
+
+1. Push this folder to a private GitHub repository.
+2. At vercel.com: **Add New → Project** → import the repository.
+3. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `ANTHROPIC_API_KEY`.
+4. Click **Deploy**. The function region is already set to London (next to the database) in `vercel.json`.
+5. Put the Vercel address into Supabase's Site URL and Redirect URLs (step 1.3).
+
+`vercel.json` also pings the database every 3 days, so the free Supabase project doesn't pause.
+
+### 5. Install it on a phone
+
+Open the live address in Chrome (Android) or Safari (iPhone) → **Add to Home screen**.
+
+## Admin jobs
+
+- **Verify a tutor**: in the Supabase SQL Editor, run
+  `update tutors set verification_status = 'verified' where id = 'THEIR-USER-ID';`
+  (Find the id under Authentication → Users.)
+- **Redraw Kiki or the icons**: `npm run kiki`, then `npm run icons`.
