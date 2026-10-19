@@ -21,7 +21,13 @@ where p.id = auth.uid()
   or exists (select 1 from public.friendships f where (f.requester = auth.uid() and f.addressee = p.id) or (f.addressee = auth.uid() and f.requester = p.id))
   or exists (select 1 from public.tutors t where t.id = p.id)
   or exists (select 1 from public.bookings b where (b.student_id = auth.uid() and b.tutor_id = p.id) or (b.tutor_id = auth.uid() and b.student_id = p.id));
+-- Only signed-in students may read it (Supabase otherwise lets logged-out visitors read new views too).
+revoke all on public.public_profiles from anon, public;
 grant select on public.public_profiles to authenticated;
+
+-- Same for the username lookup used by "Add a buddy".
+revoke execute on function public.find_profile(text) from anon, public;
+grant execute on function public.find_profile(text) to authenticated;
 
 -- 4. Let people remove their own avatar file.
 drop policy if exists "avatars own delete" on storage.objects;
