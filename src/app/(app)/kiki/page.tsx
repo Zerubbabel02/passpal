@@ -135,7 +135,7 @@ export default function KikiTab() {
   ];
 
   return (
-    <main style={{ position: "relative", minHeight: "100dvh", paddingBottom: 190, isolation: "isolate" }}>
+    <main style={{ position: "relative", minHeight: "100dvh", paddingBottom: 190, isolation: "isolate", overflowX: "clip" }}>
       <div className="kbg" /><div className="kglow" />
       <svg className="stars" width="100%" height="520" aria-hidden>
         {STARS.map(([x, y, r], i) => <circle key={i} cx={`${x}%`} cy={`${y}%`} r={r} fill="#fff" opacity={0.5} />)}

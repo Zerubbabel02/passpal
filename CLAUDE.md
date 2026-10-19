@@ -41,7 +41,7 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ANTHROPI
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
 - Fonts load with a `<link>` tag (next/font/google fails offline).
 - Free Supabase projects pause after about a week idle (the cron in `vercel.json` pings `/api/keepalive`).
-- Magic links redirect to localhost until Supabase Site URL and Redirect URLs are set. The installed iPhone app needs the 6-digit code (the email templates must include `{{ .Token }}`).
+- Magic links redirect to localhost until Supabase Site URL and Redirect URLs are set. The installed iPhone app needs the emailed code (8 digits here; the email templates include `{{ .Token }}`).
 - Vercel request bodies max out around 4.5 MB: uploads are capped at 4 MB and photos are shrunk in the browser.
 - Page files may only export the page (plus Next's special exports). Shared constants go in `src/lib`.
 - In Git Bash, prefix commands that pass URL paths like `/login` with `MSYS_NO_PATHCONV=1`.

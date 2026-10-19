@@ -2,6 +2,15 @@
 
 A study app for Nigerian university students, built as an installable website (a PWA): quizzes from your own notes, essay marking, Kiki the parrot study buddy, a shared past-questions library, study buddies and tutors.
 
+## Where things stand (20 Oct 2026)
+
+- **Live:** https://passpal-v2.vercel.app (Vercel project `passpal-v2`). The old v1 is still at passpal-amber.vercel.app.
+- **Done:** migration 004 is applied (including a security fix to `public_profiles`); Supabase now trusts the new address and localhost; login emails include the 8-digit code; Resend SMTP was already set up.
+- **To do:** add the Anthropic API key in Vercel (Settings → Environment Variables → `ANTHROPIC_API_KEY`), then redeploy. When happy, point students to the new address (or move the old domain to `passpal-v2`).
+- **Test accounts** (for checking screens): `passpal.tester@example.com` and `passpal.tester2@example.com`. Delete them under Supabase → Authentication → Users when no longer needed.
+
+The checklist below is for setting up from scratch (for example, a brand new Supabase project).
+
 ## Going live: the checklist
 
 Do these in order. Each step says where to click.
@@ -13,7 +22,7 @@ Do these in order. Each step says where to click.
 3. **Authentication → URL Configuration**:
    - Site URL: your live address (for example `https://passpal.vercel.app`). Use `http://localhost:3000` while testing on your computer.
    - Redirect URLs: add `http://localhost:3000/**` and `https://YOUR-LIVE-ADDRESS/**`.
-4. **Authentication → Emails → Templates**: in both **Magic Link** and **Confirm signup**, add this line so students also get a 6-digit code (needed for the installed app on iPhones):
+4. **Authentication → Emails → Templates**: in both **Magic Link** and **Confirm signup**, add this line so students also get a sign-in code (needed for the installed app on iPhones):
    `Your PassPal code is {{ .Token }}`
 5. Supabase's built-in email sender only sends about 2 emails an hour. Before real students join, set up free custom SMTP (Resend is a good choice) under **Project Settings → Authentication → SMTP**.
 

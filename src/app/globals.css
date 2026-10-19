@@ -34,6 +34,9 @@ html[data-theme=dark][data-accent=rose] { --p: #FF6FA3; --pd: #D44880; }
   --color-pt: var(--pt); --color-gold: var(--gold); --color-tail: var(--tail); --color-grape: var(--grape); --color-sky: var(--sky);
 }
 
+/* Everything below is in the "components" layer, so Tailwind helpers like flex or gap-3 can override it. */
+@layer components {
+
 /* ---------- Base ---------- */
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { background: var(--bg); color: var(--text); }
@@ -43,7 +46,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 a { color: inherit; text-decoration: none; }
 .f, h1, h2, h3 { font-family: Fredoka, Nunito, sans-serif; }
-.app { max-width: 480px; margin: 0 auto; min-height: 100dvh; position: relative; }
+.app { max-width: 480px; margin: 0 auto; min-height: 100dvh; position: relative; overflow-x: clip; }
 .pg { padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px 120px; }
 .pgf { padding: calc(env(safe-area-inset-top, 0px) + 16px) 20px 40px; min-height: 100dvh; }
 
@@ -180,3 +183,5 @@ html[data-theme=dark] .stars { opacity: 1; }
 html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=reduce] *:after { animation: none !important; transition: none !important; }
 
 .noscroll { scrollbar-width: none; } .noscroll::-webkit-scrollbar { display: none; }
+
+} /* end @layer components */

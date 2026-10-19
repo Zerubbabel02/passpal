@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Kiki } from "@/components/Kiki";
 
-// Email sign-in: a magic link, or the 6-digit code from the same email.
-// The code matters for the installed app: on iPhones a link opens in Safari, not the app.
+// Email sign-in: a magic link, or the code from the same email.
+// The code (8 digits on this project) matters for the installed app: on iPhones a link opens in Safari, not the app.
 export default function Login() {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -42,7 +42,7 @@ export default function Login() {
       <Kiki mood={sent ? "cheer" : "happy"} size={150} />
       <h1 className="h1" style={{ marginTop: 12, textAlign: "center" }}>{sent ? "Check your email" : "Sign in to PassPal"}</h1>
       <p className="mu" style={{ margin: "6px 0 22px", textAlign: "center", maxWidth: 320 }}>
-        {sent ? <>We sent a link to <b className="fx">{email}</b>. Tap it, or type the 6-digit code from the email below.</> : "No password to remember. We'll email you a sign-in link."}
+        {sent ? <>We sent a link to <b className="fx">{email}</b>. Tap it, or type the code from the email below.</> : "No password to remember. We'll email you a sign-in link."}
       </p>
       {!sent ? (
         <form onSubmit={send} className="w-full flex flex-col gap-3">
@@ -53,7 +53,7 @@ export default function Login() {
       ) : (
         <form onSubmit={verify} className="w-full flex flex-col gap-3">
           <input className="inp f" style={{ textAlign: "center", fontSize: 24, letterSpacing: 8 }} inputMode="numeric" autoComplete="one-time-code"
-            maxLength={8} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+            maxLength={10} placeholder="12345678" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
           {msg && <p className="xs" style={{ color: "var(--tail)" }}>{msg}</p>}
           <button className="btn" disabled={code.length < 6 || st === "checking"}>{st === "checking" ? "Checking..." : "Continue"}</button>
           <button type="button" className="btn sec" onClick={() => { setSt("idle"); setCode(""); setMsg(""); }}>Use a different email</button>

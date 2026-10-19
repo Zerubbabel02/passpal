@@ -129,9 +129,9 @@ export default function Buddies() {
 
       <div className="card flex items-center gap-3" style={{ padding: 14, background: "color-mix(in srgb, var(--grape) 10%, var(--card))", borderColor: "color-mix(in srgb, var(--grape) 40%, var(--cb))" }}>
         <Kiki mood="cheer" size={64} />
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <p className="xs mu b8">Friends add you with</p>
-          <p className="f" style={{ fontSize: 20, fontWeight: 700 }}>{myUser ? `@${myUser}` : "..."}</p>
+          <p className="f" style={{ fontSize: 20, fontWeight: 700, overflowWrap: "anywhere" }}>{myUser ? `@${myUser}` : "..."}</p>
           {received > 0 && <p className="xs b8" style={{ color: "var(--grape)" }}>You got {received} cheer{received === 1 ? "" : "s"} this month</p>}
         </div>
         <button className="chip" onClick={copyName}>{copied ? "Copied" : "Copy"}</button>

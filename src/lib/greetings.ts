@@ -31,6 +31,16 @@ export function pickGreeting(c: GCtx): { line: string; sub: string } {
   const ls = typeof window !== "undefined" ? window.localStorage : null;
   const today = new Date().toDateString();
 
+  // Keep the same greeting for the rest of this visit (same day, time of day and tone), so switching tabs
+  // doesn't reshuffle it and a once-a-day message isn't used up by a second render.
+  const ss = typeof window !== "undefined" ? window.sessionStorage : null;
+  const memoKey = `${today}|${b}|${c.tone}|${c.name}|${c.exam?.days ?? ""}`;
+  try {
+    const m = JSON.parse(ss?.getItem("pp-g-now") || "null");
+    if (m?.key === memoKey) return m.g;
+  } catch {}
+  const remember = (g: { line: string; sub: string }) => { try { ss?.setItem("pp-g-now", JSON.stringify({ key: memoKey, g })); } catch {} return g; };
+
   // Context overrides, in priority order. Each shows at most once per day.
   const rules: { key: string; ok: boolean; line: string; sub: string }[] = [
     { key: "exam", ok: !!c.exam && c.exam.days >= 0 && c.exam.days <= 7,
@@ -46,7 +56,7 @@ export function pickGreeting(c: GCtx): { line: string; sub: string } {
     if (!r.ok) continue;
     if (ls && ls.getItem("pp-g-" + r.key) === today) continue;
     try { ls?.setItem("pp-g-" + r.key, today); } catch {}
-    return { line: fill(r.line, c), sub: r.sub };
+    return remember({ line: fill(r.line, c), sub: r.sub });
   }
 
   // Otherwise a fresh line from the tone pool, never one of the last five.
@@ -56,7 +66,7 @@ export function pickGreeting(c: GCtx): { line: string; sub: string } {
   const fresh = pool.filter((x) => !last.includes(x));
   const line = rnd(fresh.length ? fresh : pool);
   try { ls?.setItem("pp-g-last", JSON.stringify([line, ...last].slice(0, 5))); } catch {}
-  return { line: fill(line, c), sub: rnd(subs[b]) };
+  return remember({ line: fill(line, c), sub: rnd(subs[b]) });
 }
 
 export const ymd = (d: Date) => d.toLocaleDateString("en-CA");

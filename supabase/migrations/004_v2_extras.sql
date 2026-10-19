@@ -21,8 +21,11 @@ where p.id = auth.uid()
   or exists (select 1 from public.friendships f where (f.requester = auth.uid() and f.addressee = p.id) or (f.addressee = auth.uid() and f.requester = p.id))
   or exists (select 1 from public.tutors t where t.id = p.id)
   or exists (select 1 from public.bookings b where (b.student_id = auth.uid() and b.tutor_id = p.id) or (b.tutor_id = auth.uid() and b.student_id = p.id));
--- Only signed-in students may read it (Supabase otherwise lets logged-out visitors read new views too).
-revoke all on public.public_profiles from anon, public;
+-- SECURITY FIX: Supabase gives new views full insert/update/delete rights to everyone, and this view runs
+-- as its owner (who skips RLS), so anyone could edit or delete other people's profiles through it.
+-- Now only signed-in students can read it, and nobody can write through it.
+alter view public.public_profiles set (security_barrier = true);
+revoke all on public.public_profiles from anon, authenticated, public;
 grant select on public.public_profiles to authenticated;
 
 -- Same for the username lookup used by "Add a buddy".

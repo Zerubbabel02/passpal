@@ -8,7 +8,7 @@ import { Avatar } from "@/components/Kiki";
 import { PageHead } from "@/components/Sheet";
 import { TYPE, timeAgo, saveOffline, forgetOffline } from "@/lib/library";
 
-type Item = { title: string; text: string; code?: string | null; courseId?: string | null; year?: string | null; type: string; by?: string | null; own: boolean; at: string };
+type Item = { title: string; text: string; code?: string | null; courseId?: string | null; year?: string | null; type: string; by?: string | null; byName?: string | null; own: boolean; at: string };
 type More = { id: string; title: string };
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 
@@ -32,7 +32,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       let item: Item | null = null;
       if (kk === "p") {
         const { data } = await sb.from("library_items").select("title,content,year,item_type,uploader_name,uploaded_by,created_at,course_id,courses(code)").eq("id", id).maybeSingle();
-        if (data) item = { title: data.title, text: data.content ?? "", year: data.year, type: data.item_type || "past_question", by: data.uploaded_by === user?.id ? "you" : data.uploader_name,
+        if (data) item = { title: data.title, text: data.content ?? "", year: data.year, type: data.item_type || "past_question", by: data.uploaded_by === user?.id ? "you" : data.uploader_name, byName: data.uploader_name,
           own: data.uploaded_by === user?.id, code: one(data.courses as { code: string } | { code: string }[] | null)?.code, courseId: data.course_id, at: data.created_at };
       } else {
         const { data } = await sb.from("handouts").select("title,extracted_text,created_at,course_id,courses(code)").eq("id", id).maybeSingle();
@@ -82,7 +82,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
         </div>
         <h1 className="h1" style={{ fontSize: 28, marginTop: 10 }}>{it.title}</h1>
         <div className="flex items-center gap-2" style={{ marginTop: 8 }}>
-          <Avatar name={it.by || "?"} size={22} bg="var(--grape)" />
+          {k === "p" && <Avatar name={it.byName || "?"} size={22} bg="var(--grape)" />}
           <p className="xs mu b8">{k === "p" ? `Shared by ${it.by || "a classmate"}, ` : "Saved "}{timeAgo(it.at)} · {words.toLocaleString()} words</p>
         </div>
         {copied && <p className="xs b8" style={{ color: "var(--p)", marginTop: 6 }}>Link copied</p>}
