@@ -5,6 +5,7 @@ import { Avatar, Kiki, KikiFace } from "@/components/Kiki";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import { bucket, ymd } from "@/lib/greetings";
 import { courseColor } from "@/lib/courses";
+import PasskeyTip from "./PasskeyTip";
 
 type Props = {
   name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number;
@@ -101,6 +102,8 @@ export default function HomeView(p: Props) {
           })}
         </div>
       </div>
+
+      <PasskeyTip />
 
       <Link href="/buddies" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px" }}>
         <div className="ico-t" style={{ background: "var(--grape)", color: "#fff" }}><Icon name="users" size={22} /></div>

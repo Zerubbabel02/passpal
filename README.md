@@ -4,7 +4,9 @@ A study app for Nigerian university students, built as an installable website (a
 
 ## Where things stand (20 Oct 2026)
 
-- **Live:** https://passpal-v2.vercel.app (Vercel project `passpal-v2`). The old v1 is still at passpal-amber.vercel.app.
+- **Live:** https://passpal-app.vercel.app (Vercel project `passpal-v2`; passpal-v2.vercel.app redirects there). The old v1 is still at passpal-amber.vercel.app.
+- **Sign-in options:** Google, passkeys (fingerprint/face, only on passpal-app.vercel.app), email link, and the 8-digit email code. "Keep me signed in on this device" is on by default (off = signed out after 2 hours without use); students manage passkeys and "sign out of all devices" under Profile → Settings → Sign-in & security.
+- **Google sign-in** turns on by itself once the Google client ID/secret are saved in Supabase (Authentication → Sign In / Providers → Google). The Google redirect URI is `https://xaktmsusidtwvlydnjmb.supabase.co/auth/v1/callback`.
 - **Done:** migration 004 is applied (including a security fix to `public_profiles`); Supabase now trusts the new address and localhost; login emails include the 8-digit code; Resend SMTP was already set up.
 - **To do:** add the Anthropic API key in Vercel (Settings → Environment Variables → `ANTHROPIC_API_KEY`), then redeploy. When happy, point students to the new address (or move the old domain to `passpal-v2`).
 - **Test accounts** (for checking screens): `passpal.tester@example.com` and `passpal.tester2@example.com`. Delete them under Supabase → Authentication → Users when no longer needed.

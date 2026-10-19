@@ -49,7 +49,22 @@ const P: Record<string, string> = {
   text: '<path d="M5 6.5V5h14v1.5M12 5v14M9 19h6"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
   grad: '<path d="M2.5 9.5L12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.5c3 2.5 8 2.5 11 0v-4.5M21.5 9.5v5"/>',
+  fingerprint: '<path d="M6.8 5.6A8 8 0 0120 12v1.5"/><path d="M4 9.5A8 8 0 004 12c0 2 .5 3.8 1.3 5.4"/><path d="M8.3 19.7A11.5 11.5 0 017.5 12a4.5 4.5 0 019 0c0 1.2 0 2.4-.2 3.5"/><path d="M12 11.5c0 3.5.6 6.4 2 8.9"/><path d="M15.8 19.4c.4-1 .7-2.1.9-3.2"/>',
+  key: '<circle cx="8" cy="15" r="4.5"/><path d="M11.2 11.8L20 3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
+  phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
 };
+
+// Google's multi-colour "G", as required on "Continue with Google" buttons.
+export function GoogleG({ size = 20 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 48 48" width={size} height={size} style={{ flex: "none" }} aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z" />
+      <path fill="#FBBC05" d="M10.6 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.2z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.2 1.5-5 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z" />
+    </svg>
+  );
+}
 
 export function Icon({ name, size = 22, sw = 2.3, className, style }: { name: string; size?: number; sw?: number; className?: string; style?: CSSProperties }) {
   if (name === "flame") return <Flame size={size} />;

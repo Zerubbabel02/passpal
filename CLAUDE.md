@@ -37,6 +37,14 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ANTHROPI
 - Offline: `public/sw.js` serves pages network-first and falls back to `/offline`, which lists handouts saved in localStorage (`pp-saved`).
 - AI calls: Haiku 5.5 with `effort` low (medium for marking). Haiku 4.5 rejects `effort`, so `effort()` omits it for that model. Keep `parseJson()` as the fallback after structured outputs.
 
+## Sign-in
+- Methods: Google OAuth (PKCE), Supabase native passkeys (`signInWithPasskey`, `registerPasskey`, `auth.passkey.*`, plus conditional-UI autofill on the email box), email magic link, 8-digit email OTP. The login page reads `/auth/v1/settings` to show Google/passkey buttons only when enabled.
+- Passkeys are bound to RP id `passpal-app.vercel.app` (Supabase `webauthn_rp_id`), so they only work on that host (`NEXT_PUBLIC_PASSKEY_HOST`). Moving to a custom domain later needs related-origin requests or re-registration.
+- "Keep me signed in": @supabase/ssr forces 400-day cookies, so `src/lib/remember.ts` gives auth cookies a rolling 2-hour lifetime when the `pp-remember=0` cookie is set (session-only cookies survive on phones). Applied in the browser client, the server client (incl. `/auth/callback`) and `proxy.ts`; the proxy re-sends pp-remember as an HTTP cookie (Safari caps script cookies at 7 days). `OwnerGuard` wipes local data when a different user signs in on the device.
+- PKCE: `appendPkceFlowIdToRedirects` is on; `/auth/callback` passes `sb_flow_id` to exchangeCodeForSession. Expired email links arrive as ?error=...&error_code=otp_expired.
+- Settings "Sign out" is `scope: "local"`; "Sign out of all devices" (global) is on `/me/security`.
+- Migration 005: `handle_new_user` copies Google `full_name`/`avatar_url` into profiles and retries with a longer username on a clash.
+
 ## Lessons already learned
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
 - Fonts load with a `<link>` tag (next/font/google fails offline).

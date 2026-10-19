@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Icon } from "@/components/Icon";
 import { PageHead, BottomSheet } from "@/components/Sheet";
+import { clearLocalData } from "@/lib/signout";
 
 type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null;
   reminder_on: boolean | null; kiki_tone: string | null; greetings_on: boolean | null; sound_on: boolean | null };
@@ -31,11 +32,9 @@ export default function Settings() {
     await sb.from("profiles").update(patch).eq("id", uid);
   }
   async function signOut() {
-    await sb.auth.signOut();
-    try {
-      if ("caches" in window) for (const k of await caches.keys()) await caches.delete(k);
-      ["pp-saved", "pp-resume", "pp-chat-since"].forEach((k) => localStorage.removeItem(k));
-    } catch {}
+    // Only this device: staying signed in elsewhere is the point. "Sign out of all devices" lives in Sign-in & security.
+    await sb.auth.signOut({ scope: "local" });
+    await clearLocalData();
     location.href = "/";
   }
 
@@ -83,6 +82,7 @@ export default function Settings() {
       <Group title="Account">{[
         <Row key="e" ic="mail" col="var(--sky)" label="Email" value={p.email ?? ""} />,
         <Row key="u" ic="user" col="var(--p)" label="Username" value={p.username ? `@${p.username}` : "Set one"} href="/me/edit" />,
+        <Row key="sec" ic="fingerprint" col="var(--grape)" label="Sign-in & security" value="Passkeys" href="/me/security" />,
         <Row key="o" ic="refresh" col="var(--grape)" label="Redo setup" href="/onboarding" />,
         <Row key="x" ic="logout" col="var(--tail)" label="Sign out" onClick={signOut} danger />,
       ]}</Group>
