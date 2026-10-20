@@ -3,13 +3,19 @@ import { useEffect, useState } from "react";
 import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { readOffline, type Saved } from "@/lib/library";
+import { clearLocalData } from "@/lib/signout";
 
-// Shown by the service worker when there's no connection (blueprint p.23). Saved handouts still open.
+// Shown by the service worker when there's no connection (blueprint p.23). Saved handouts still open, but only
+// while someone is signed in on this phone: once the sign-in has run out, the last student's handouts are wiped
+// instead of shown to whoever picks the phone up next.
 export default function Offline() {
   const [saved, setSaved] = useState<Saved[]>([]);
   const [open, setOpen] = useState<Saved | null>(null);
   const [showList, setShowList] = useState(false);
-  useEffect(() => { setSaved(readOffline()); }, []);
+  useEffect(() => {
+    if (!/(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie)) { clearLocalData({ keepCaches: true }); return; }
+    setSaved(readOffline());
+  }, []);
 
   if (open) return (
     <main className="pgf flex flex-col gap-3">

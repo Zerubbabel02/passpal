@@ -60,7 +60,7 @@ Return the total marks, a breakdown with one entry per marking-guide point (poin
   }).select("id").single();
   if (error) return fail(error.message, 500);
 
-  await recordPractice(supabase, user.id, {
+  await recordPractice(user.id, {
     key: `essay:${sub.id}`, xp: 10 + Math.round((20 * marks) / max), seconds: Number(seconds) || 0, day, kind: "essay", text: `scored ${marks}/${max} on an essay`, courseId: q.course_id ?? null,
   });
   return NextResponse.json({ submissionId: sub.id });

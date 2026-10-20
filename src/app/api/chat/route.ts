@@ -59,6 +59,6 @@ If asked to quiz the student, ask one question at a time and wait for their answ
   const dayStart = new Date(`${d}T00:00:00+01:00`).toISOString(); // Nigeria time (UTC+1)
   const { count } = await supabase.from("chat_messages").select("id", { count: "exact", head: true })
     .eq("user_id", user.id).eq("role", "assistant").gte("created_at", dayStart);
-  if ((count ?? 0) >= 3) await recordPractice(supabase, user.id, { key: `chat:${d}`, xp: 5, seconds: 180, day: d, kind: "chat", text: "studied with Kiki", courseId: courseId || null });
+  if ((count ?? 0) >= 3) await recordPractice(user.id, { key: `chat:${d}`, xp: 5, seconds: 180, day: d, kind: "chat", text: "studied with Kiki", courseId: courseId || null });
   return NextResponse.json({ reply });
 }

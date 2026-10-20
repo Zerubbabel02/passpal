@@ -75,10 +75,9 @@ type Result = { userId: string | null; error: unknown };
 
 // Sign in with a passkey. `conditional` = offer it in the email box's autofill instead of a pop-up.
 export async function signInWithPasskeyHere(sb: SupabaseClient, opts: { conditional?: boolean; signal?: AbortSignal } = {}): Promise<Result> {
-  const attempt = async (only: string | null): Promise<Result & { quick?: boolean }> => {
+  const attempt = async (only: string | null): Promise<Result> => {
     const { data: start, error } = await sb.auth.passkey.startAuthentication();
     if (error || !start) return { userId: null, error };
-    const began = Date.now();
     let cred: PublicKeyCredential | null = null;
     try {
       cred = (await navigator.credentials.get({
@@ -87,7 +86,7 @@ export async function signInWithPasskeyHere(sb: SupabaseClient, opts: { conditio
         signal: opts.signal,
       })) as PublicKeyCredential | null;
     } catch (e) {
-      return { userId: null, error: e, quick: Date.now() - began < 1500 };
+      return { userId: null, error: e };
     }
     if (!cred) return { userId: null, error: new Error("NotAllowedError: no credential") };
     const { data, error: vErr } = await sb.auth.passkey.verifyAuthentication({
@@ -101,12 +100,9 @@ export async function signInWithPasskeyHere(sb: SupabaseClient, opts: { conditio
   const only = opts.conditional ? null : savedCredential();
   const first = await attempt(only);
   // The remembered passkey may have been removed, belong to someone else on a shared phone, or be rejected by
-  // the server: after any failure with it, forget it so the next try offers every PassPal passkey. If the
-  // phone refused at once (it doesn't have that passkey), try again straight away with the full list.
-  if (first.error && only && !opts.signal?.aborted) {
-    forgetCredential();
-    if (first.quick) return attempt(null);
-  }
+  // the server: after any failure with it, forget it so the next tap offers every PassPal passkey. (No automatic
+  // second prompt: a quick cancel looks the same as "not on this phone", and a pop-up nobody asked for is worse.)
+  if (first.error && only && !opts.signal?.aborted) forgetCredential();
   return first;
 }
 

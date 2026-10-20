@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     if ((r.selected_answer ?? "").trim().toUpperCase() === correctLetterOf(q.options, q.correct_answer)) score++;
   }
 
-  const r = await recordPractice(supabase, user.id, {
+  const r = await recordPractice(user.id, {
     key: `quiz:${attemptId}`, xp: score * 4 + 10, seconds: Number(seconds) || 0, day, kind: "quiz", text: `scored ${score}/${a.total} on a quiz`,
     courseId: (Array.isArray(a.cbt_sets) ? a.cbt_sets[0] : a.cbt_sets as { course_id: string | null } | null)?.course_id ?? null,
   });

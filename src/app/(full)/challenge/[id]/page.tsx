@@ -11,7 +11,8 @@ import { buzz } from "@/lib/sound";
 
 type Q = { idx: number; question_text: string | null; options: Record<string, string> | null; my_answer: string | null; correct: boolean | null; right_answer: string | null; explanation: string | null };
 type C = {
-  id: string; qtype: string; title: string | null; n: number; status: string; expires_at: string; winner: string | null; bonus?: boolean; i_am: string;
+  id: string; qtype: string; title: string | null; n: number; status: string; expires_at: string; winner: string | null; i_am: string;
+  bonus?: boolean; earned?: number | null; // what the server really paid: the winner's +20, and your XP for playing
   me: { id: string; started?: boolean; done: boolean; score: number | null; ms: number | null };
   them: { id: string; name: string; avatar_url: string | null; done: boolean; answered: number; score: number | null };
   questions: Q[];
@@ -47,6 +48,8 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
   const chRef = useRef<ReturnType<typeof channel> | null>(null);
   const joined = useRef(false);
   const phaseRef = useRef<Phase>("loading");
+  const alive = useRef(true); // false once the student has left this page
+  const tickRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const started = useRef(0);
   const right = useRef(0);
 
@@ -69,6 +72,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
     const wantLive = new URLSearchParams(location.search).get("live") === "1";
     let cancelled = false;
     let rt: ReturnType<typeof channel> | null = null;
+    alive.current = true;
     (async () => {
       const ch = await load();
       if (!ch || cancelled) return;
@@ -78,8 +82,10 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
       else {
         const first = ch.questions.findIndex((q) => q.my_answer == null);
         setI(first < 0 ? ch.questions.length - 1 : first);
-        setLive(wantLive);
-        to(wantLive ? "lobby" : "start");
+        // A live link only opens the lobby if a race can still happen: not if you'd already started (page reloaded
+        // mid-race) or the other player has already finished. Then you just carry on with your turn.
+        setLive(wantLive && !ch.them.done);
+        to(wantLive && !ch.me.started && !ch.them.done ? "lobby" : "start");
       }
       // Live channel: presence (who's here, on which screen), the start signal, progress and "finished".
       await liveAuth(sb);
@@ -103,10 +109,17 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
         setThem((t) => ({ ...t, answered: Number(p.answered) || 0, right: Number(p.right) || 0 }));
       });
       r.on("broadcast", { event: "done" }, () => { setThem((t) => ({ ...t, done: true })); load(); });
+      r.on("broadcast", { event: "declined" }, async () => {
+        if (phaseRef.current === "play") { finishTurn(); return; } // keep the answers given so far
+        const x = await load();
+        if (x && x.status !== "open" && !x.me.done) to("gone");
+      });
       r.subscribe((s) => { if (s === "SUBSCRIBED") { joined.current = true; announce(); } });
     })();
     return () => {
       cancelled = true;
+      alive.current = false;
+      clearTimeout(tickRef.current);
       joined.current = false;
       if (rt) sb.removeChannel(rt);
       if (chRef.current === rt) chRef.current = null;
@@ -140,17 +153,18 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
     setLive(true);
     to("countdown");
     const tick = () => {
-      if (phaseRef.current !== "countdown") return;
+      if (!alive.current || phaseRef.current !== "countdown") return;
       const left = Math.ceil((at - Date.now()) / 1000);
       if (left <= 0) { startPlay(); return; }
       setCount(left);
-      setTimeout(tick, 200);
+      tickRef.current = setTimeout(tick, 200);
     };
     tick();
   }
 
   async function startPlay() {
-    if (!["start", "lobby", "countdown"].includes(phaseRef.current)) return;
+    // Never start the clock for someone who has already left the page.
+    if (!alive.current || !["start", "lobby", "countdown"].includes(phaseRef.current)) return;
     started.current = Date.now();
     to("play");
     await fetchQuestions();
@@ -163,6 +177,9 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
     if (error || !data) { setErr("Couldn't load the questions. Check your connection and try again."); return; }
     const ch = data as C;
     keep(ch);
+    // Declined or ran out of time just before you started (or you finished in another tab).
+    if (ch.me.done) { to("results"); return; }
+    if (ch.status !== "open") { to("gone"); return; }
     right.current = ch.questions.filter((q) => q.correct).length;
     const first = ch.questions.findIndex((q) => q.my_answer == null);
     setI(first < 0 ? ch.questions.length - 1 : first);
@@ -175,7 +192,12 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
     // The server times each answer itself; p_ms is ignored.
     const { data, error } = await sb.rpc("challenge_answer", { p_id: id, p_idx: q.idx, p_answer: val, p_ms: 0 });
     setBusy(false);
-    if (error) { setErr(error.message.includes("finished") ? "This challenge has ended." : "Couldn't send your answer. Check your connection and try again."); return; }
+    if (error) {
+      // The other player declined or the 12 hours ran out mid-game: save the turn played so far and show it.
+      if (/finished/.test(error.message)) { finishTurn(); return; }
+      setErr("Couldn't send your answer. Check your connection and try again.");
+      return;
+    }
     const r = data as { correct: boolean; right_answer: string; explanation: string };
     if (r.correct) right.current += 1;
     buzz(r.correct ? 15 : 40);
@@ -190,14 +212,21 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
     if (!c) return;
     setFb(null); setPick(""); setErr("");
     if (i + 1 < c.questions.length) { setI(i + 1); return; }
+    await finishTurn();
+  }
+
+  // Ends this player's turn (normally after the last question; also when the challenge ended mid-game).
+  async function finishTurn() {
     setBusy(true);
     const res = await fetch("/api/challenge/finish", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, day: ymd(new Date()), seconds: Math.round((Date.now() - (started.current || Date.now())) / 1000) }) });
-    const d = await res.json().catch(() => null);
+      body: JSON.stringify({ id, day: ymd(new Date()), seconds: Math.round((Date.now() - (started.current || Date.now())) / 1000) }) }).catch(() => null);
+    const d = res ? await res.json().catch(() => null) : null;
     setBusy(false);
-    if (!res.ok || !d) { setErr("Couldn't save your result. Tap Finish to try again."); return; }
+    if (!res?.ok || !d) { setErr("Couldn't save your result. Tap Finish to try again."); return; }
+    const ch = d as C;
+    keep(ch);
+    if (!ch.me.done) { to("gone"); return; } // ended before you'd started: nothing to save
     chRef.current?.send({ type: "broadcast", event: "done", payload: {} });
-    keep(d as C);
     to("results");
   }
 
@@ -264,7 +293,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
             {c.i_am === "opponent" && <p className="xs mu text-center b8">{hoursLeft(c.expires_at)} left to play</p>}
             {free && <button className="btn grape" onClick={() => { setLive(true); to("lobby"); }}><Icon name="bolt" size={19} />{c.them.name} is here: race live</button>}
             <button className="btn" style={{ marginTop: free ? 0 : "auto" }} onClick={startPlay}>Start</button>
-            {c.i_am === "opponent" && <button className="sm b8" style={{ color: "var(--tail)" }} onClick={async () => { await sb.rpc("challenge_decline", { p_id: id }); location.href = "/buddies"; }}>Not now (decline)</button>}
+            {c.i_am === "opponent" && !c.me.started && <button className="sm b8" style={{ color: "var(--tail)" }} onClick={async () => { await sb.rpc("challenge_decline", { p_id: id }); await chRef.current?.send({ type: "broadcast", event: "declined", payload: {} }); location.href = "/buddies"; }}>Not now (decline)</button>}
           </>
         )}
       </main>
@@ -382,7 +411,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
             <p className="xs mu b8">{c.them.name}{done && c.winner === c.them.id ? " 👑" : ""}</p>
           </div>
         </div>
-        <p className="xs mu text-center b8" style={{ marginTop: 10 }}><Bolt size={13} /> You earned {(c.me.score ?? 0) * 4 + 10}{iWon && c.bonus ? " + 20" : ""} XP</p>
+        <p className="xs mu text-center b8" style={{ marginTop: 10 }}><Bolt size={13} /> You earned {c.earned ?? (c.me.score ?? 0) * 4 + 10}{iWon && c.bonus ? " + 20" : ""} XP</p>
       </div>
       <div className="flex flex-col gap-2" style={{ position: "relative" }}>
         <p className="h3">Your answers</p>

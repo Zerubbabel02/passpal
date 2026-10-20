@@ -1,7 +1,7 @@
 // PassPal service worker: makes the app installable and gives a calm offline screen.
-// Pages always come from the network first (so data is never stale); if the network is down,
-// the last copy of that page is shown, or the offline page (which can open saved handouts).
-const CACHE = "pp-v3";
+// Pages always come from the network. Signed-in pages are never stored (on a shared phone they'd show the
+// last student's details); with no connection the offline page appears, which can open saved handouts.
+const CACHE = "pp-v4";
 const SHELL = ["/offline", "/manifest.json", "/icon-192.png", "/kiki/worry.svg", "/kiki/face.svg"];
 
 // Save the offline basics one by one. If a phone can't store one (low space, private mode), the
@@ -38,15 +38,8 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Pages: network first, then the cached copy, then the offline page.
+  // Pages: always the network; the offline page when there's no connection.
   if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok && !res.redirected) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match("/offline"))),
-    );
+    e.respondWith(fetch(req).catch(() => caches.match("/offline").then((hit) => hit || Response.error())));
   }
 });
