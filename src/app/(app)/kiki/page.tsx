@@ -86,7 +86,7 @@ export default function KikiTab() {
     setMsgs((m) => [...m, { id: "l" + Date.now(), role: "user", content: t }]);
     try {
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: t, courseId: courseId || null, history, tone }) });
+        body: JSON.stringify({ message: t, courseId: courseId || null, history, tone, day: ymd(new Date()) }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Something went wrong.");
       setMsgs((m) => [...m, { id: "r" + Date.now(), role: "assistant", content: d.reply }]);

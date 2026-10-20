@@ -5,8 +5,9 @@ import { createClient } from "@/lib/supabase/client";
 import { Icon } from "@/components/Icon";
 import { PageHead, BottomSheet } from "@/components/Sheet";
 import { clearLocalData } from "@/lib/signout";
+import { useInstall } from "@/components/InstallApp";
 
-type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null;
+type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null; show_on_leaderboard: boolean | null;
   reminder_on: boolean | null; kiki_tone: string | null; greetings_on: boolean | null; sound_on: boolean | null };
 const TONES: [string, string, string][] = [["chill", "Chill", "Friendly and relaxed (default)"], ["focused", "Focused", "Short and straight to the point"], ["naija", "Naija flavour", "How far? Small pidgin warmth"]];
 const ACCENTS: Record<string, [string, string]> = { green: ["Kiki Green", "#0F9E54"], ocean: ["Ocean", "#1E8EF0"], sunset: ["Sunset", "#D4600A"], grape: ["Grape", "#8B5CF6"], rose: ["Rose", "#EC4880"] };
@@ -17,12 +18,13 @@ export default function Settings() {
   const [uid, setUid] = useState("");
   const [p, setP] = useState<P | null>(null);
   const [sheet, setSheet] = useState<"" | "goal" | "tone">("");
+  const app = useInstall();
 
   useEffect(() => {
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
-      const { data } = await sb.from("profiles").select("email,username,theme,accent,daily_goal_minutes,reminder_on,kiki_tone,greetings_on,sound_on").eq("id", user.id).maybeSingle();
+      const { data } = await sb.from("profiles").select("email,username,theme,accent,daily_goal_minutes,reminder_on,kiki_tone,greetings_on,sound_on,show_on_leaderboard").eq("id", user.id).maybeSingle();
       setP((data as P) ?? { email: user.email ?? null } as P);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,10 +70,13 @@ export default function Settings() {
       <Group title="Look and feel">{[
         <Row key="t" ic={p.theme === "dark" ? "moon" : "sun"} col="var(--grape)" label="Theme" value={(p.theme || "auto").replace(/^./, (c) => c.toUpperCase())} href="/me/appearance" />,
         <Row key="a" ic="palette" col="var(--p)" label="Accent colour" value={<span className="flex items-center gap-2"><i style={{ width: 12, height: 12, borderRadius: 6, background: accent[1], display: "inline-block" }} />{accent[0]}</span>} href="/me/appearance" />,
+        ...(app.installed ? [] : [<Row key="i" ic="phone" col="var(--p)" label="Install the PassPal app" value="Full screen" onClick={app.install} />]),
       ]}</Group>
+      {app.sheet}
       <Group title="Study">{[
         <Row key="g" ic="target" col="var(--sky)" label="Daily goal" value={`${p.daily_goal_minutes ?? 20} min`} onClick={() => setSheet("goal")} />,
         <button key="r" className="w-full" onClick={() => upd({ reminder_on: !(p.reminder_on ?? true) })}><Row ic="bell" col="var(--gold-d)" label="Study reminder" toggle={p.reminder_on ?? true} /></button>,
+        <button key="lb" className="w-full" onClick={() => upd({ show_on_leaderboard: !(p.show_on_leaderboard ?? true) })}><Row ic="trophy" col="var(--gold-d)" label="Show me on leaderboards" toggle={p.show_on_leaderboard ?? true} /></button>,
       ]}</Group>
       <p className="xs fa" style={{ marginTop: -8, padding: "0 4px" }}>Phone notifications are coming soon. Your choice is saved for when they arrive.</p>
       <Group title="Kiki">{[

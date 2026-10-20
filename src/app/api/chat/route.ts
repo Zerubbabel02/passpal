@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type Anthropic from "@anthropic-ai/sdk";
 import { MODEL, effort, getAI, NO_KEY, textOf, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { cleanDay, recordPractice } from "@/lib/practice";
 
 export const maxDuration = 60;
 
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 
-  const { message, courseId, history, tone } = await request.json().catch(() => ({}));
+  const { message, courseId, history, tone, day } = await request.json().catch(() => ({}));
   const text = String(message ?? "").trim().slice(0, 8000);
   if (!text) return fail("Type a message first.");
 
@@ -51,5 +52,13 @@ If asked to quiz the student, ask one question at a time and wait for their answ
     return fail(aiError(e), 502);
   }
   await supabase.from("chat_messages").insert({ user_id: user.id, role: "assistant", content: reply, course_id: courseId || null });
+
+  // Studying with Kiki counts for the streak: from the 3rd answered question of the day, practice is recorded
+  // (+5 XP). The "chat:<day>" key makes sure that happens only once a day, even if a reply failed earlier.
+  const d = cleanDay(day);
+  const dayStart = new Date(`${d}T00:00:00+01:00`).toISOString(); // Nigeria time (UTC+1)
+  const { count } = await supabase.from("chat_messages").select("id", { count: "exact", head: true })
+    .eq("user_id", user.id).eq("role", "assistant").gte("created_at", dayStart);
+  if ((count ?? 0) >= 3) await recordPractice(supabase, user.id, { key: `chat:${d}`, xp: 5, seconds: 180, day: d, kind: "chat", text: "studied with Kiki", courseId: courseId || null });
   return NextResponse.json({ reply });
 }

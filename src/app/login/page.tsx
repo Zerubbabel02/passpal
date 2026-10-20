@@ -5,6 +5,7 @@ import { Kiki } from "@/components/Kiki";
 import { GoogleG, Icon } from "@/components/Icon";
 import { getRemember, setRemember } from "@/lib/remember";
 import { homeFor, passkeyMessage, passkeysHere, signInMethods } from "@/lib/authFlow";
+import { signInWithPasskeyHere } from "@/lib/passkey";
 
 // Sign in four ways: Google, a passkey (fingerprint / Face ID), or email (a link, or the code from the same
 // email). The code matters for the installed app: on iPhones a link opens in Safari, not the app.
@@ -28,11 +29,11 @@ export default function Login() {
     const ac = new AbortController();
     conditional.current = ac;
     const sb = createClient();
-    const { data, error } = await sb.auth.signInWithPasskey({ options: { mediation: "conditional", signal: ac.signal } });
+    const { userId, error } = await signInWithPasskeyHere(sb, { conditional: true, signal: ac.signal });
     if (ac.signal.aborted) return;
-    if (data?.user) { location.href = await homeFor(sb, data.user.id); return; }
+    if (userId) { location.href = await homeFor(sb, userId); return; }
     // The server's challenge lasts 5 minutes; if it ran out, quietly start again. Other problems are shown.
-    if (error && /challenge_expired/i.test(`${(error as { code?: string }).code ?? ""} ${error.message}`)) { startConditional(); return; }
+    if (error && /challenge_expired/i.test(`${(error as { code?: string }).code ?? ""} ${(error as Error).message ?? ""}`)) { startConditional(); return; }
     const t = passkeyMessage(error);
     if (t) setMsg(t);
   }
@@ -105,14 +106,14 @@ export default function Login() {
     conditional.current?.abort();
     conditional.current = null;
     const sb = createClient();
-    const { data, error } = await sb.auth.signInWithPasskey();
-    if (error || !data?.user) {
+    const { userId, error } = await signInWithPasskeyHere(sb);
+    if (!userId) {
       setSt("idle");
       setMsg(passkeyMessage(error));
       startConditional().catch(() => {});
       return;
     }
-    location.href = await homeFor(sb, data.user.id);
+    location.href = await homeFor(sb, userId);
   }
 
   const sent = st === "sent" || st === "checking";

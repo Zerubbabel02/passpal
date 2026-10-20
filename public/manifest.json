@@ -1,16 +1,27 @@
 {
+  "id": "/home",
   "name": "PassPal",
   "short_name": "PassPal",
-  "description": "Study smarter, pass your exams",
+  "description": "Study smarter, pass your exams: quizzes from your notes, essay marking, study buddies and Kiki the parrot.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["education"],
   "start_url": "/home",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "portrait",
   "background_color": "#F2F5F8",
   "theme_color": "#0F9E54",
+  "prefer_related_applications": false,
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Make a quiz", "short_name": "Quiz", "url": "/practice/generate", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Ask Kiki", "short_name": "Kiki", "url": "/kiki", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Leaderboard", "short_name": "Ranks", "url": "/leaderboard", "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

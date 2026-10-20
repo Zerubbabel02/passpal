@@ -61,17 +61,39 @@ export default function Tutors() {
     if (cid && !(tc[t.id] || []).some((c) => c.id === cid)) return false;
     return !needle || `${nm(t.id)} ${(tc[t.id] || []).map((c) => c.code).join(" ")} ${t.subjects ?? ""}`.toLowerCase().includes(needle);
   });
-  const amTutor = (ts ?? []).some((t) => t.id === me);
+  const mine = (ts ?? []).find((t) => t.id === me);
 
   return (
     <main className="pg">
       <div className="flex items-center justify-between">
         <h1 className="h1">Tutors</h1>
-        <div className="flex gap-2">
-          {(hasSessions || amTutor) && <Link href="/tutors/sessions" className="chip" style={{ height: 38 }}><Icon name="calendar" size={16} sw={2.6} />Sessions</Link>}
-          <Link href="/tutors/apply" className="chip on" style={{ height: 38 }}>{amTutor ? "Edit profile" : "Become one"}</Link>
-        </div>
+        {(hasSessions || mine) && (
+          <Link href="/tutors/sessions" className="ib" style={{ width: 42, height: 42 }} aria-label="My sessions"><Icon name="calendar" size={20} /></Link>
+        )}
       </div>
+
+      {ts !== null && (mine ? (
+        // Already a tutor: your profile and its review status.
+        <div className="card flex items-center gap-3" style={{ marginTop: 12, padding: 12, background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 22%, var(--card)), var(--card) 70%)", borderColor: "color-mix(in srgb, var(--gold) 45%, var(--cb))" }}>
+          <Avatar url={pf[me]?.avatar_url} name={nm(me)} size={48} bg="var(--gold-d)" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p className="h3" style={{ fontSize: 15.5 }}>Your tutor profile</p>
+            <div style={{ marginTop: 4 }}>{mine.verification_status === "verified" ? <span className="tag g"><Icon name="shield" size={12} sw={2.6} />Verified</span> : <span className="tag y">Pending review</span>}</div>
+          </div>
+          <Link href={`/tutors/${me}`} className="chip" style={{ height: 34 }}>View</Link>
+          <Link href="/tutors/apply" className="chip on" style={{ height: 34 }}>Edit</Link>
+        </div>
+      ) : (
+        // Not a tutor yet: invite them.
+        <Link href="/tutors/apply" className="card flex items-center gap-3" style={{ marginTop: 12, padding: "10px 14px", overflow: "hidden", background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 30%, var(--card)), color-mix(in srgb, var(--grape) 14%, var(--card)))", borderColor: "color-mix(in srgb, var(--gold) 50%, var(--cb))" }}>
+          <Kiki mood="happy" cap size={78} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p className="h3">Aced a course? Teach it.</p>
+            <p className="xs mu b7" style={{ marginTop: 2 }}>Help your classmates and earn from it.</p>
+            <span className="btn gold sm2" style={{ width: "auto", display: "inline-flex", padding: "0 16px", marginTop: 8, marginBottom: 4, height: 36, fontSize: 14 }}>Become a tutor</span>
+          </div>
+        </Link>
+      ))}
       <div className="relative" style={{ marginTop: 12 }}>
         <Icon name="search" size={18} className="fa" style={{ position: "absolute", left: 14, top: 17 }} />
         <input className="inp" style={{ paddingLeft: 40 }} placeholder="Search by course or name" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -92,27 +114,39 @@ export default function Tutors() {
             <Link href="/tutors/apply" className="btn" style={{ width: "auto", padding: "0 22px" }}>Become a tutor</Link>
           </div>
         )}
-        {shown.map((t, i) => (
-          <div key={t.id} className="card" style={{ padding: 14 }}>
-            <Link href={`/tutors/${t.id}`} className="flex gap-3" style={{ alignItems: "flex-start" }}>
-              <Avatar url={pf[t.id]?.avatar_url} name={nm(t.id)} size={50} bg={COLS[i % COLS.length]} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p className="h3" style={{ fontSize: 17 }}>{nm(t.id)}{t.id === me && <span className="xs mu"> (you)</span>}</p>
-                <div style={{ marginTop: 5 }}>
-                  {t.verification_status === "verified" ? <span className="tag g"><Icon name="shield" size={12} sw={2.6} />Verified</span> : <span className="tag">Pending review</span>}
+        {shown.map((t, i) => {
+          const col = COLS[i % COLS.length];
+          // Big photo on the left, reaching down to the price line; a soft gradient in the tutor's colour.
+          return (
+            <div key={t.id} className="card flex gap-3" style={{ padding: 14, alignItems: "stretch",
+              background: `linear-gradient(135deg, color-mix(in srgb, ${col} 13%, var(--card)) 0%, var(--card) 62%)`,
+              borderColor: `color-mix(in srgb, ${col} 28%, var(--cb))` }}>
+              <Link href={`/tutors/${t.id}`} style={{ flex: "none", display: "flex", alignItems: "center" }} aria-label={nm(t.id)}>
+                <div style={{ borderRadius: "50%", padding: 3, background: `linear-gradient(160deg, ${col}, color-mix(in srgb, ${col} 35%, var(--card)))` }}>
+                  <div style={{ borderRadius: "50%", border: "3px solid var(--card)", display: "flex" }}>
+                    <Avatar url={pf[t.id]?.avatar_url} name={nm(t.id)} size={84} bg={col} />
+                  </div>
                 </div>
-                <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>
-                  {(tc[t.id] || []).map((c) => <span key={c.id} className="tag s">{c.code}</span>)}
-                  {t.subjects && t.subjects.split(",").filter(Boolean).slice(0, 2).map((s) => <span key={s} className="tag">{s.trim()}</span>)}
+              </Link>
+              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+                <Link href={`/tutors/${t.id}`} style={{ display: "block" }}>
+                  <p className="h3" style={{ fontSize: 17 }}>{nm(t.id)}{t.id === me && <span className="xs mu"> (you)</span>}</p>
+                  <div style={{ marginTop: 5 }}>
+                    {t.verification_status === "verified" ? <span className="tag g"><Icon name="shield" size={12} sw={2.6} />Verified</span> : <span className="tag">Pending review</span>}
+                  </div>
+                  <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>
+                    {(tc[t.id] || []).map((c) => <span key={c.id} className="tag s">{c.code}</span>)}
+                    {t.subjects && t.subjects.split(",").filter(Boolean).slice(0, 2).map((s) => <span key={s} className="tag">{s.trim()}</span>)}
+                  </div>
+                </Link>
+                <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 10, gap: 8 }}>
+                  <p className="f" style={{ fontSize: 18, fontWeight: 700 }}>{t.hourly_rate ? `₦${t.hourly_rate.toLocaleString()}` : "Free"}<span className="xs mu b8"> / hour</span></p>
+                  {t.id !== me && <Link href={`/tutors/${t.id}?request=1`} className="btn sm2" style={{ width: "auto", padding: "0 16px", marginBottom: 4 }}>Request</Link>}
                 </div>
               </div>
-            </Link>
-            <div className="flex items-center justify-between" style={{ marginTop: 12 }}>
-              <p className="f" style={{ fontSize: 18, fontWeight: 700 }}>{t.hourly_rate ? `₦${t.hourly_rate.toLocaleString()}` : "Free"}<span className="xs mu b8"> / hour</span></p>
-              {t.id !== me && <Link href={`/tutors/${t.id}?request=1`} className="btn sm2" style={{ width: "auto", padding: "0 18px", marginBottom: 4 }}>Request</Link>}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </main>
   );

@@ -6,6 +6,8 @@ import { Bolt, Flame, Icon } from "@/components/Icon";
 import { bucket, ymd } from "@/lib/greetings";
 import { courseColor } from "@/lib/courses";
 import PasskeyTip from "./PasskeyTip";
+import ChallengeTip from "./ChallengeTip";
+import { InstallTip } from "@/components/InstallApp";
 
 type Props = {
   name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number;
@@ -63,7 +65,7 @@ export default function HomeView(p: Props) {
         </Link>
         <div className="flex gap-2">
           <Link href="/me" className="pill" aria-label={`${streak} day streak`}><Flame muted={!streak} />{streak}</Link>
-          <Link href="/me" className="pill" aria-label={`${p.xp} XP`}><Bolt />{p.xp}</Link>
+          <Link href="/leaderboard" className="pill" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt />{p.xp}</Link>
         </div>
       </div>
 
@@ -89,20 +91,30 @@ export default function HomeView(p: Props) {
           {week.map((d) => {
             const ok = done.has(d), isT = d === today;
             const letter = "SMTWTFS"[new Date(d + "T12:00:00").getDay()];
+            // Gold tick = practised. Today, not yet practised = an empty dashed ring (nothing lit yet).
             return (
               <div key={d} className="flex flex-col items-center gap-1">
                 <span className="xs b8" style={{ color: isT ? "var(--p)" : "var(--muted)" }}>{letter}</span>
-                <div className="av" style={{ width: 34, height: 34, color: "#fff",
-                  background: ok ? "linear-gradient(180deg,#FFC83D,#FF9F1C)" : "var(--track)",
-                  border: isT && !ok ? "2.5px solid var(--p)" : undefined, boxShadow: ok ? "inset 0 -3px 0 rgba(0,0,0,.12)" : undefined }}>
-                  {ok ? <Icon name="check" size={18} sw={3.2} /> : isT ? <Flame size={18} /> : null}
+                <div className="av" aria-label={`${letter}: ${ok ? "practised" : isT ? "today, not practised yet" : "not practised"}`}
+                  style={{ width: 34, height: 34, color: "#fff",
+                    background: ok ? "linear-gradient(180deg,#FFC83D,#FF9F1C)" : isT ? "transparent" : "var(--track)",
+                    border: isT ? `2.5px ${ok ? "solid" : "dashed"} var(--p)` : undefined, boxShadow: ok ? "inset 0 -3px 0 rgba(0,0,0,.12)" : undefined }}>
+                  {ok ? <Icon name="check" size={18} sw={3.2} /> : null}
                 </div>
               </div>
             );
           })}
         </div>
+        {today && !done.has(today) && (
+          <p className="xs mu b7" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}>
+            <Flame size={15} muted />
+            {streak ? `Finish a quiz, an essay or 3 questions with Kiki today to keep your ${streak} day streak.` : "Finish a quiz, an essay or 3 questions with Kiki to start your streak."}
+          </p>
+        )}
       </div>
 
+      <InstallTip />
+      <ChallengeTip />
       <PasskeyTip />
 
       <Link href="/buddies" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px" }}>

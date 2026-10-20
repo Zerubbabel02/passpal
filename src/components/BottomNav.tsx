@@ -16,7 +16,7 @@ export default function BottomNav() {
   return (
     <nav className="tabbar" aria-label="Main">
       {items.map(([k, label, href, col]) => {
-        const on = path === href || path.startsWith(href + "/") || (k === "me" && path.startsWith("/buddies"));
+        const on = path === href || path.startsWith(href + "/") || (k === "me" && path.startsWith("/buddies")) || (k === "home" && path.startsWith("/leaderboard"));
         return (
           <Link key={k} href={href} prefetch className={`tab${on ? " on" : ""}`} style={{ ["--tc" as string]: col }} aria-current={on ? "page" : undefined}>
             <div className="fr"><TabIcon name={k} active={on} /></div>

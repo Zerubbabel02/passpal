@@ -6,11 +6,15 @@ import { Avatar, Kiki } from "@/components/Kiki";
 import { Flame, Icon } from "@/components/Icon";
 import { ymd } from "@/lib/greetings";
 import { timeAgo } from "@/lib/library";
+import { watchOnline } from "@/lib/live";
 
 type Pf = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null; streak_count: number | null; last_practiced_date: string | null };
 type F = { id: string; requester: string; addressee: string; status: string };
 type Ev = { id: string; user_id: string; kind: string | null; text: string | null; created_at: string };
+type Ch = { id: string; i_am: string; other_id: string; other_name: string; other_avatar: string | null; status: string; title: string | null; n: number;
+  my_done: boolean; their_done: boolean; my_score: number | null; their_score: number | null; winner: string | null; created_at: string; expires_at: string };
 const COLS = ["var(--sky)", "var(--grape)", "var(--tail)", "var(--p)", "var(--gold-d)"];
+const left = (iso: string) => { const h = (new Date(iso).getTime() - Date.now()) / 3600000; return h < 1 ? `${Math.max(1, Math.round(h * 60))}m left` : `${Math.floor(h)}h left`; };
 
 // Study buddies: add by username, see each other's streaks, keep a shared streak, cheer achievements.
 export default function Buddies() {
@@ -27,6 +31,8 @@ export default function Buddies() {
   const [q, setQ] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [online, setOnline] = useState<Set<string>>(new Set());
+  const [challenges, setChallenges] = useState<Ch[] | null>(null);
 
   async function load() {
     const { data: { user } } = await sb.auth.getUser();
@@ -81,7 +87,17 @@ export default function Buddies() {
     setCheered(new Set(((gave ?? []) as { event_id: string }[]).map((c) => c.event_id)));
     setReceived(count ?? 0);
   }
-  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    load();
+    sb.rpc("my_challenges").then(({ data }) => setChallenges((data as Ch[] | null) ?? []));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Green dot for buddies who are online right now (so you can challenge them live).
+  const friendIds = (fs ?? []).filter((f) => f.status === "accepted").map((f) => (f.requester === me ? f.addressee : f.requester)).join(",");
+  useEffect(() => {
+    if (!friendIds) return;
+    return watchOnline(sb, friendIds.split(","), setOnline);
+  }, [friendIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -172,16 +188,24 @@ export default function Buddies() {
           {friends.map((f, i) => {
             const id = other(f);
             return (
-              <div key={f.id} className="card flex items-center gap-3" style={{ padding: 12 }}>
-                <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={44} bg={COLS[i % COLS.length]} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p className="h3" style={{ fontSize: 16 }}>{nm(id)}</p>
-                  <div className="flex gap-2 flex-wrap" style={{ marginTop: 4 }}>
-                    {today.has(id) ? <span className="tag g">Practised today</span> : <span className="tag">Not yet today</span>}
-                    {(shared[id] ?? 0) > 0 && <span className="tag v">{shared[id]} day buddy streak</span>}
+              <div key={f.id} className="card" style={{ padding: 12 }}>
+                <div className="flex items-center gap-3">
+                  <div style={{ position: "relative" }}>
+                    <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={44} bg={COLS[i % COLS.length]} />
+                    {online.has(id) && <span title="Online now" style={{ position: "absolute", right: -1, bottom: -1, width: 14, height: 14, borderRadius: 7, border: "2.5px solid var(--card)", background: "var(--ok)" }} />}
                   </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p className="h3" style={{ fontSize: 16 }}>{nm(id)}{online.has(id) && <span className="xs b8" style={{ color: "var(--ok)" }}> · online</span>}</p>
+                    <div className="flex gap-2 flex-wrap" style={{ marginTop: 4 }}>
+                      {today.has(id) ? <span className="tag g">Practised today</span> : <span className="tag">Not yet today</span>}
+                      {(shared[id] ?? 0) > 0 && <span className="tag v">{shared[id]} day buddy streak</span>}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 f" style={{ fontSize: 18, fontWeight: 700 }}><Flame size={20} muted={!streakOf(id)} />{streakOf(id)}</div>
                 </div>
-                <div className="flex items-center gap-1 f" style={{ fontSize: 18, fontWeight: 700 }}><Flame size={20} muted={!streakOf(id)} />{streakOf(id)}</div>
+                <Link href={`/challenge/new?buddy=${id}`} className="btn grape sm2" style={{ marginTop: 10 }}>
+                  <Icon name="bolt" size={17} />{online.has(id) ? "Challenge live" : "Challenge"}
+                </Link>
               </div>
             );
           })}
@@ -195,6 +219,40 @@ export default function Buddies() {
         </div>
       </div>
 
+      {challenges && challenges.length > 0 && (
+        <div>
+          <h2 className="h2" style={{ marginBottom: 10 }}>Challenges</h2>
+          <div className="flex flex-col gap-2">
+            {challenges.slice(0, 8).map((c) => {
+              const yourTurn = c.status === "open" && !c.my_done;
+              const won = c.status === "done" && c.winner === me, lost = c.status === "done" && c.winner && c.winner !== me;
+              const label = yourTurn ? (c.i_am === "opponent" ? `${c.other_name} challenged you · ${left(c.expires_at)}` : `Finish your turn · ${left(c.expires_at)}`)
+                : c.status === "open" ? `Waiting for ${c.other_name} · ${left(c.expires_at)}`
+                : c.status === "done" ? `${won ? "You won" : lost ? `${c.other_name} won` : "Draw"} · ${c.my_score ?? 0}-${c.their_score ?? 0}`
+                : c.status === "declined" ? `${c.i_am === "challenger" ? `${c.other_name} declined` : "You declined"}` : "Ran out of time";
+              return (
+                <Link key={c.id} href={`/challenge/${c.id}`} className="card flex items-center gap-3"
+                  style={{ padding: "10px 12px", borderBottomWidth: 3, borderColor: yourTurn ? "var(--grape)" : undefined, background: yourTurn ? "color-mix(in srgb, var(--grape) 10%, var(--card))" : undefined }}>
+                  <Avatar url={c.other_avatar} name={c.other_name} size={36} bg="var(--grape)" />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p className="sm b8" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.title || "Challenge"}</p>
+                    <p className="xs mu b7">{label}</p>
+                  </div>
+                  {yourTurn ? <span className="chip on" style={{ height: 30, fontSize: 12, borderColor: "var(--grape)", color: "var(--grape)", background: "color-mix(in srgb, var(--grape) 12%, var(--card))" }}>Play</span>
+                    : <Icon name={won ? "trophy" : "chev"} size={18} sw={won ? 2.4 : 3} style={{ color: won ? "var(--gold-d)" : "var(--faint)" }} />}
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <Link href="/leaderboard?tab=buddies" className="card flex items-center gap-3" style={{ padding: "12px 14px", background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 20%, var(--card)), var(--card) 70%)" }}>
+        <div className="ico-t" style={{ background: "var(--gold)", color: "var(--ink-on-gold)" }}><Icon name="trophy" size={21} /></div>
+        <div style={{ flex: 1 }}><p className="h3" style={{ fontSize: 16 }}>Leaderboard</p><p className="xs mu">See who earned the most XP this week</p></div>
+        <Icon name="chev" size={18} sw={3} className="fa" />
+      </Link>
+
       {friends.length > 0 && (
         <div>
           <h2 className="h2" style={{ marginBottom: 10 }}>This week</h2>
@@ -202,8 +260,8 @@ export default function Buddies() {
           <div className="flex flex-col gap-2">
             {feed.map((ev) => (
               <div key={ev.id} className="card flex items-center gap-3" style={{ padding: "10px 12px", borderBottomWidth: 3 }}>
-                <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 12, background: ev.kind === "streak" ? "var(--gold)" : ev.kind === "essay" ? "var(--grape)" : "var(--p)", color: "#fff" }}>
-                  <Icon name={ev.kind === "streak" ? "flame" : ev.kind === "essay" ? "pencil" : "target"} size={17} />
+                <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 12, background: ev.kind === "streak" ? "var(--gold)" : ev.kind === "essay" || ev.kind === "challenge" ? "var(--grape)" : ev.kind === "chat" ? "var(--sky)" : "var(--p)", color: "#fff" }}>
+                  <Icon name={ev.kind === "streak" ? "flame" : ev.kind === "essay" ? "pencil" : ev.kind === "challenge" ? "bolt" : ev.kind === "chat" ? "spark" : "target"} size={17} />
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}><p className="sm"><b>{nm(ev.user_id)}</b> {ev.text}</p><p className="xs fa b8">{timeAgo(ev.created_at)}</p></div>
                 <button className={`chip${cheered.has(ev.id) ? " on" : ""}`} style={{ height: 32 }} disabled={cheered.has(ev.id)} onClick={() => cheer(ev)}>

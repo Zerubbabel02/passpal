@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { applyTheme, applyComfort } from "@/components/ThemeSync";
 import { Icon } from "@/components/Icon";
@@ -10,6 +11,7 @@ const ACCENTS: [string, string, string][] = [["green", "Kiki Green", "#0F9E54"],
 // Appearance (blueprint p.22): Light, Dark or Auto, five accents with a live preview, and comfort options.
 export default function Appearance() {
   const sb = createClient();
+  const router = useRouter();
   const [uid, setUid] = useState("");
   const [theme, setTheme] = useState("auto");
   const [accent, setAccent] = useState("green");
@@ -29,8 +31,9 @@ export default function Appearance() {
 
   function choose(t: string, a: string) {
     setTheme(t); setAccent(a);
-    applyTheme(t, a);
-    if (uid) sb.from("profiles").update({ theme: t, accent: a }).eq("id", uid).then(() => {});
+    applyTheme(t, a, true);
+    // Save, then drop the app's saved copies of pages so every page shows the new colours.
+    if (uid) sb.from("profiles").update({ theme: t, accent: a }).eq("id", uid).then(() => router.refresh());
   }
   const comfort = (m: boolean, b: boolean) => { setMotion(m); setBig(b); applyComfort(m, b); };
 

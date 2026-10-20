@@ -1,0 +1,146 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { PageHead } from "@/components/Sheet";
+import { Avatar, Kiki } from "@/components/Kiki";
+import { Icon } from "@/components/Icon";
+import SourcePicker, { useSource } from "@/components/SourcePicker";
+import { sendInvite, watchOnline } from "@/lib/live";
+import { timeAgo } from "@/lib/library";
+
+type Buddy = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null };
+type SetRow = { id: string; created_at: string; num_questions: number; handouts: { title: string } | { title: string }[] | null; courses: { code: string } | { code: string }[] | null };
+const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x) ?? null;
+
+// Set up a challenge: pick the questions, then play live (if your buddy is online) or send it for later.
+export default function NewChallenge() {
+  const sb = createClient();
+  const router = useRouter();
+  const { src, setSrc, ready } = useSource();
+  const [buddy, setBuddy] = useState<Buddy | null>(null);
+  const [me, setMe] = useState<{ id: string; name: string } | null>(null);
+  const [online, setOnline] = useState(false);
+  const [source, setSource] = useState<"quiz" | "ai">("quiz");
+  const [sets, setSets] = useState<SetRow[] | null>(null);
+  const [setId, setSetId] = useState("");
+  const [qtype, setQtype] = useState<"objective" | "fill">("objective");
+  const [n, setN] = useState(5);
+  const [busy, setBusy] = useState<"" | "live" | "later">("");
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    const id = new URLSearchParams(location.search).get("buddy") || "";
+    let stop = () => {};
+    let cancelled = false;
+    (async () => {
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user || cancelled) return;
+      const [{ data: b }, { data: p }, { data: s }] = await Promise.all([
+        sb.from("public_profiles").select("id,display_name,full_name,username,avatar_url").eq("id", id).maybeSingle(),
+        sb.from("profiles").select("display_name,full_name").eq("id", user.id).maybeSingle(),
+        sb.from("cbt_sets").select("id,created_at,num_questions,handouts(title),courses(code)").eq("user_id", user.id).eq("question_type", "objective").order("created_at", { ascending: false }).limit(20),
+      ]);
+      if (cancelled) return; // left the page while loading: don't start watching
+      setBuddy(b as Buddy | null);
+      setMe({ id: user.id, name: p?.display_name || (p?.full_name || "").split(" ")[0] || "A buddy" });
+      const list = (s ?? []) as SetRow[];
+      setSets(list);
+      if (list[0]) setSetId(list[0].id); else setSource("ai");
+      if (b) stop = watchOnline(sb, [id], (on) => setOnline(on.has(id)));
+    })();
+    return () => { cancelled = true; stop(); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const name = buddy?.display_name || (buddy?.full_name || "").split(" ")[0] || (buddy?.username ? "@" + buddy.username : "your buddy");
+  const setTitle = (s: SetRow) => one(s.handouts)?.title || `${one(s.courses)?.code ?? "Quiz"} quiz`;
+
+  async function create(live: boolean) {
+    if (!buddy || !me) return;
+    if (source === "quiz" && !setId) { setErr("Pick one of your quizzes."); return; }
+    if (source === "ai" && src.text.trim().length < 40) { setErr("Choose some notes for Kiki first."); return; }
+    setBusy(live ? "live" : "later"); setErr("");
+    const res = await fetch("/api/challenge/create", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ opponentId: buddy.id, source, setId, sourceText: src.text, courseId: src.courseId || null, qtype: source === "quiz" ? "objective" : qtype, n }) });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { setErr(d.error || "Couldn't create the challenge."); setBusy(""); return; }
+    if (live) {
+      const title = source === "quiz" ? setTitle(sets!.find((s) => s.id === setId)!) : "Kiki's challenge";
+      await sendInvite(sb, buddy.id, { challengeId: d.id, fromId: me.id, fromName: me.name, title });
+      router.replace(`/challenge/${d.id}?live=1`);
+    } else {
+      router.replace(`/challenge/${d.id}`);
+    }
+  }
+
+  return (
+    <main className="pgf flex flex-col gap-4" style={{ paddingBottom: 30 }}>
+      <PageHead title="Challenge a buddy" back="/buddies" close />
+      {buddy === null && sets === null ? <div className="shim" style={{ height: 80, borderRadius: 22 }} /> : !buddy ? (
+        <p className="mu">That buddy wasn&apos;t found. Challenges are only for your study buddies.</p>
+      ) : (
+        <>
+          <div className="card flex items-center gap-3" style={{ padding: 12, background: "linear-gradient(135deg, color-mix(in srgb, var(--grape) 16%, var(--card)), var(--card) 70%)" }}>
+            <div style={{ position: "relative" }}>
+              <Avatar url={buddy.avatar_url} name={name} size={52} bg="var(--grape)" />
+              <span style={{ position: "absolute", right: 0, bottom: 0, width: 14, height: 14, borderRadius: 7, border: "2.5px solid var(--card)", background: online ? "var(--ok)" : "var(--tabi)" }} />
+            </div>
+            <div style={{ flex: 1 }}>
+              <p className="h3">You vs {name}</p>
+              <p className="xs mu b8">{online ? "Online now: you can play live" : `Not online: ${name} gets 12 hours to play`}</p>
+            </div>
+            <Kiki mood="cheer" size={58} />
+          </div>
+
+          <div>
+            <p className="xs mu b8" style={{ marginBottom: 6 }}>Questions from</p>
+            <div className="seg">
+              <button className={source === "quiz" ? "on" : ""} onClick={() => setSource("quiz")}>A quiz I&apos;ve done</button>
+              <button className={source === "ai" ? "on" : ""} onClick={() => setSource("ai")}>Kiki makes new</button>
+            </div>
+          </div>
+
+          {source === "quiz" ? (
+            <div className="flex flex-col gap-2">
+              {sets?.length === 0 && <p className="sm mu">You haven&apos;t made a quiz yet. Make one first, or let Kiki write fresh questions.</p>}
+              {sets?.map((s) => (
+                <button key={s.id} className="card flex items-center gap-3" style={{ padding: "10px 12px", borderColor: setId === s.id ? "var(--p)" : undefined, background: setId === s.id ? "var(--pt)" : undefined }} onClick={() => setSetId(s.id)}>
+                  <Icon name="target" size={20} style={{ color: "var(--p)" }} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span className="sm b8 fx" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{setTitle(s)}</span>
+                    <span className="xs mu">{s.num_questions} questions · {timeAgo(s.created_at)}</span>
+                  </span>
+                  {setId === s.id && <Icon name="check" size={18} sw={3} style={{ color: "var(--p)" }} />}
+                </button>
+              ))}
+              <p className="xs fa">Tip: you&apos;ve seen these questions before, so Kiki&apos;s fresh questions are the fairest fight.</p>
+            </div>
+          ) : (
+            <>
+              {ready ? <SourcePicker src={src} setSrc={setSrc} accent="var(--grape)" /> : <div className="shim" style={{ height: 76, borderRadius: 22 }} />}
+              <div>
+                <p className="xs mu b8" style={{ marginBottom: 6 }}>Question type</p>
+                <div className="seg">
+                  <button className={qtype === "objective" ? "on" : ""} onClick={() => setQtype("objective")}>Objective (A-D)</button>
+                  <button className={qtype === "fill" ? "on" : ""} onClick={() => setQtype("fill")}>Fill in the gap</button>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div>
+            <p className="xs mu b8" style={{ marginBottom: 6 }}>How many questions</p>
+            <div className="flex gap-2">{[5, 10].map((k) => <button key={k} className={`chip${n === k ? " on" : ""}`} onClick={() => setN(k)}>{k} questions</button>)}</div>
+          </div>
+
+          {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
+          <div className="flex flex-col gap-2" style={{ marginTop: 4 }}>
+            {online && <button className="btn grape" disabled={!!busy} onClick={() => create(true)}><Icon name="bolt" size={19} />{busy === "live" ? "Starting..." : "Play live now"}</button>}
+            <button className={`btn${online ? " sec" : ""}`} disabled={!!busy} onClick={() => create(false)}>{busy === "later" ? "Creating..." : online ? `Send it: ${name} plays later` : "Send challenge and play my turn"}</button>
+          </div>
+          <p className="xs mu text-center">Right answers earn 4 XP each. The winner gets +20 bonus XP (up to 3 wins a day per buddy).</p>
+        </>
+      )}
+    </main>
+  );
+}

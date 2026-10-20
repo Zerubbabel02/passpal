@@ -7,6 +7,7 @@ import { Kiki } from "@/components/Kiki";
 import { getRemember, reapplyAuthCookieLifetime, setRemember } from "@/lib/remember";
 import { PASSKEY_HOST, passkeyAddMessage, passkeysHere, signInMethods } from "@/lib/authFlow";
 import { clearLocalData } from "@/lib/signout";
+import { forgetCredential, registerPasskeyHere } from "@/lib/passkey";
 import { timeAgo } from "@/lib/library";
 
 type Pk = { id: string; friendly_name?: string; created_at: string; last_used_at?: string };
@@ -54,14 +55,14 @@ export default function Security() {
 
   async function add() {
     setBusy("add"); setMsg(null);
-    const { data, error } = await sb.auth.registerPasskey();
-    if (error || !data) {
+    const { id: newId, error } = await registerPasskeyHere(sb);
+    if (error || !newId) {
       setBusy(null);
       const t = passkeyAddMessage(error ?? new Error("unknown"));
       setMsg(t ? { ok: false, text: t } : null);
       return;
     }
-    await sb.auth.passkey.update({ passkeyId: data.id, friendlyName: deviceName() });
+    await sb.auth.passkey.update({ passkeyId: newId, friendlyName: deviceName() });
     await load();
     setBusy(null);
     setMsg({ ok: true, text: "Passkey added. Next time, tap \"Sign in with a passkey\"." });
@@ -70,6 +71,8 @@ export default function Security() {
   async function remove(p: Pk) {
     setBusy("remove");
     const { error } = await sb.auth.passkey.delete({ passkeyId: p.id });
+    // If that was this phone's passkey, stop asking for it by id at sign-in (it re-learns on the next use).
+    if (!error) forgetCredential();
     await load();
     setBusy(null);
     setMsg(error ? { ok: false, text: "Couldn't remove that passkey." } : { ok: true, text: "Passkey removed." });

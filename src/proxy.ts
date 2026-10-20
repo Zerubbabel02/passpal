@@ -23,7 +23,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = !!data?.claims?.sub;
   const path = request.nextUrl.pathname;
-  const protectedPaths = ["/home", "/onboarding", "/practice", "/library", "/kiki", "/tutors", "/me", "/buddies"];
+  const protectedPaths = ["/home", "/onboarding", "/practice", "/library", "/kiki", "/tutors", "/me", "/buddies", "/leaderboard", "/challenge"];
 
   if (!signedIn && protectedPaths.some((p) => path === p || path.startsWith(p + "/"))) {
     const url = request.nextUrl.clone();

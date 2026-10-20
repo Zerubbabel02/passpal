@@ -15,17 +15,17 @@ Design source of truth: the "PassPal Redesign Blueprint v2" (26 pages). Chunky D
 ## Stack
 Next.js 16 (App Router, Turbopack), React 19, TypeScript strict, Tailwind v4 plus hand-written classes in `src/app/globals.css`, Supabase (Postgres, email OTP auth, Storage bucket `avatars`, RLS everywhere), `@anthropic-ai/sdk` with zod structured outputs (server routes only), Vercel (region `lhr1`, next to Supabase `eu-west-2`).
 
-Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ANTHROPIC_API_KEY`, optional `AI_MODEL` (default `claude-haiku-5-5`).
+Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only, used just to grant XP), `ANTHROPIC_API_KEY`, optional `AI_MODEL` (default `claude-haiku-5-5`), optional `NEXT_PUBLIC_PASSKEY_HOST`.
 
 ## Layout
 - `src/proxy.ts`: session refresh plus login gate (Next 16 name for middleware; the function must be `proxy`). Uses `getClaims()`.
 - `src/app/(app)/`: pages with the tab bar (home, kiki, library, tutors, me, buddies).
 - `src/app/(full)/`: full-screen pages without the tab bar (library/new, library/item/[id], tutors/[id|apply|sessions], me/[edit|settings|appearance|courses|courses/[id]], practice/*).
 - `src/app/api/`: chat, extract, generate-cbt, generate-essay, mark-essay, record-practice, keepalive.
-- `src/lib/`: `ai.ts` (model, client, errors), `practice.ts` (streak/XP), `greetings.ts` (Kiki greeting engine), `courses.ts` (readiness), `badges.ts`, `me.ts` (`getMe()`), `supabase/*`.
-- `src/components/`: Icon (line icons plus two-tone tab icons), Kiki, BottomNav, Sheet (PageHead, BottomSheet), FilePick, SourcePicker, Markdown, Ring, ThemeSync, Confetti, Skel.
+- `src/lib/`: `ai.ts` (model, client, errors), `practice.ts` (streak/XP), `greetings.ts` (Kiki greeting engine), `courses.ts` (readiness), `badges.ts`, `me.ts` (`getMe()`), `live.ts` (Realtime), `passkey.ts`, `install.ts`, `supabase/*` (`admin.ts` = service-role client, server only).
+- `src/components/`: Icon (line icons plus two-tone tab icons), Kiki, BottomNav, Sheet (PageHead, BottomSheet), FilePick, SourcePicker, Markdown, Ring, ThemeSync, Confetti, Skel, LiveInvites, OwnerGuard, InstallApp.
 - `scripts/make-kiki.mjs` draws all Kiki SVGs; `scripts/make-icons.mjs` renders the PNG icons with sharp.
-- `supabase/migrations/`: 001 to 003 are live already; 004 (exam dates, students can add courses, rebuilt `public_profiles`) must be run by the owner.
+- `supabase/migrations/`: 001 to 007 are all applied to the live database. Each file is safe to re-run.
 
 ## Rules and decisions
 - XP: quiz `score*4+10`; essay `10 + round(20*marks/max)`. A streak step is one local calendar day; the client sends `day` (YYYY-MM-DD).
@@ -34,7 +34,8 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ANTHROPI
 - Other people's names and avatars come from the `public_profiles` view, never from `profiles` (which holds emails).
 - `avatar_url = "kiki"` means "use the Kiki avatar".
 - Comfort options (reduce motion, larger text) live in localStorage only. Theme and accent are in the profile and mirrored to localStorage (`pp-theme`, `pp-accent`); the inline script in `layout.tsx` applies them before paint.
-- Offline: `public/sw.js` serves pages network-first and falls back to `/offline`, which lists handouts saved in localStorage (`pp-saved`).
+- Offline: `public/sw.js` serves pages network-first and falls back to `/offline`, which lists handouts saved in localStorage (`pp-saved`). Its install step saves each offline file separately and never fails, so the app always stays installable.
+- Installing: the manifest asks for `display_override: ["fullscreen", "standalone"]` (no browser bar; Android also hides the clock bar) and keeps `id` = `/home` so existing installs aren't duplicated. `layout.tsx` catches Chrome's `beforeinstallprompt` early into `window.__ppBip`; `InstallApp.tsx` shows it as a Home tip, a welcome-screen link and a Settings row, and shows Share > Add to Home Screen steps on iPhones. "Create shortcut" in Chrome's menu always gives the badged icon and browser bar; only "Install" gives the real app.
 - AI calls: Haiku 5.5 with `effort` low (medium for marking). Haiku 4.5 rejects `effort`, so `effort()` omits it for that model. Keep `parseJson()` as the fallback after structured outputs.
 
 ## Sign-in
@@ -44,6 +45,17 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `ANTHROPI
 - PKCE: `appendPkceFlowIdToRedirects` is on; `/auth/callback` passes `sb_flow_id` to exchangeCodeForSession. Expired email links arrive as ?error=...&error_code=otp_expired.
 - Settings "Sign out" is `scope: "local"`; "Sign out of all devices" (global) is on `/me/security`.
 - Migration 005: `handle_new_user` copies Google `full_name`/`avatar_url` into profiles and retries with a longer username on a clash.
+
+## Leaderboards and challenges (migrations 006 and 007)
+- XP only goes in through `grant_xp(user, key, xp, course, kind)`, which only the service role (and the database's own functions) may call. It takes a per-student advisory lock, caps at 150 per activity and 800 per day (Nigeria time), adds to `profiles.xp` in the same step, and counts each `key` once (`xp_claims`: `quiz:<attempt>`, `essay:<submission>`, `chat:<day>`, `challenge:<id>`, `challenge_win:<id>`). `recordPractice(supabase, userId, { key, ... })` calls it through `adminClient()`; never write `profiles.xp` from app code. `/api/record-practice` re-scores the quiz from the saved answers.
+- Weekly boards read `xp_log` from Monday 00:00 Africa/Lagos via the `leaderboard(scope, course)` RPC (class = same department + level, course = XP earned in that course, buddies, all). Students can hide themselves (`profiles.show_on_leaderboard`).
+- Streak counts a finished quiz, a marked essay, a finished challenge, or 3 answered Kiki questions in a day (/api/chat, once a day).
+- Buddies: a request can only be inserted as `pending` with just requester + addressee (column grants), and only the addressee can change it, only to `accepted`.
+- Challenges: the three challenge tables have no student access at all; everything goes through security-definer RPCs, so right answers and the rival's score stay hidden. Questions only come back after `challenge_start` (which starts that player's clock); `challenge_answer` times answers on the server (the `p_ms` argument is ignored); tie-break = less time from start to finish. Objective or fill-in-the-gap (fuzzy match, one typo allowed on 6+ letters). 12-hour window. Winner +20 via `grant_xp`, only if the loser answered at least half, and at most 3 bonus wins per pair per day; `challenge_get` returns `bonus` so the screen only claims it when paid.
+- Live play uses private Realtime channels: `user:<id>` (presence = online dot, and live invites) and `challenge:<id>` (presence carries each player's screen, then start signal, progress, done). `_rt_allowed(topic)` limits them to the student and their buddies / the two players, and only the owner may track presence on `user:<id>`. Invites are re-checked with `challenge_get` before showing. The start signal is relative ("in 3.5 s") and only joins a player waiting in the lobby. `src/lib/live.ts`: supabase.channel() returns an existing channel for the same topic, so remove a leftover one before re-creating it, and never re-subscribe an open one.
+- Testing tip: Chrome's storage (CacheStorage) fails in profiles under very long Windows paths, so test browsers use a short profile folder.
+- Passkey sign-in/registration use the two-step API in `src/lib/passkey.ts`, remembering this device's credential id so phones can skip the account chooser.
+- Shell tip: don't pass text containing backticks through `node -e "..."` in Git Bash (they run as commands); use the file editor.
 
 ## Lessons already learned
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.

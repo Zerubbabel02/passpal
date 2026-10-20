@@ -19,11 +19,17 @@ const themeScript = `(function(){try{var s=localStorage,t=s.getItem('pp-theme')|
 var d=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);h.dataset.theme=d?'dark':'light';h.dataset.accent=a;
 if(s.getItem('pp-motion'))h.dataset.motion='reduce';if(s.getItem('pp-text'))h.dataset.text='lg';}catch(e){}})();`;
 
+// Keeps Chrome's "install this app" offer for our own Install button (src/lib/install.ts). Caught here, before
+// the page finishes loading, because the browser may offer it before React is ready.
+const installScript = `addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ppBip=e;dispatchEvent(new Event('pp-install'))});
+addEventListener('appinstalled',function(){window.__ppBip=null;dispatchEvent(new Event('pp-install'))});`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-theme="light" data-accent="green" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: installScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         {/* eslint-disable-next-line @next/next/no-page-custom-font */}

@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   const { essayQuestionId, answerText, seconds, day } = await request.json().catch(() => ({}));
   const answer = String(answerText ?? "").trim();
   if (answer.length < 5) return fail("Write your answer first.");
-  const { data: q } = await supabase.from("essay_questions").select("question_text, max_marks, marking_guide").eq("id", essayQuestionId).maybeSingle();
+  const { data: q } = await supabase.from("essay_questions").select("question_text, max_marks, marking_guide, course_id").eq("id", essayQuestionId).maybeSingle();
   if (!q) return fail("Question not found.", 404);
   const max = q.max_marks || 10;
 
@@ -61,7 +61,7 @@ Return the total marks, a breakdown with one entry per marking-guide point (poin
   if (error) return fail(error.message, 500);
 
   await recordPractice(supabase, user.id, {
-    xp: 10 + Math.round((20 * marks) / max), seconds: Number(seconds) || 0, day, kind: "essay", text: `scored ${marks}/${max} on an essay`,
+    key: `essay:${sub.id}`, xp: 10 + Math.round((20 * marks) / max), seconds: Number(seconds) || 0, day, kind: "essay", text: `scored ${marks}/${max} on an essay`, courseId: q.course_id ?? null,
   });
   return NextResponse.json({ submissionId: sub.id });
 }

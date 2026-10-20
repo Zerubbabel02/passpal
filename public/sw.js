@@ -1,11 +1,18 @@
 // PassPal service worker: makes the app installable and gives a calm offline screen.
 // Pages always come from the network first (so data is never stale); if the network is down,
 // the last copy of that page is shown, or the offline page (which can open saved handouts).
-const CACHE = "pp-v2";
+const CACHE = "pp-v3";
 const SHELL = ["/offline", "/manifest.json", "/icon-192.png", "/kiki/worry.svg", "/kiki/face.svg"];
 
+// Save the offline basics one by one. If a phone can't store one (low space, private mode), the
+// service worker still switches on: offline support is a bonus, it must never block the app.
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))))
+      .catch(() => {})
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener("activate", (e) => {

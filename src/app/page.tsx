@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient, currentUser } from "@/lib/supabase/server";
 import { Kiki } from "@/components/Kiki";
+import { InstallLink } from "@/components/InstallApp";
 
 // Welcome screen (blueprint p.10). Signed-in students go straight to Home.
 export default async function Welcome() {
@@ -18,6 +19,7 @@ export default async function Welcome() {
       <div className="w-full flex flex-col gap-3" style={{ marginTop: "auto", paddingTop: 32 }}>
         <Link href="/login" className="btn">Get started</Link>
         <Link href="/login" className="btn sec">I already have an account</Link>
+        <InstallLink />
       </div>
     </main>
   );

@@ -79,7 +79,7 @@ export default async function Me() {
         </Link>
 
         <div className="card" style={{ marginTop: 12, padding: 0, overflow: "hidden" }}>
-          {[["/buddies", "users", "Study buddies", "var(--grape)"], ["/tutors/sessions", "calendar", "Tutor sessions", "var(--gold-d)"],
+          {[["/leaderboard", "trophy", "Leaderboard", "var(--gold-d)"], ["/buddies", "users", "Study buddies", "var(--grape)"], ["/tutors/sessions", "calendar", "Tutor sessions", "var(--gold-d)"],
             ["/me/appearance", "palette", "Appearance", "var(--sky)"], ["/me/settings", "gear", "Settings", "var(--muted)"]].map(([href, ic, label, col], i) => (
             <div key={href}>
               {i > 0 && <div className="sep" />}
