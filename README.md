@@ -6,11 +6,13 @@ A study app for Nigerian university students, built as an installable website (a
 
 - **Live:** https://passpal-app.vercel.app (Vercel project `passpal-v2`; passpal-v2.vercel.app redirects there). The old v1 is still at passpal-amber.vercel.app.
 - **Sign-in options:** Google, passkeys (fingerprint/face, only on passpal-app.vercel.app), email link, and the 8-digit email code. "Keep me signed in on this device" is on by default (off = signed out after 2 hours without use); students manage passkeys and "sign out of all devices" under Profile → Settings → Sign-in & security.
-- **Leaderboards and challenges:** weekly XP boards (class, course, buddies, everyone) reset each Monday; buddies can challenge each other to live or take-turns quizzes (12 hours to play). Database update 006 is applied.
+- **Leaderboards and challenges:** weekly XP boards (class, course, buddies, everyone) reset each Monday; buddies can challenge each other to live or take-turns quizzes (12 hours to play). Database updates 001 to 008 are all applied; 007 and 008 are "fair play" (only the server can give XP or move streaks, so nobody can cheat their way up a board).
+- **Install as an app:** on Android, Chrome's **Install** (or the "Get the PassPal app" tip on Home) gives a full-screen app with its own clean icon. "Create shortcut" always shows a Chrome badge and the browser bar, so use Install. iPhones: Safari → Share → Add to Home Screen.
+- **Server key:** Vercel has `SUPABASE_SERVICE_ROLE_KEY` (secret, production only). It's what lets the server give XP; without it quizzes still work but no XP or streak is recorded.
 - **Google sign-in** turns on by itself once the Google client ID/secret are saved in Supabase (Authentication → Sign In / Providers → Google). The Google redirect URI is `https://xaktmsusidtwvlydnjmb.supabase.co/auth/v1/callback`.
 - **Done:** migration 004 is applied (including a security fix to `public_profiles`); Supabase now trusts the new address and localhost; login emails include the 8-digit code; Resend SMTP was already set up.
 - **To do:** add the Anthropic API key in Vercel (Settings → Environment Variables → `ANTHROPIC_API_KEY`), then redeploy. When happy, point students to the new address (or move the old domain to `passpal-v2`).
-- **Test accounts** (for checking screens): `passpal.tester@example.com` and `passpal.tester2@example.com`. Delete them under Supabase → Authentication → Users when no longer needed.
+- **Test accounts** (for checking screens): `passpal.tester@example.com` and `passpal.tester2@example.com`, hidden from leaderboards. Delete them under Supabase → Authentication → Users when no longer needed.
 
 The checklist below is for setting up from scratch (for example, a brand new Supabase project).
 
@@ -21,7 +23,7 @@ Do these in order. Each step says where to click.
 ### 1. Supabase (the database and logins)
 
 1. Open your PassPal project at supabase.com. If it says **Paused**, click **Restore**.
-2. **SQL Editor → New query**: paste everything in `supabase/migrations/004_v2_extras.sql`, then click **Run**. (001 to 003 are already on your database. Only run them if you ever start a brand new project.)
+2. **SQL Editor → New query**: for a brand new project, run each file in `supabase/migrations/` in order (001 to 008), clicking **Run** after pasting each one. (All of them are already on the current database.)
 3. **Authentication → URL Configuration**:
    - Site URL: your live address (for example `https://passpal.vercel.app`). Use `http://localhost:3000` while testing on your computer.
    - Redirect URLs: add `http://localhost:3000/**` and `https://YOUR-LIVE-ADDRESS/**`.
