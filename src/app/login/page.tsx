@@ -120,7 +120,7 @@ export default function Login() {
   const busy = st !== "idle" && st !== "sent";
   const showPasskey = methods.passkeys && pkHere;
   return (
-    <main className="pgf flex flex-col items-center" style={{ justifyContent: "center" }}>
+    <main className="pgf slim flex flex-col items-center" style={{ justifyContent: "center" }}>
       <Kiki mood={sent ? "cheer" : "happy"} size={sent ? 150 : 128} />
       <h1 className="h1" style={{ marginTop: 10, textAlign: "center" }}>{sent ? "Check your email" : "Sign in to PassPal"}</h1>
       <p className="mu" style={{ margin: "6px 0 20px", textAlign: "center", maxWidth: 320 }}>

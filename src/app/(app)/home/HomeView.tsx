@@ -8,6 +8,7 @@ import { courseColor } from "@/lib/courses";
 import PasskeyTip from "./PasskeyTip";
 import ChallengeTip from "./ChallengeTip";
 import { InstallTip } from "@/components/InstallApp";
+import NotifyTip from "./NotifyTip";
 
 type Props = {
   name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number;
@@ -69,7 +70,9 @@ export default function HomeView(p: Props) {
         </div>
       </div>
 
-      <div style={{ marginTop: 14, borderRadius: 28, background: "linear-gradient(160deg, var(--p), var(--pd))", color: "var(--onp)",
+      {/* Daily goal and this week: stacked on phones, side by side on wide screens. */}
+      <div className="grid gap-[14px] lg:grid-cols-2" style={{ marginTop: 14 }}>
+      <div style={{ borderRadius: 28, background: "linear-gradient(160deg, var(--p), var(--pd))", color: "var(--onp)",
         padding: "18px 18px 16px", position: "relative", overflow: "hidden", boxShadow: "0 5px 0 color-mix(in srgb, var(--pd) 70%, #000)" }}>
         <div style={{ position: "absolute", right: -16, bottom: -6 }}><Kiki mood={pct >= 100 ? "cheer" : "wave"} size={128} /></div>
         <p className="xs b9" style={{ opacity: 0.85 }}>Daily goal</p>
@@ -82,7 +85,7 @@ export default function HomeView(p: Props) {
         </Link>
       </div>
 
-      <div className="card" style={{ marginTop: 14, padding: "12px 14px 14px", borderRadius: 24 }}>
+      <div className="card" style={{ padding: "12px 14px 14px", borderRadius: 24 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
           <p className="h3" style={{ fontSize: 16 }}>This week</p>
           <p className="xs mu b8">{weekDone ? `${weekDone} day${weekDone === 1 ? "" : "s"} strong` : "Start your week"}</p>
@@ -112,8 +115,10 @@ export default function HomeView(p: Props) {
           </p>
         )}
       </div>
+      </div>
 
       <InstallTip />
+      <NotifyTip />
       <ChallengeTip />
       <PasskeyTip />
 
@@ -128,7 +133,7 @@ export default function HomeView(p: Props) {
       </Link>
 
       <h2 className="h2" style={{ margin: "18px 0 10px" }}>Practice</h2>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {tiles.map(([href, ic, t, s, col]) => (
           <Link key={t} href={href} className="card" style={{ padding: 14, minHeight: 112 }}>
             <div className="ico-t" style={{ background: col, color: col === "var(--gold)" ? "var(--ink-on-gold)" : "#fff" }}><Icon name={ic} size={22} /></div>
@@ -147,7 +152,7 @@ export default function HomeView(p: Props) {
           <Icon name="plus" size={20} sw={3} className="mu" /><p className="mu sm b8">Add your courses to see readiness here</p>
         </Link>
       ) : (
-        <div className="flex gap-3 noscroll" style={{ overflowX: "auto", margin: "0 -20px", padding: "0 20px 6px" }}>
+        <div className="flex gap-3 noscroll bleed md:flex-wrap" style={{ overflowX: "auto", paddingBottom: 6 }}>
           {p.courses.map((c, i) => (
             <Link key={c.id} href={`/me/courses/${c.id}`} className="card" style={{ width: 128, flex: "none", padding: 12 }}>
               <p className="xs b8 mu">{c.code}</p>

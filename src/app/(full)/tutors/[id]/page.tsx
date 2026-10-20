@@ -65,8 +65,8 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
   const verified = t.verification_status === "verified";
 
   return (
-    <main style={{ minHeight: "100dvh", paddingBottom: 120 }}>
-      <div style={{ height: 170, background: "linear-gradient(135deg, var(--grape), color-mix(in srgb, var(--grape) 55%, var(--sky)))", padding: "calc(env(safe-area-inset-top,0px) + 14px) 20px 0" }}>
+    <main className="hpage" style={{ paddingBottom: 120, ["--dockw" as string]: "880px" }}>
+      <div className="mehead" style={{ height: 170, background: "linear-gradient(135deg, var(--grape), color-mix(in srgb, var(--grape) 55%, var(--sky)))", padding: "calc(env(safe-area-inset-top,0px) + 14px) 20px 0" }}>
         <Link href="/tutors" className="ib" style={{ width: 40, height: 40, background: "rgba(255,255,255,.2)", borderColor: "rgba(255,255,255,.35)", color: "#fff" }} aria-label="Back"><Icon name="chevl" size={20} sw={3} /></Link>
       </div>
       <div style={{ padding: "0 20px", marginTop: -46 }}>
@@ -107,7 +107,7 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
       </div>
 
       {id !== me && !done && (
-        <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 0, width: "100%", maxWidth: 480, padding: "12px 20px calc(env(safe-area-inset-bottom,0px) + 14px)", background: "linear-gradient(transparent, var(--bg) 30%)" }}>
+        <div className="dock" style={{ bottom: 0, padding: "12px var(--padx) calc(env(safe-area-inset-bottom,0px) + 14px)", background: "linear-gradient(transparent, var(--bg) 30%)" }}>
           <button className="btn" onClick={() => setOpen(true)}>Request a session</button>
         </div>
       )}

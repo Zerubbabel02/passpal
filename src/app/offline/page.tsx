@@ -27,7 +27,7 @@ export default function Offline() {
   );
 
   return (
-    <main className="pgf flex flex-col items-center text-center" style={{ justifyContent: showList ? "flex-start" : "center" }}>
+    <main className="pgf slim flex flex-col items-center text-center" style={{ justifyContent: showList ? "flex-start" : "center" }}>
       <Kiki mood="worry" size={160} />
       <h1 className="h1" style={{ marginTop: 8 }}>You&apos;re offline</h1>
       <p className="mu" style={{ marginTop: 6, maxWidth: 300 }}>Quizzes and chat need a connection. The handouts you opened before still work.</p>

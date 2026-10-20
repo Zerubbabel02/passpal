@@ -135,7 +135,7 @@ export default function KikiTab() {
   ];
 
   return (
-    <main style={{ position: "relative", minHeight: "100dvh", paddingBottom: 190, isolation: "isolate", overflowX: "clip" }}>
+    <main style={{ position: "relative", minHeight: "100dvh", paddingBottom: 190, isolation: "isolate", overflowX: "clip", ["--dockw" as string]: "820px" }}>
       <div className="kbg" /><div className="kglow" />
       <svg className="stars" width="100%" height="520" aria-hidden>
         {STARS.map(([x, y, r], i) => <circle key={i} cx={`${x}%`} cy={`${y}%`} r={r} fill="#fff" opacity={0.5} />)}
@@ -144,6 +144,8 @@ export default function KikiTab() {
         <path d="M0 70 Q200 -10 400 70" stroke="var(--muted)" strokeOpacity=".25" strokeWidth="2" strokeDasharray="4 8" fill="none" />
       </svg>
 
+      {/* The chat itself sits in a centred column; the sky backdrop stays full width. */}
+      <div style={{ maxWidth: 820, margin: "0 auto" }}>
       <div className="flex items-center justify-between" style={{ padding: "calc(env(safe-area-inset-top,0px) + 14px) 16px 8px", gap: 8 }}>
         <label className="pill" style={{ fontFamily: "Nunito", fontSize: 14, fontWeight: 800, position: "relative", gap: 6, maxWidth: "62%" }}>
           <Icon name="book" size={17} sw={2.6} />
@@ -166,7 +168,7 @@ export default function KikiTab() {
           <div className="bob" style={{ marginTop: 6 }}><Kiki mood="wave" size={180} /></div>
           <h1 className="f text-center fadein" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.12, marginTop: 6 }}>{g.line}</h1>
           <p className="mu text-center fadein" style={{ fontSize: 15, fontWeight: 700, marginTop: 6 }}>{g.sub}</p>
-          <div className="w-full flex flex-col gap-2" style={{ marginTop: 26 }}>
+          <div className="w-full grid gap-2 md:grid-cols-2" style={{ marginTop: 26 }}>
             {ideas.map(([ic, t, col, go]) => (
               <button key={t} className="card flex items-center gap-3" style={{ padding: "12px 14px" }} onClick={go}>
                 <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 12, background: `color-mix(in srgb, ${col} 16%, var(--card))`, color: col, boxShadow: "none" }}>
@@ -206,8 +208,9 @@ export default function KikiTab() {
         </div>
       )}
       {msgs.length === 0 && err && <p className="xs text-center" style={{ color: "var(--tail)", margin: "12px 20px 0", fontWeight: 800 }}>{err}</p>}
+      </div>
 
-      <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: "calc(env(safe-area-inset-bottom,0px) + 86px)", width: "100%", maxWidth: 480, padding: "0 12px", zIndex: 30 }}>
+      <div className="dock" style={{ bottom: "calc(env(safe-area-inset-bottom,0px) + var(--above-tabs))", padding: "0 12px" }}>
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="card flex items-end gap-2" style={{ padding: 6, borderRadius: 26, borderBottomWidth: 4 }}>
           <AttachButton onText={(t) => setInput((v) => (v ? v + "\n\n" : "") + "Help me understand these notes:\n" + t.slice(0, 6000))} />
           <textarea ref={box} rows={1} className="fx" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask Kiki anything"

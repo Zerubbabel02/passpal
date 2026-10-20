@@ -65,7 +65,7 @@ export default function Onboarding() {
 
   const bubble = step === 0 ? "What are you studying?" : "How much do you want to study each day?";
   return (
-    <main className="pgf flex flex-col">
+    <main className="pgf slim flex flex-col" style={{ ["--pgw" as string]: "560px" }}>
       <div className="flex items-center gap-3" style={{ height: 44 }}>
         <button className="fa" onClick={() => (step === 1 ? setStep(0) : router.push("/home"))} aria-label={step === 1 ? "Back" : "Skip"}>
           <Icon name={step === 1 ? "chevl" : "close"} size={26} sw={3} />

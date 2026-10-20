@@ -35,8 +35,8 @@ export default async function Me() {
   ];
 
   return (
-    <main style={{ paddingBottom: 120 }}>
-      <div style={{ height: 150, position: "relative", overflow: "hidden", background: "linear-gradient(140deg, var(--p), color-mix(in srgb, var(--p) 55%, var(--sky)))",
+    <main className="mepage">
+      <div className="mehead" style={{ height: 150, position: "relative", overflow: "hidden", background: "linear-gradient(140deg, var(--p), color-mix(in srgb, var(--p) 55%, var(--sky)))",
         padding: "calc(env(safe-area-inset-top,0px) + 14px) 20px 0" }}>
         <div style={{ position: "absolute", right: -40, top: -30, width: 170, height: 170, borderRadius: "50%", background: "rgba(255,255,255,.12)" }} />
         <div className="flex justify-end" style={{ position: "relative" }}>

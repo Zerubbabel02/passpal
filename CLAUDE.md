@@ -15,7 +15,7 @@ Design source of truth: the "PassPal Redesign Blueprint v2" (26 pages). Chunky D
 ## Stack
 Next.js 16 (App Router, Turbopack), React 19, TypeScript strict, Tailwind v4 plus hand-written classes in `src/app/globals.css`, Supabase (Postgres, email OTP auth, Storage bucket `avatars`, RLS everywhere), `@anthropic-ai/sdk` with zod structured outputs (server routes only), Vercel (region `lhr1`, next to Supabase `eu-west-2`).
 
-Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only, used just to grant XP), `ANTHROPIC_API_KEY`, optional `AI_MODEL` (default `claude-haiku-5-5`), optional `NEXT_PUBLIC_PASSKEY_HOST`.
+Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (server only: XP and notifications), `ANTHROPIC_API_KEY`, optional `AI_MODEL` (default `claude-haiku-5-5`), optional `NEXT_PUBLIC_PASSKEY_HOST`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY` (push), `CRON_SECRET` (daily reminder cron).
 
 ## Layout
 - `src/proxy.ts`: session refresh plus login gate (Next 16 name for middleware; the function must be `proxy`). Uses `getClaims()`.
@@ -25,7 +25,7 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE
 - `src/lib/`: `ai.ts` (model, client, errors), `practice.ts` (streak/XP), `greetings.ts` (Kiki greeting engine), `courses.ts` (readiness), `badges.ts`, `me.ts` (`getMe()`), `live.ts` (Realtime), `passkey.ts`, `install.ts`, `supabase/*` (`admin.ts` = service-role client, server only).
 - `src/components/`: Icon (line icons plus two-tone tab icons), Kiki, BottomNav, Sheet (PageHead, BottomSheet), FilePick, SourcePicker, Markdown, Ring, ThemeSync, Confetti, Skel, LiveInvites, OwnerGuard, InstallApp.
 - `scripts/make-kiki.mjs` draws all Kiki SVGs; `scripts/make-icons.mjs` renders the PNG icons with sharp.
-- `supabase/migrations/`: 001 to 007 are all applied to the live database. Each file is safe to re-run.
+- `supabase/migrations/`: 001 to 009 are all applied to the live database. Each file is safe to re-run.
 
 ## Rules and decisions
 - XP: quiz `score*4+10`; essay `10 + round(20*marks/max)`. A streak step is one local calendar day; the client sends `day` (YYYY-MM-DD).
@@ -58,6 +58,18 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE
 - Passkey sign-in/registration use the two-step API in `src/lib/passkey.ts`, remembering this device's credential id so phones can skip the account chooser.
 - Shell tip: don't pass text containing backticks through `node -e "..."` in Git Bash (they run as commands); use the file editor.
 
+## Screen sizes (phones, tablets, laptops, desktops)
+- Phones (under 768px): one column and the bottom tab bar (`BottomNav`). Tablets (768px+): a 92px icon rail on the left; laptops/desktops (1024px+): a 244px sidebar with labels plus Study buddies, Leaderboard, Settings, Install and the student (`SideNav`). Both layouts in `(app)` and `(full)` render `SideNav` and wrap pages in `.withnav`; the five places live in `src/components/nav.ts`.
+- Page widths: `.pg` (tab pages) up to 1080px, `.pgf` (full pages) up to 760px, both centred in the space beside the sidebar; override per page with `style={{ ["--pgw" as string]: "820px" }}`. Banner pages use `.mepage`/`.hpage` with `.mehead`. Signed-out pages use `.slim` (480px) or `.narrow`.
+- Use `var(--padx)` for side padding, `.bleed` for edge-to-edge scrolling strips (not `margin: 0 -20px`), `.dock` + `--dockw` for bars fixed to the bottom of the content column (not `left: 50%` + `maxWidth: 480`), and `var(--above-tabs)` to sit above the phone tab bar. Lists become grids on wide screens (`grid md:grid-cols-2 xl:grid-cols-3`). Bottom sheets turn into centred dialogs at 768px+.
+- Test at several sizes with the scratchpad driver: `VW=1440 VH=900 node flow.mjs t23-sizes.mjs cookies.json` (default is a 390px phone).
+
+## Notifications (migration 009)
+- Web push with VAPID keys (`NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`) and the `web-push` package; `src/lib/push.ts` (server only: `pushTo`, `allowing`, `broadcast`). Each device's subscription is in `push_subscriptions` (service role only), saved by `/api/push/subscribe` for whoever is signed in on that device; sign-out removes it, "sign out of all devices" removes all.
+- Sent: live invite (urgent, stays on screen, Accept/Decline, 2-minute TTL) and take-turns invite from `/api/challenge/create`; result from `/api/challenge/finish`; "buddy is online" from `/api/presence` (called by `LiveInvites` at most every 10 minutes; 6-hour throttle per buddy in `notify_sent`; quiet 22:00-07:00 Lagos; respects `share_online` and `notify_buddies`); daily streak reminder from `/api/cron/reminders` (Vercel cron 18:00 UTC, `Bearer CRON_SECRET`, only students with `reminder_on` who studied in the last 2 weeks but not today, once a day). Settings: `notify_challenges`, `notify_buddies`, `reminder_on`, `share_online`.
+- `public/sw.js`: if PassPal is focused, the push is posted to the page (incoming-call overlay for live invites, drop-down banner otherwise) instead of a system notification. "Decline" on a notification calls `/api/challenge/decline`, which also broadcasts `declined` to the challenge's live channel. iPhones only get push in the installed app (iOS 16.4+) and show no action buttons.
+- Headless Chrome can subscribe (after `Browser.grantPermissions`, keeping that CDP connection open) and the server can send, but it can't display system notifications; check those on a real phone with Settings > Send me a test notification.
+
 ## Lessons already learned
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
 - Fonts load with a `<link>` tag (next/font/google fails offline).
@@ -68,4 +80,4 @@ Env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE
 - In Git Bash, prefix commands that pass URL paths like `/login` with `MSYS_NO_PATHCONV=1`.
 
 ## Not built yet
-Payments/escrow (Paystack or Flutterwave), web push reminders, moderation/report buttons, an admin screen for verifying tutors, tutor ratings, block/ghost mode for buddies, account deletion.
+Payments/escrow (Paystack or Flutterwave), buddy-request and tutor-session notifications, moderation/report buttons, an admin screen for verifying tutors, tutor ratings, block/ghost mode for buddies, account deletion.

@@ -61,7 +61,7 @@ export default function NewChallenge() {
     if (source === "ai" && src.text.trim().length < 40) { setErr("Choose some notes for Kiki first."); return; }
     setBusy(live ? "live" : "later"); setErr("");
     const res = await fetch("/api/challenge/create", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ opponentId: buddy.id, source, setId, sourceText: src.text, courseId: src.courseId || null, qtype: source === "quiz" ? "objective" : qtype, n }) });
+      body: JSON.stringify({ opponentId: buddy.id, source, setId, sourceText: src.text, courseId: src.courseId || null, qtype: source === "quiz" ? "objective" : qtype, n, live }) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { setErr(d.error || "Couldn't create the challenge."); setBusy(""); return; }
     if (live) {

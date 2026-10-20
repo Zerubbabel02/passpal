@@ -7,6 +7,7 @@ import { Kiki } from "@/components/Kiki";
 import { getRemember, reapplyAuthCookieLifetime, setRemember } from "@/lib/remember";
 import { PASSKEY_HOST, passkeyAddMessage, passkeysHere, signInMethods } from "@/lib/authFlow";
 import { clearLocalData } from "@/lib/signout";
+import { disablePush } from "@/lib/pushClient";
 import { forgetCredential, registerPasskeyHere } from "@/lib/passkey";
 import { timeAgo } from "@/lib/library";
 
@@ -87,6 +88,8 @@ export default function Security() {
       setMsg({ ok: false, text: "Couldn't reach PassPal to sign out your other devices. Check your connection and try again." });
       return;
     }
+    // No more notifications on any device until the student turns them on again after signing in.
+    await disablePush({ everywhere: true });
     await sb.auth.signOut({ scope: "local" });
     await clearLocalData();
     location.href = "/";

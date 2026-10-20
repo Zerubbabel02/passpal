@@ -5,7 +5,7 @@ import { Kiki } from "@/components/Kiki";
 // Errors are human: short, specific and recoverable, with no codes shown to students (blueprint p.23).
 export default function Error({ reset }: { error: Error; reset: () => void }) {
   return (
-    <main className="pgf flex flex-col items-center justify-center text-center">
+    <main className="pgf slim flex flex-col items-center justify-center text-center">
       <Kiki mood="worry" size={160} />
       <h1 className="h1" style={{ marginTop: 8 }}>Something went wrong</h1>
       <p className="mu" style={{ marginTop: 6, maxWidth: 300 }}>It might be a weak connection. Try again, and if it keeps happening, come back in a few minutes.</p>

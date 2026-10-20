@@ -12,7 +12,7 @@ export default function Loading() {
       <Skel h={158} r={28} />
       <Skel h={100} r={24} />
       <Skel w={90} h={18} />
-      <div className="grid grid-cols-2 gap-3"><Skel h={112} r={22} /><Skel h={112} r={22} /><Skel h={112} r={22} /><Skel h={112} r={22} /></div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3"><Skel h={112} r={22} /><Skel h={112} r={22} /><Skel h={112} r={22} /><Skel h={112} r={22} /></div>
     </div>
   );
 }

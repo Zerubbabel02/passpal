@@ -128,6 +128,17 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
 
   useEffect(() => { announce(); }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Waiting in the lobby: check now and then whether the buddy said no (e.g. "Decline" on their phone's
+  // notification), in case the live "declined" signal was missed.
+  useEffect(() => {
+    if (phase !== "lobby") return;
+    const t = setInterval(async () => {
+      const x = await load();
+      if (x && x.status !== "open" && !x.me.done && phaseRef.current === "lobby") to("gone");
+    }, 6000);
+    return () => clearInterval(t);
+  }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Safety net: if the other player has finished but the result isn't in yet, check again shortly.
   useEffect(() => {
     if (phase !== "results" || !c || c.status === "done" || !(them.done || c.them.done)) return;
@@ -411,7 +422,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
             <p className="xs mu b8">{c.them.name}{done && c.winner === c.them.id ? " 👑" : ""}</p>
           </div>
         </div>
-        <p className="xs mu text-center b8" style={{ marginTop: 10 }}><Bolt size={13} /> You earned {c.earned ?? (c.me.score ?? 0) * 4 + 10}{iWon && c.bonus ? " + 20" : ""} XP</p>
+        <p className="xs mu b8 flex items-center justify-center gap-1" style={{ marginTop: 10 }}><Bolt size={13} /> You earned {c.earned ?? (c.me.score ?? 0) * 4 + 10}{iWon && c.bonus ? " + 20" : ""} XP</p>
       </div>
       <div className="flex flex-col gap-2" style={{ position: "relative" }}>
         <p className="h3">Your answers</p>

@@ -20,6 +20,27 @@ export function pop(kind: "right" | "wrong" | "done") {
   } catch {}
 }
 
-export function buzz(ms = 20) {
+export function buzz(ms: number | number[] = 20) {
   try { navigator.vibrate?.(ms); } catch {}
+}
+
+// One "brring" of the incoming-challenge ring: a quick two-tone trill. Phones may stay silent until the
+// student has tapped the page once (browser autoplay rules); the vibration still works.
+export function ring() {
+  try {
+    ctx ||= new AudioContext();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    for (let i = 0; i < 6; i++) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      const t = ctx.currentTime + i * 0.11;
+      o.frequency.value = i % 2 ? 660 : 880;
+      o.type = "triangle";
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.16, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + 0.11);
+    }
+  } catch {}
 }

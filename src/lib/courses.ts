@@ -35,7 +35,7 @@ export async function courseStats(supabase: SupabaseClient, userId: string, cour
     const cid = one(a.cbt_sets as { course_id: string } | { course_id: string }[])?.course_id;
     if (!cid || !a.total) continue;
     acc[cid] ||= { s: 0, n: 0 };
-    acc[cid].s += (a.score ?? 0) / a.total;
+    acc[cid].s += Math.min(1, Math.max(0, (a.score ?? 0) / a.total)); // a saved score can never count above 100%
     acc[cid].n += 1;
   }
   return courses.map((c) => ({

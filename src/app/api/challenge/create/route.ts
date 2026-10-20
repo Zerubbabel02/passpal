@@ -4,6 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { correctLetterOf, optionPairs, shuffle } from "@/lib/quiz";
+import { allowing, pushTo } from "@/lib/push";
 
 export const maxDuration = 60;
 
@@ -75,5 +76,23 @@ Each "sentence" is one clear sentence from the material with the key term replac
     p_opponent: opponentId, p_qtype: qtype, p_course: courseId, p_title: title, p_questions: questions,
   });
   if (error || !id) return fail(error?.message?.includes("buddies") ? "You can only challenge your study buddies." : "Couldn't create the challenge. Try again.", 400);
+
+  // Ring the buddy's phone. A live invite is urgent and stays on screen like an incoming call (and is useless
+  // after 2 minutes); a take-turns challenge is a normal notification that keeps for the 12 hours.
+  if (await allowing([opponentId], "notify_challenges").then((x) => x.length)) {
+    const { data: me } = await supabase.from("profiles").select("display_name,full_name,username").eq("id", user.id).maybeSingle();
+    const name = me?.display_name || (me?.full_name || "").split(" ")[0] || me?.username || "A buddy";
+    const live = body.live === true;
+    await pushTo([opponentId], live ? {
+      kind: "invite", title: `⚡ ${name} is challenging you!`, body: `Live quiz race: ${questions.length} questions${title ? ` · ${title}` : ""}. Tap to play now.`,
+      url: `/challenge/${id}?live=1`, acceptUrl: `/challenge/${id}?live=1`, challengeId: String(id), tag: `challenge-${id}`,
+      actions: [{ action: "accept", title: "Accept" }, { action: "decline", title: "Decline" }],
+      requireInteraction: true, vibrate: [600, 300, 600, 300, 600, 300, 600],
+    } : {
+      kind: "challenge", title: `${name} challenged you 🎯`, body: `${questions.length} questions${title ? ` · ${title}` : ""}. You have 12 hours to play your turn.`,
+      url: `/challenge/${id}`, acceptUrl: `/challenge/${id}`, challengeId: String(id), tag: `challenge-${id}`,
+      actions: [{ action: "accept", title: "Play" }, { action: "decline", title: "Decline" }],
+    }, live ? { ttl: 120, urgency: "high" } : { ttl: 12 * 3600, urgency: "normal" });
+  }
   return NextResponse.json({ id });
 }

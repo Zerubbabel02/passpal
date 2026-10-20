@@ -79,7 +79,7 @@ export default function Leaderboard() {
     : scope === "course" ? courses.find((c) => c.id === cid)?.code ?? "" : scope === "buddies" ? "You and your study buddies" : "Everyone on PassPal";
 
   return (
-    <main className="pg">
+    <main className="pg" style={{ ["--pgw" as string]: "760px" }}>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="h1">Leaderboard</h1>
@@ -92,7 +92,7 @@ export default function Leaderboard() {
         {TABS.map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}
       </div>
       {scope === "course" && (
-        <div className="flex gap-2 noscroll" style={{ overflowX: "auto", margin: "10px -20px 0", padding: "0 20px 2px" }}>
+        <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 10, paddingBottom: 2 }}>
           {courses.map((c) => <button key={c.id} className={`chip${cid === c.id ? " on" : ""}`} onClick={() => setCid(c.id)}>{c.code}</button>)}
           {!courses.length && <Link href="/me/courses" className="chip">Add your courses</Link>}
         </div>

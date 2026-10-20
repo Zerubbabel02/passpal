@@ -137,7 +137,7 @@ export default function Buddies() {
   const streakOf = (id: string) => { const p = pf[id]; return p?.streak_count && (p.last_practiced_date === t || p.last_practiced_date === y) ? p.streak_count : 0; };
 
   return (
-    <main className="pg flex flex-col gap-4">
+    <main className="pg flex flex-col gap-4" style={{ ["--pgw" as string]: "820px" }}>
       <div className="flex items-center gap-2">
         <Link href="/home" className="ib" style={{ width: 40, height: 40 }} aria-label="Back"><Icon name="chevl" size={20} sw={3} /></Link>
         <h1 className="h1" style={{ fontSize: 26 }}>Study buddies</h1>

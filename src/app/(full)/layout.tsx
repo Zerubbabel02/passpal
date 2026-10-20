@@ -1,9 +1,11 @@
+import SideNav from "@/components/SideNav";
 import ThemeSync from "@/components/ThemeSync";
 import OwnerGuard from "@/components/OwnerGuard";
 import LiveInvites from "@/components/LiveInvites";
-import { getMe } from "@/lib/me";
+import { firstName, getMe } from "@/lib/me";
 
-// Full-screen pages (quiz, essay, details, settings): no tab bar, so nothing distracts.
+// Full-screen pages (quiz, essay, details, settings): no tab bar on phones, so nothing distracts. On tablets and
+// computers the sidebar stays, so moving around works like any desktop site.
 export default async function FullLayout({ children }: { children: React.ReactNode }) {
   const { user, profile } = await getMe();
   return (
@@ -11,7 +13,8 @@ export default async function FullLayout({ children }: { children: React.ReactNo
       <ThemeSync theme={profile.theme || "auto"} accent={profile.accent || "green"} />
       <OwnerGuard userId={user.id} />
       <LiveInvites userId={user.id} />
-      {children}
+      <SideNav name={profile.full_name || firstName(profile)} avatar={profile.avatar_url} />
+      <div className="withnav">{children}</div>
     </>
   );
 }

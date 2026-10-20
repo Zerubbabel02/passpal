@@ -43,3 +43,51 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(fetch(req).catch(() => caches.match("/offline").then((hit) => hit || Response.error())));
   }
 });
+
+// ---------- Notifications (web push) ----------
+// The server sends { kind, title, body, url, tag, challengeId, acceptUrl, actions, requireInteraction, vibrate }.
+// If PassPal is open and in front, the app shows it itself (the incoming-challenge screen or a drop-down banner)
+// instead of a system notification, just like a chat app does.
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: "PassPal", body: e.data ? e.data.text() : "" }; }
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const front = wins.find((w) => w.visibilityState === "visible" && w.focused);
+    if (front && d.kind !== "test") { front.postMessage({ type: "pp-push", data: d }); return; }
+    await self.registration.showNotification(d.title || "PassPal", {
+      body: d.body || "",
+      tag: d.tag, renotify: !!d.tag,
+      icon: "/icon-192.png", badge: "/badge-96.png", image: d.image,
+      requireInteraction: !!d.requireInteraction,
+      vibrate: d.vibrate || [200, 100, 200],
+      actions: (d.actions || []).slice(0, 2),
+      timestamp: Date.now(),
+      data: { url: d.url || "/home", acceptUrl: d.acceptUrl, challengeId: d.challengeId, kind: d.kind },
+    });
+  })());
+});
+
+// Tapping the notification (or one of its buttons) opens PassPal on the right page; "Decline" answers
+// without opening anything.
+self.addEventListener("notificationclick", (e) => {
+  const n = e.notification, d = n.data || {};
+  n.close();
+  if (e.action === "decline" && d.challengeId) {
+    e.waitUntil(fetch("/api/challenge/decline", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: d.challengeId }) }).catch(() => {}));
+    return;
+  }
+  const url = new URL((e.action === "accept" && d.acceptUrl) || d.url || "/home", self.location.origin).href;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const w = wins.find((c) => new URL(c.url).origin === self.location.origin);
+    if (w) {
+      await w.focus().catch(() => {});
+      try { if ("navigate" in w) { await w.navigate(url); return; } } catch {}
+      w.postMessage({ type: "pp-open", url });
+      return;
+    }
+    await self.clients.openWindow(url);
+  })());
+});

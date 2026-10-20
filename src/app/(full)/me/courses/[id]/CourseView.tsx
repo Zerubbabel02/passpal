@@ -16,8 +16,8 @@ export default function CourseView(p: Props) {
   const [tab, setTab] = useState<"over" | "hand" | "past">("over");
   const barCls = (pct: number) => (pct < 50 ? "rd" : pct < 75 ? "gd" : "");
   return (
-    <main style={{ minHeight: "100dvh", paddingBottom: 110 }}>
-      <div style={{ background: "linear-gradient(140deg, var(--sky), color-mix(in srgb, var(--sky) 50%, var(--grape)))", color: "#fff", padding: "calc(env(safe-area-inset-top,0px) + 14px) 20px 22px", position: "relative", overflow: "hidden" }}>
+    <main className="hpage" style={{ paddingBottom: 110, ["--dockw" as string]: "880px" }}>
+      <div className="mehead" style={{ background: "linear-gradient(140deg, var(--sky), color-mix(in srgb, var(--sky) 50%, var(--grape)))", color: "#fff", padding: "calc(env(safe-area-inset-top,0px) + 14px) 20px 22px", position: "relative", overflow: "hidden" }}>
         <div style={{ position: "absolute", right: -50, top: -50, width: 190, height: 190, borderRadius: "50%", background: "rgba(255,255,255,.1)" }} />
         <Link href="/me/courses" className="ib" style={{ width: 40, height: 40, background: "rgba(255,255,255,.2)", borderColor: "rgba(255,255,255,.35)", color: "#fff" }} aria-label="Back"><Icon name="chevl" size={20} sw={3} /></Link>
         <div className="flex items-center justify-between gap-3" style={{ marginTop: 14, position: "relative" }}>
@@ -104,7 +104,7 @@ export default function CourseView(p: Props) {
         )}
       </div>
 
-      <div className="flex gap-3" style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 0, width: "100%", maxWidth: 480, padding: "12px 20px calc(env(safe-area-inset-bottom,0px) + 14px)", background: "linear-gradient(transparent, var(--bg) 30%)" }}>
+      <div className="flex gap-3 dock" style={{ bottom: 0, padding: "12px var(--padx) calc(env(safe-area-inset-bottom,0px) + 14px)", background: "linear-gradient(transparent, var(--bg) 30%)" }}>
         <Link href={`/practice/generate?course=${p.course.id}`} className="btn">Practice</Link>
         <Link href={`/kiki?course=${p.course.id}`} className="btn grape">Ask Kiki</Link>
       </div>

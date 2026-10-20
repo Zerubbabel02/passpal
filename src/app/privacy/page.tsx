@@ -22,6 +22,7 @@ export default function Privacy() {
       <P><b>Your profile:</b> the name, username, school, department, level, courses and photo you choose to add.</P>
       <P><b>Your studying:</b> notes and handouts you save or upload, quizzes and essay questions made for you, your answers and marks, chats with Kiki, study time, streaks and XP.</P>
       <P><b>Things you share:</b> past questions you upload to the class library, tutor profiles, session requests, and study-buddy activity.</P>
+      <P><b>Notifications (only if you turn them on):</b> the notification address your phone or browser gives us, so we can send you challenge invites, results, &quot;your buddy is online&quot; and streak reminders. When you open PassPal, buddies who want to know may get a &quot;you&apos;re online&quot; notification; you can switch that off in Settings.</P>
 
       <H>Why we use it</H>
       <P>Only to run PassPal: to sign you in, make quizzes and mark essays from your notes, track your progress, and let you connect with study buddies and tutors.</P>
@@ -31,13 +32,13 @@ export default function Privacy() {
       <P><b>Other PassPal students:</b> past questions you share (with your first name), your tutor profile if you become a tutor, and your name, username, photo and streak for your study buddies and for tutors or students you book sessions with.</P>
 
       <H>Services we use</H>
-      <P><b>Supabase</b> stores your account and data on servers in London, UK. <b>Vercel</b> hosts the website. <b>Anthropic</b> (the maker of Claude) runs the AI: when you make a quiz, mark an essay, upload a file or chat with Kiki, that text or file is sent to Anthropic to produce the result. Anthropic does not use it to train its models. <b>Google</b> handles &quot;Continue with Google&quot; if you choose it. <b>Resend</b> sends our sign-in emails.</P>
+      <P><b>Supabase</b> stores your account and data on servers in London, UK. <b>Vercel</b> hosts the website. <b>Anthropic</b> (the maker of Claude) runs the AI: when you make a quiz, mark an essay, upload a file or chat with Kiki, that text or file is sent to Anthropic to produce the result. Anthropic does not use it to train its models. <b>Google</b> handles &quot;Continue with Google&quot; if you choose it. <b>Resend</b> sends our sign-in emails. Notifications travel through your phone or browser maker&apos;s push service (Google, Apple, Mozilla or Microsoft), encrypted so only your device can read them.</P>
 
       <H>Cookies and your device</H>
       <P>We use cookies only to keep you signed in, and to remember whether you chose &quot;Keep me signed in&quot;. PassPal also keeps a few things on your device, like handouts for offline reading, your theme and an unfinished quiz. No advertising or tracking cookies.</P>
 
       <H>Your choices</H>
-      <P>You can edit your profile at any time, delete handouts and past questions you uploaded, remove passkeys, and sign out of all devices from Settings. To get a copy of your data or have your account and data deleted, email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a> and we&apos;ll do it within 30 days.</P>
+      <P>You can edit your profile at any time, delete handouts and past questions you uploaded, remove passkeys, turn notifications off, and sign out of all devices from Settings. To get a copy of your data or have your account and data deleted, email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a> and we&apos;ll do it within 30 days.</P>
 
       <H>Keeping data safe</H>
       <P>Your data travels over encrypted connections, and the database only lets each student read their own private data. No system is perfect, so please don&apos;t upload anything you wouldn&apos;t want stored online.</P>

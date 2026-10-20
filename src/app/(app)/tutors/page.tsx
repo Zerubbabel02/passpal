@@ -99,15 +99,16 @@ export default function Tutors() {
         <input className="inp" style={{ paddingLeft: 40 }} placeholder="Search by course or name" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {courses.length > 0 && (
-        <div className="flex gap-2 noscroll" style={{ overflowX: "auto", margin: "12px -20px 0", padding: "0 20px 2px" }}>
+        <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 12, paddingBottom: 2 }}>
           <button className={`chip${!cid ? " on" : ""}`} onClick={() => setCid("")}>All</button>
           {courses.map((c) => <button key={c.id} className={`chip${cid === c.id ? " on" : ""}`} onClick={() => setCid(c.id)}>{c.code}</button>)}
         </div>
       )}
-      <div className="flex flex-col gap-3" style={{ marginTop: 14 }}>
+      {/* One column on phones, two or three side by side on bigger screens. */}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" style={{ marginTop: 14 }}>
         {ts === null && [0, 1].map((i) => <div key={i} className="shim" style={{ height: 140, borderRadius: 22 }} />)}
         {ts && shown.length === 0 && (
-          <div className="flex flex-col items-center text-center" style={{ marginTop: 26 }}>
+          <div className="flex flex-col items-center text-center col-span-full" style={{ marginTop: 26 }}>
             <Kiki mood="sleep" size={130} />
             <p className="h2" style={{ marginTop: 6 }}>{ts.length ? "No tutor for that yet" : "No tutors yet"}</p>
             <p className="mu sm" style={{ margin: "6px 0 16px", maxWidth: 270 }}>Did well in a course? Help your classmates and earn from it.</p>

@@ -27,4 +27,12 @@ const out = [
   ["public/favicon.png", 48, false],
 ];
 for (const [file, size, padded] of out) await sharp(Buffer.from(iconSvg(size, padded))).png().toFile(file);
-console.log(out.length + " icons written");
+
+// Notification badge: Android shows it in the status bar as a plain white shape, so it's a white
+// silhouette of Kiki's head (round head, an eye cut out, hooked beak) on a transparent background.
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+<path fill="#fff" fill-rule="evenodd" d="M42 14a32 32 0 1 0 0.01 0z M54 33a7 7 0 1 0 0.01 0z"/>
+<path fill="#fff" d="M62 42c10-2 20 4 21 14 1 7-3 13-9 15 2-4 2-8-1-11-3-3-7-3-11-2z"/>
+<path fill="#fff" d="M30 12c2-7 9-10 14-8-3 2-4 5-3 9z"/></svg>`;
+await sharp(Buffer.from(badge)).png().toFile("public/badge-96.png");
+console.log(out.length + 1 + " icons written");
