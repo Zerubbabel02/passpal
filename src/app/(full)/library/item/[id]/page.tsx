@@ -29,7 +29,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const router = useRouter();
   const [k, setK] = useState<"h" | "p">("h");
   const [it, setIt] = useState<Item | null>(null);
-  const [missing, setMissing] = useState(false);
+  const [missing, setMissing] = useState<"" | "gone" | "offline">("");
   const [offline, setOffline] = useState(false);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [onPhone, setOnPhone] = useState(false);
@@ -80,13 +80,13 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
             setMod({ rep: !!rep, admin: !!admin });
           }
         }
-        if (!item) { if (local) await removeOffline(kk, id); setMissing(true); return; }
+        if (!item) { if (local) await removeOffline(kk, id); setMissing("gone"); return; }
         setIt(item);
         // Your own items always live on the phone too.
         if (item.own && (!local || (item.fileId && !local.blob))) keep(kk, item, local?.blob ?? null, true);
         else if (local) putOffline({ ...local, title: item.title, text: item.text, code: item.code, type: item.type });
       } catch {
-        if (!local) { setMissing(true); return; }
+        if (!local) { setMissing("offline"); return; }
         setOffline(true);
         setIt({ title: local.title, text: local.text, type: local.type || "handout", code: local.code ?? null, courseId: null, at: null, fileId: local.fileId ?? null,
           mime: local.mime ?? null, size: local.blob?.size ?? null, own: local.own, from: local.from ?? null, shareId: null });
@@ -122,7 +122,10 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
     router.push(`/library/item/${data}?k=h`);
   }
   async function del() {
-    await sb.from("handouts").delete().eq("id", id);
+    setBusy("Deleting...");
+    const { error } = await sb.from("handouts").delete().eq("id", id);
+    setBusy(""); setSheet("");
+    if (error) { setMsg("Couldn't delete it. Check your connection and try again."); return; }
     await removeOffline("h", id);
     router.push("/library");
     router.refresh();
@@ -134,9 +137,10 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   }
   async function moderate(action: "hide" | "restore" | "remove", reason = "") {
     setBusy("Working...");
-    const r = await fetch("/api/school-library/moderate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action, reason }) });
-    const j = await r.json().catch(() => ({}));
+    const r = await fetch("/api/school-library/moderate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action, reason }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(""); setSheet("");
+    if (!r) { setMsg("Couldn't reach PassPal. Check your connection and try again."); return; }
     if (!r.ok) { setMsg(j.error || "Couldn't do that. Try again."); return; }
     setIt((x) => (x ? { ...x, status: j.status, hiddenReason: reason || null } : x));
     setMsg(action === "hide" ? "Hidden. Students in this class can't see it now." : action === "restore" ? "Restored for the class." : "Removed.");
@@ -153,7 +157,11 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const back = k === "p" ? "/library?tab=school" : "/library";
   if (missing) return (
     <main className="pgf"><PageHead title="" back={back} />
-      <p className="mu text-center" style={{ marginTop: 60 }}>This item was deleted, hidden, or it isn&apos;t shared with you.</p></main>
+      <p className="mu text-center" style={{ marginTop: 60 }}>{missing === "offline"
+        ? "You're offline, and this item isn't saved on this device. Open it again when you're connected."
+        : "This item was deleted, hidden, or it isn't shared with you."}</p>
+      {missing === "offline" && <button className="btn sec" style={{ maxWidth: 220, margin: "18px auto 0" }} onClick={() => location.reload()}>Try again</button>}
+    </main>
   );
   if (!it) return <main className="pgf flex flex-col gap-4"><PageHead title="" back={back} /><div className="shim" style={{ height: 60, borderRadius: 18 }} /><div className="shim" style={{ height: 320, borderRadius: 24 }} /></main>;
 
@@ -243,7 +251,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       <BottomSheet open={sheet === "delete"} onClose={() => setSheet("")}>
         <p className="h2">Delete this for good?</p>
         <p className="sm mu b7" style={{ margin: "8px 0 18px" }}>Buddies you shared it with lose it too, unless they saved their own copy.</p>
-        <div className="flex gap-2"><button className="btn sec" onClick={() => setSheet("")}>Keep it</button><button className="btn tail" onClick={del}>Delete</button></div>
+        <div className="flex gap-2"><button className="btn sec" onClick={() => setSheet("")}>Keep it</button><button className="btn tail" disabled={!!busy} onClick={del}>{busy || "Delete"}</button></div>
       </BottomSheet>
       <ReasonSheet open={sheet === "hide"} title="Hide from the class?" body="Students in this class stop seeing it at once. Admins can restore it."
         cta="Hide it" onClose={() => setSheet("")} onDone={(r) => moderate("hide", r)} />
@@ -306,13 +314,14 @@ function ShareSheet({ open, handoutId, title, onClose }: { open: boolean; handou
 
   async function send() {
     setBusy(true); setMsg("");
-    const r = await fetch("/api/library/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ handoutId, to: [...sel] }) });
-    const j = await r.json().catch(() => ({}));
+    const r = await fetch("/api/library/share", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ handoutId, to: [...sel] }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
+    if (!r) { setMsg("Couldn't reach PassPal. Check your connection and try again."); return; }
     if (!r.ok) { setMsg(j.error || "Couldn't share it. Try again."); return; }
     setAlready((m) => { const n = new Map(m); sel.forEach((id) => n.set(id, "new")); return n; });
     setSel(new Set());
-    setMsg(`Shared with ${j.shared} buddy${j.shared === 1 ? "" : "ies"}. They'll get a notification.`);
+    setMsg(`Shared with ${j.shared} ${j.shared === 1 ? "buddy" : "buddies"}. They'll get a notification.`);
   }
   async function unshare(to: string) {
     await sb.from("handout_shares").delete().eq("handout_id", handoutId).eq("to_user", to);

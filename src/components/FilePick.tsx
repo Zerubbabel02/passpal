@@ -11,7 +11,11 @@ export async function shrink(file: File, max = 1600): Promise<Blob> {
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * s);
     c.height = Math.round(bmp.height * s);
-    c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
+    const g = c.getContext("2d")!;
+    // JPEG has no see-through parts: a transparent background would turn black and hide black writing.
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(bmp, 0, 0, c.width, c.height);
     return await new Promise<Blob>((r) => c.toBlob((b) => r(b || file), "image/jpeg", 0.82));
   } catch {
     return file;

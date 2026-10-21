@@ -16,7 +16,7 @@ export default async function Welcome() {
     <main className="wl">
       <div className="wl-in">
         <div className="wl-show">
-          <div className="wl-brand"><KikiFace size={34} />PassPal</div>
+          <h1 className="wl-brand"><KikiFace size={34} />PassPal</h1>
           <WelcomeSlides />
         </div>
         <div className="wl-side">

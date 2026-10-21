@@ -222,7 +222,7 @@ function Moments() {
   return (
     <div className="card lg-bub" aria-hidden>
       <div key={k} className="flex items-center gap-2 fadein">
-        <span className="ico-t" style={{ width: 34, height: 34, borderRadius: 11, background: m.bg, color: "#fff" }}>{m.icon}</span>
+        <span className="ico-t" style={{ width: 34, height: 34, borderRadius: 11, background: m.bg, color: m.bg === "var(--p)" ? "var(--onp)" : "var(--onc)" }}>{m.icon}</span>
         <span style={{ minWidth: 0 }}>
           <span className="f" style={{ display: "block", fontSize: 15, fontWeight: 600, lineHeight: 1.15 }}>{m.t}</span>
           <span className="xs mu b8">{m.s}</span>

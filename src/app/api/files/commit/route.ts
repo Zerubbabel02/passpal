@@ -27,7 +27,9 @@ export async function POST(request: Request) {
   const pages = Number.isInteger(b.pages) && b.pages > 0 && b.pages < 5000 ? b.pages : null;
   if (!isSha256(sha) || !FILE_TYPES[mime] || !isUploadPath(path, sha, mime)) return fail("Couldn't read that file. Try again.");
 
+  const done = () => db.from("pending_uploads").delete().eq("path", path);
   const own = async (fileId: string) => {
+    await done();
     await db.from("file_owners").upsert({ file_id: fileId, user_id: user.id }, { onConflict: "file_id,user_id", ignoreDuplicates: true });
     return NextResponse.json({ fileId });
   };
@@ -41,7 +43,7 @@ export async function POST(request: Request) {
   const { data: blob } = await db.storage.from("library").download(path);
   if (!blob) return fail("The upload didn't arrive. Try again.");
   const buf = Buffer.from(await blob.arrayBuffer());
-  const bad = async (msg: string) => { await db.storage.from("library").remove([path]); return fail(msg); };
+  const bad = async (msg: string) => { await db.storage.from("library").remove([path]); await done(); return fail(msg); };
   if (buf.length > MAX_FILE) return bad(TOO_BIG);
   if (createHash("sha256").update(buf).digest("hex") !== sha) return bad("The upload didn't arrive complete. Try again.");
   if (!MAGIC[mime](buf)) return bad("That doesn't look like a real PDF or photo.");

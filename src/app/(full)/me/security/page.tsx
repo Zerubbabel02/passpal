@@ -6,7 +6,7 @@ import { PageHead } from "@/components/Sheet";
 import { Kiki } from "@/components/Kiki";
 import { getRemember, reapplyAuthCookieLifetime, setRemember } from "@/lib/remember";
 import { PASSKEY_HOST, passkeyAddMessage, passkeysHere, signInMethods } from "@/lib/authFlow";
-import { clearLocalData } from "@/lib/signout";
+import { clearLocalData, forgetLastStudent } from "@/lib/signout";
 import { disablePush } from "@/lib/pushClient";
 import { forgetCredential, registerPasskeyHere } from "@/lib/passkey";
 import { timeAgo } from "@/lib/library";
@@ -51,6 +51,8 @@ export default function Security() {
     setRemember(on);
     // Re-save the login cookies straight away with the new lifetime (works offline too).
     reapplyAuthCookieLifetime(on);
+    // A shared phone shouldn't greet the next person with this student's name and email.
+    if (!on) forgetLastStudent();
     setMsg({ ok: true, text: on ? "This device will keep you signed in." : "You'll be signed out after 2 hours without using PassPal." });
   }
 
@@ -92,6 +94,7 @@ export default function Security() {
     await disablePush({ everywhere: true });
     await sb.auth.signOut({ scope: "local" });
     await clearLocalData();
+    forgetLastStudent();
     location.href = "/";
   }
 

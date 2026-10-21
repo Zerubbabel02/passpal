@@ -77,12 +77,11 @@ export function SchoolSheet({ open, onClose, onPick }: { open: boolean; onClose:
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const res = useMemo(() => (list ? searchSchools(list, q) : []), [list, q]);
 
-  async function added(id: string) {
-    const fresh = await loadSchools(sb, true).catch(() => null);
-    const s = fresh?.find((x) => x.id === id);
-    if (fresh) setList(fresh);
+  // The request returns the school itself (maybe a classmate asked for it first), so it can be picked at once.
+  async function added(s: School) {
+    loadSchools(sb, true).then(setList).catch(() => {});
     setAsking(false);
-    if (s) onPick(s);
+    onPick(s);
   }
 
   return (
@@ -98,7 +97,7 @@ export function SchoolSheet({ open, onClose, onPick }: { open: boolean; onClose:
             const [ic, col] = KIND_ICON[s.kind] || KIND_ICON.other;
             return (
               <button key={s.id} type="button" className="pick-row" onClick={() => onPick(s)}>
-                <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 11, background: col, color: "#fff" }}><Icon name={ic} size={18} /></span>
+                <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 11, background: col, color: "var(--onc)" }}><Icon name={ic} size={18} /></span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <span className="b8 fx" style={{ display: "block", fontSize: 14.5, lineHeight: 1.25 }}>{s.name}</span>
                   <span className="xs mu b7">{KIND[s.kind] || "School"}{s.state ? ` · ${s.state === "FCT" ? "Abuja (FCT)" : s.state + " State"}` : ""}</span>
@@ -121,7 +120,7 @@ export function SchoolSheet({ open, onClose, onPick }: { open: boolean; onClose:
   );
 }
 
-function AskSchool({ initial, onBack, onAdded }: { initial: string; onBack: () => void; onAdded: (id: string) => void }) {
+function AskSchool({ initial, onBack, onAdded }: { initial: string; onBack: () => void; onAdded: (s: School) => void }) {
   const sb = createClient();
   const [f, setF] = useState({ name: initial.trim().length > 5 ? initial.trim() : "", short: "", kind: "university", state: "" });
   const [busy, setBusy] = useState(false);
@@ -133,10 +132,11 @@ function AskSchool({ initial, onBack, onAdded }: { initial: string; onBack: () =
     const initials = f.name.replace(/\([^)]*\)/g, " ").split(/[\s,-]+/).filter((w) => /^[A-Za-z]/.test(w) && !/^(of|and|the|for|in|at)$/i.test(w))
       .map((w) => w[0].toUpperCase()).join("");
     const short = f.short.trim() || (initials.length >= 2 ? initials : f.name.trim().split(" ")[0]);
-    const { data, error } = await sb.rpc("request_school", { p_name: f.name, p_short: short, p_kind: f.kind, p_state: f.state || null, p_city: null });
+    const { data, error } = await sb.rpc("request_school", { p_name: f.name, p_short: short, p_kind: f.kind, p_state: f.state || null, p_city: null })
+      .then((r) => r, () => ({ data: null, error: { message: "network" } }));
     setBusy(false);
     if (error || !data) { setErr(requestError(error?.message || "")); return; }
-    onAdded(data as string);
+    onAdded({ aliases: [], ...(data as Omit<School, "aliases">) } as School);
   }
   return (
     <form onSubmit={send} className="pick-list flex flex-col gap-3" style={{ paddingTop: 2 }}>
@@ -188,10 +188,12 @@ function DeptSheet({ open, school, onClose, onPick }: { open: boolean; school: P
 
   async function add() {
     setBusy(true); setErr("");
-    const { data: id, error } = await sb.rpc("request_department", { p_school: school.id, p_name: q.trim() });
+    const { data, error } = await sb.rpc("request_department", { p_school: school.id, p_name: q.trim() })
+      .then((r) => r, () => ({ data: null, error: { message: "network" } }));
     setBusy(false);
-    if (error || !id) { setErr(requestError(error?.message || "")); return; }
-    onPick({ id: id as string, name: q.trim().replace(/\s+/g, " "), faculty: null, school_id: school.id, status: "pending" });
+    if (error || !data) { setErr(requestError(error?.message || "")); return; }
+    // The department itself comes back (it may already exist, or a classmate may have asked for it first).
+    onPick(data as Department);
     setData(null); setAdding(false); setQ("");
   }
 

@@ -17,7 +17,7 @@ export default function Offline() {
   const [showList, setShowList] = useState(false);
   const [q, setQ] = useState("");
   useEffect(() => {
-    if (!/(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie)) { clearLocalData({ keepCaches: true }); setSaved([]); return; }
+    if (!/(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie)) { clearLocalData(); setSaved([]); return; }
     listOffline().then((all) => {
       setSaved(all);
       const m = location.pathname.match(/^\/library(?:\/item\/([^/?#]+))?/);

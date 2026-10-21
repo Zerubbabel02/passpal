@@ -6,15 +6,17 @@ import { liveStreak, lagosHour } from "@/lib/time";
 import { Avatar } from "@/components/Kiki";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import Badges from "./Badges";
+import { myRoles, roleName } from "@/lib/classRep";
 
 // Profile (blueprint p.20): photo, name, stats, badges, then courses, buddies and settings.
 export default async function Me() {
   const { supabase, user, profile: p } = await getMe();
-  const [attempts, essays, buddies, courses] = await Promise.all([
+  const [attempts, essays, buddies, courses, roles] = await Promise.all([
     supabase.from("cbt_attempts").select("completed_at").eq("user_id", user.id).not("completed_at", "is", null),
     supabase.from("essay_submissions").select("marks_awarded, essay_questions(max_marks)").eq("user_id", user.id),
     supabase.from("friendships").select("id", { count: "exact", head: true }).eq("status", "accepted").or(`requester.eq.${user.id},addressee.eq.${user.id}`),
     myCourses(supabase, user.id),
+    myRoles(supabase, user.id),
   ]);
   const stats = await courseStats(supabase, user.id, courses);
   const done = (attempts.data ?? []) as { completed_at: string }[];
@@ -57,7 +59,10 @@ export default async function Me() {
         </div>
         <h1 className="h1" style={{ fontSize: 26, marginTop: 10 }}>{name}</h1>
         {p.username && <p className="xs mu b8" style={{ marginTop: 2 }}>@{p.username}</p>}
-        {tags.length > 0 && <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>{tags.map((t, i) => <span key={t} className={`tag${i === 0 ? " g" : ""}`}>{t}</span>)}</div>}
+        {(tags.length > 0 || roles.length > 0) && <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>
+          {roles.map((r) => <Link key={r.id} href="/me/class-rep" className="tag g"><Icon name="shield" size={12} sw={2.6} />{roleName(r)} · {r.level}L</Link>)}
+          {tags.map((t, i) => <span key={t} className={`tag${i === 0 && !roles.length ? " g" : ""}`}>{t}</span>)}
+        </div>}
 
         <div className="grid grid-cols-4 gap-2" style={{ marginTop: 16 }}>
           {tiles.map(([ic, v, l]) => (

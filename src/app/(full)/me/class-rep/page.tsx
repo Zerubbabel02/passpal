@@ -7,21 +7,23 @@ import { PageHead } from "@/components/Sheet";
 import { shrink } from "@/components/FilePick";
 import { currentSession, recentSessions } from "@/lib/library";
 import { mb } from "@/lib/offline";
+import { myRoles, untilLabel, type Role } from "@/lib/classRep";
+import RepDashboard from "./RepDashboard";
 
 type Me = { id: string; school: string | null; short: string | null; dept: string | null; deptName: string | null; level: string | null };
 type App = { id: string; role: string; level: string; session: string; status: string; reason: string | null; created_at: string; department_id: string };
-type Role = { id: string; role: string; level: string; session: string; ends_at: string; departments: { name: string } | { name: string }[] | null };
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const PROOF_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
 // Class reps apply here with any proof they have; an admin checks it and approves or says why not.
+// Once approved, this page becomes their class rep dashboard (RepDashboard) for as long as the role runs.
 // One class rep and up to two assistants per class; powers last one session (12 months).
 export default function ClassRep() {
   const sb = createClient();
   const pickRef = useRef<HTMLInputElement>(null);
   const [me, setMe] = useState<Me | null>(null);
   const [apps, setApps] = useState<App[] | null>(null);
-  const [roles, setRoles] = useState<Role[]>([]);
+  const [roles, setRoles] = useState<Role[] | null>(null);
   const [role, setRole] = useState<"rep" | "assistant">("rep");
   const [level, setLevel] = useState("");
   const [session, setSession] = useState(currentSession());
@@ -33,17 +35,17 @@ export default function ClassRep() {
   async function load() {
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
-    const [{ data: p }, { data: a }, { data: r }] = await Promise.all([
+    const [{ data: p }, { data: a }, r] = await Promise.all([
       sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short),departments!profiles_department_id_fkey(name)").eq("id", user.id).maybeSingle(),
       sb.from("rep_applications").select("id,role,level,session,status,reason,created_at,department_id").eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
-      sb.from("class_roles").select("id,role,level,session,ends_at,departments(name)").eq("user_id", user.id).eq("status", "active").gt("ends_at", new Date().toISOString()),
+      myRoles(sb, user.id),
     ]);
     const one = <T,>(x: unknown) => ((Array.isArray(x) ? x[0] : x) ?? null) as T | null;
     setMe({ id: user.id, school: p?.school_id ?? null, short: one<{ short: string }>(p?.schools)?.short ?? null, dept: p?.department_id ?? null,
       deptName: one<{ name: string }>(p?.departments)?.name ?? null, level: p?.level ?? null });
     if (p?.level) setLevel((l) => l || p.level);
     setApps((a ?? []) as App[]);
-    setRoles((r ?? []) as Role[]);
+    setRoles(r);
   }
   useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -86,21 +88,20 @@ export default function ClassRep() {
 
   const pending = apps?.find((a) => a.status === "pending");
   const lastNo = apps?.[0]?.status === "rejected" ? apps[0] : null;
-  const one = <T,>(x: unknown) => ((Array.isArray(x) ? x[0] : x) ?? null) as T | null;
+  if (roles === null || !me) return (
+    <main className="pgf flex flex-col gap-4"><PageHead title="Class rep" back="/me/settings" /><div className="shim" style={{ height: 220, borderRadius: 22 }} /></main>
+  );
+  // Approved: the class rep dashboard instead of the application form.
+  if (roles.length) return (
+    <main className="pgf flex flex-col gap-6">
+      <PageHead title="Class rep" back="/me/settings" />
+      {roles.map((r) => <RepDashboard key={r.id} role={r} me={me.id} />)}
+      <p className="xs mu b7 text-center">Your powers end on {untilLabel(roles[0].ends_at)}. For a new session, apply again here when it ends.</p>
+    </main>
+  );
   return (
     <main className="pgf flex flex-col gap-4">
       <PageHead title="Class rep" back="/me/settings" />
-      {roles.map((r) => (
-        <div key={r.id} className="card flex items-center gap-3" style={{ padding: 14, borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))", background: "var(--pt)" }}>
-          <Icon name="shield" size={24} style={{ color: "var(--p)" }} />
-          <div style={{ flex: 1 }}>
-            <p className="h3">{r.role === "rep" ? "Class rep" : "Assistant class rep"}</p>
-            <p className="xs mu b8">{one<{ name: string }>(r.departments)?.name} · {r.level}L · {r.session} · until {new Date(r.ends_at).toLocaleDateString("en-NG", { month: "long", year: "numeric" })}</p>
-          </div>
-          <Link href="/library?tab=school" className="chip on">Library</Link>
-        </div>
-      ))}
-
       {pending ? (
         <div className="card flex flex-col gap-2" style={{ padding: 16 }}>
           <span className="tag y" style={{ alignSelf: "flex-start" }}>Waiting for review</span>

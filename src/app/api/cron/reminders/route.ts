@@ -1,18 +1,21 @@
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { lagosDay, pushTo } from "@/lib/push";
+import { cleanupStorage } from "@/lib/cleanup";
 
 export const maxDuration = 60;
 
 // Runs once a day in the evening (vercel.json, about 7 pm Nigeria time). Students who haven't practised today
 // get one reminder: "your streak ends at midnight" if they have one, otherwise a gentle nudge. Only students
 // with Study reminder on, who studied in the last 2 weeks (no nagging people who've left), once a day.
+// It also runs the daily storage clean-up (src/lib/cleanup.ts): the free Vercel plan allows two daily jobs.
 export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}` || !process.env.CRON_SECRET) {
     return NextResponse.json({ error: "Not allowed" }, { status: 401 });
   }
   const db = adminClient();
   if (!db) return NextResponse.json({ error: "No server key" }, { status: 503 });
+  const cleaned = await cleanupStorage(db).catch((e) => ({ error: String(e) }));
   const today = lagosDay();
   const yesterday = new Date(Date.parse(today + "T12:00:00Z") - 86400000).toISOString().slice(0, 10);
   const twoWeeks = new Date(Date.parse(today + "T12:00:00Z") - 14 * 86400000).toISOString().slice(0, 10);
@@ -20,7 +23,7 @@ export async function GET(request: Request) {
   // Only students who have a phone set up for notifications.
   const { data: subs } = await db.from("push_subscriptions").select("user_id");
   const ids = [...new Set(((subs ?? []) as { user_id: string }[]).map((s) => s.user_id))];
-  if (!ids.length) return NextResponse.json({ ok: true, sent: 0 });
+  if (!ids.length) return NextResponse.json({ ok: true, sent: 0, cleaned });
   const { data: people } = await db.from("profiles").select("id,display_name,full_name,streak_count,last_practiced_date,daily_goal_minutes,reminder_on")
     .in("id", ids).or("reminder_on.is.null,reminder_on.eq.true").gte("last_practiced_date", twoWeeks).neq("last_practiced_date", today);
   const { data: sentToday } = await db.from("notify_sent").select("user_id").eq("key", "reminder").gte("sent_at", today + "T00:00:00+01:00");
@@ -40,5 +43,5 @@ export async function GET(request: Request) {
       url: "/home", tag: "reminder",
     }, { ttl: 4 * 3600 });
   }
-  return NextResponse.json({ ok: true, sent });
+  return NextResponse.json({ ok: true, sent, cleaned });
 }

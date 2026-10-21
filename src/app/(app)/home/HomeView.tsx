@@ -11,7 +11,7 @@ import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
 
 type Props = {
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; needSchool?: boolean;
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
   days: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
 };
 const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
@@ -22,12 +22,15 @@ export default function HomeView(p: Props) {
   const [yesterday, setYesterday] = useState("");
   const [hi, setHi] = useState("Hello");
   const [resume, setResume] = useState<{ href: string; label: string } | null>(null);
+  // A new class rep sees this card until they open their class rep page once.
+  const [repNew, setRepNew] = useState(false);
   useEffect(() => {
     const n = new Date();
     setToday(ymd(n));
     setYesterday(ymd(new Date(n.getTime() - 86400000)));
     setHi(HI[bucket(n.getHours())]);
     try { const r = JSON.parse(localStorage.getItem("pp-resume") || "null"); if (r?.href) setResume(r); } catch {}
+    try { if (p.rep && !localStorage.getItem(`pp-rep-seen-${p.rep.id}`)) setRepNew(true); } catch {}
   }, []);
 
   const alive = !!today && (p.last === today || p.last === yesterday);
@@ -117,6 +120,17 @@ export default function HomeView(p: Props) {
       </div>
       </div>
 
+      {repNew && p.rep && (
+        <Link href="/me/class-rep" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))",
+          background: "linear-gradient(135deg, color-mix(in srgb, var(--p) 16%, var(--card)), var(--card) 70%)" }}>
+          <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="shield" size={20} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="h3" style={{ display: "block" }}>{p.rep.title}</span>
+            <span className="xs mu b7">{p.rep.sub}. See what you can do.</span>
+          </span>
+          <Icon name="chev" size={18} className="fa" />
+        </Link>
+      )}
       {/* Students who signed up before the school list (or skipped it) pick their school once. */}
       {p.needSchool && (
         <Link href="/me/edit?pick=school" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--sky) 40%, var(--cb))" }}>

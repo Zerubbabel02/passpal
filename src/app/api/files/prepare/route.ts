@@ -22,13 +22,18 @@ export async function POST(request: Request) {
     await db.from("file_owners").upsert({ file_id: found.id, user_id: user.id }, { onConflict: "file_id,user_id", ignoreDuplicates: true });
     return NextResponse.json({ fileId: found.id });
   }
-  // Fair use: up to 60 new files a day per student.
-  const { count } = await db.from("files").select("id", { count: "exact", head: true })
-    .eq("created_by", user.id).gte("created_at", new Date(Date.now() - 86400000).toISOString());
-  if ((count ?? 0) >= 60) return fail("That's a lot of uploads for one day. Try again tomorrow.", 429);
+  // Fair use: up to 60 new uploads a day per student, counting ones started but never finished (the daily job
+  // in /api/cron/reminders removes those after a few hours).
+  const since = new Date(Date.now() - 86400000).toISOString();
+  const [{ count: done }, { count: started }] = await Promise.all([
+    db.from("files").select("id", { count: "exact", head: true }).eq("created_by", user.id).gte("created_at", since),
+    db.from("pending_uploads").select("path", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since),
+  ]);
+  if ((done ?? 0) + (started ?? 0) >= 60) return fail("That's a lot of uploads for one day. Try again tomorrow.", 429);
 
   const path = uploadPath(sha, mime);
   const { data, error } = await db.storage.from("library").createSignedUploadUrl(path, { upsert: false });
   if (error || !data) return fail("Couldn't start the upload. Try again.", 502);
+  await db.from("pending_uploads").insert({ path, user_id: user.id });
   return NextResponse.json({ path, token: data.token });
 }

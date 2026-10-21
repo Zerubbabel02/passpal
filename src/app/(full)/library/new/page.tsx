@@ -34,15 +34,16 @@ export default function NewItem() {
 
   function pick(p: Picked | null) {
     setPicked(p);
-    // A tidy title from the file name, if none was typed yet.
-    if (p && !title.trim()) setTitle(p.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90));
+    // A tidy title from the file name, unless one was typed (even while the file was being read).
+    if (p) { const fromName = p.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90); setTitle((t) => (t.trim() ? t : fromName)); }
   }
 
   async function save() {
+    if (busy) return;
     const text = [picked?.text, notes.trim()].filter(Boolean).join("\n\n").trim();
     if (!title.trim()) return setErr("Give it a title.");
     if (!picked && text.length < 20) return setErr("Upload a PDF or photo, or type your notes.");
-    setErr("");
+    setErr(""); setBusy("Saving...");
     const { data: { user } } = await sb.auth.getUser();
     if (!user) { router.replace("/login"); return; }
     try {

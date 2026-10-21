@@ -27,7 +27,7 @@ export default function Tutors() {
       const { data: { user } } = await sb.auth.getUser();
       setMe(user?.id || "");
       const [{ data }, { data: pcs }, { count }] = await Promise.all([
-        sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status").order("created_at", { ascending: false }),
+        sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status").or("verification_status.is.null,verification_status.neq.rejected").order("created_at", { ascending: false }),
         user ? sb.from("profile_courses").select("courses(id,code)").eq("profile_id", user.id) : Promise.resolve({ data: [] }),
         sb.from("bookings").select("id", { count: "exact", head: true }),
       ]);

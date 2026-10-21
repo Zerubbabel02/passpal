@@ -1,15 +1,17 @@
 import { getMe, firstName } from "@/lib/me";
 import { myCourses, courseStats } from "@/lib/courses";
+import { myRoles, roleName } from "@/lib/classRep";
 import HomeView from "./HomeView";
 
 // Home: everything loads in parallel so the page is ready in one round trip.
 export default async function Home() {
   const { supabase, user, profile } = await getMe();
   const since = new Date(Date.now() - 16 * 86400000).toISOString().slice(0, 10);
-  const [days, courses, pend] = await Promise.all([
+  const [days, courses, pend, roles] = await Promise.all([
     supabase.from("practice_days").select("day,seconds").eq("user_id", user.id).gte("day", since),
     myCourses(supabase, user.id),
     supabase.from("friendships").select("id", { count: "exact", head: true }).eq("addressee", user.id).eq("status", "pending"),
+    myRoles(supabase, user.id),
   ]);
   const stats = await courseStats(supabase, user.id, courses);
   return (
@@ -23,6 +25,7 @@ export default async function Home() {
       days={(days.data ?? []) as { day: string; seconds: number }[]}
       pending={pend.count ?? 0}
       needSchool={!profile.school_id || !profile.department_id}
+      rep={roles[0] ? { id: roles[0].id, title: `You're now ${roles[0].role === "rep" ? "the class rep" : "an assistant class rep"}`, sub: `${roles[0].department} ${roles[0].level}L · ${roleName(roles[0])} powers are on` } : null}
       courses={stats.map((c) => ({ id: c.id, code: c.code, name: c.name, pct: c.readiness, exam: c.exam_date }))}
     />
   );

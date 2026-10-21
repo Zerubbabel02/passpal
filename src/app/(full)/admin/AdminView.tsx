@@ -120,7 +120,7 @@ export default function AdminView({ data }: { data: AdminData }) {
               </div>
               <p className="xs mu b7">Asked by {who(s.requested_by)}, {timeAgo(s.created_at)}</p>
               <div className="flex gap-2 flex-wrap">
-                <button className="chip" disabled={!!busy} onClick={() => { setReject({ kind: "school", id: s.id }); setReason("x"); }}>Reject</button>
+                <button className="chip" disabled={!!busy} onClick={() => { setReject({ kind: "school", id: s.id }); setReason("Not a real school"); }}>Reject</button>
                 <button className="chip" disabled={!!busy} onClick={() => setMerge(s.id)}>Merge into...</button>
                 <button className="chip on" disabled={!!busy} onClick={() => act({ kind: "school", id: s.id, decision: "approve", name: e.name ?? s.name, short: e.short ?? s.short })}>Approve</button>
               </div>

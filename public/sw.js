@@ -2,7 +2,7 @@
 // Pages always come from the network. Signed-in pages are never stored (on a shared phone they'd show the
 // last student's details); with no connection the offline page appears, which opens the library saved on the
 // phone (its items live in IndexedDB, see src/lib/offline.ts).
-const CACHE = "pp-v5";
+const CACHE = "pp-v6";
 const SHELL = ["/offline", "/manifest.json", "/icon-192.png", "/kiki/worry.svg", "/kiki/face.svg", "/pdf.min.mjs", "/pdf.worker.min.mjs"];
 
 // Save the offline basics one by one, plus the scripts and styles the offline page needs to run, so it works

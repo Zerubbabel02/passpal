@@ -25,7 +25,12 @@ export default function Uploader({ value, onChange }: { value: Picked | null; on
       let text = "", pages: number | undefined, from: Picked["textFrom"] = "none";
       if (mime === "application/pdf") {
         setBusy("Reading the PDF...");
-        try { const r = await pdfText(blob); text = r.text; pages = r.pages; } catch (e) { console.error("PDF read failed:", e); throw new Error("Couldn't open that PDF. Is it locked with a password?"); }
+        // A locked PDF can't be used at all. Any other reading problem (an old phone browser, a weak connection
+        // loading the reader): keep the file anyway and let Kiki read it instead.
+        try { const r = await pdfText(blob); text = r.text; pages = r.pages; } catch (e) {
+          if ((e as { name?: string })?.name === "PasswordException") throw new Error("That PDF is locked with a password. Save an unlocked copy and try again.");
+          console.error("PDF read failed:", e);
+        }
         if (text.replace(/\s/g, "").length > 40) from = "pdf"; else text = "";
       }
       if (from === "none" && blob.size <= 4_000_000) {

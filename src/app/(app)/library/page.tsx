@@ -7,11 +7,12 @@ import { Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
 import { TYPE, VERIFIED, recentSessions } from "@/lib/library";
 import { loadDepartments, type Department } from "@/lib/schools";
+import type { TeamMember } from "@/lib/classRep";
 import { downloadFile } from "@/lib/files";
 import { listOffline, offlineKeys, putOffline } from "@/lib/offline";
 
 type Row = {
-  id: string; title: string; type: string; code: string | null; at: string; fileMime: string | null;
+  id: string; k?: "h" | "p"; title: string; type: string; code: string | null; at: string; fileMime: string | null;
   from?: string | null; shareId?: string; year?: string | null; session?: string | null; role?: string | null; hidden?: boolean;
 };
 type Me = { id: string; school: string | null; schoolShort: string | null; dept: string | null; deptName: string | null; level: string | null };
@@ -30,9 +31,13 @@ export default function Library() {
   const [q, setQ] = useState("");
   const [offline, setOffline] = useState(false);
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [pick, setPick] = useState<{ dept: string; level: string } | null>(null);
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).get("tab") === "school") setTab("school");
+    const qs = new URLSearchParams(location.search);
+    if (qs.get("tab") === "school") setTab("school");
+    // A class rep's dashboard links straight to their class (?dept=...&level=...).
+    if (qs.get("dept") && /^\d{3}$/.test(qs.get("level") || "")) setPick({ dept: qs.get("dept")!, level: qs.get("level")! });
     offlineKeys().then(setSaved);
     (async () => {
       // No connection (or it dropped): show what's saved on the phone.
@@ -71,10 +76,14 @@ export default function Library() {
       </div>
       {tab === "mine"
         ? <MyLibrary me={me} q={q} saved={saved} setSaved={setSaved} offline={offline} setOffline={setOffline} />
-        : <SchoolLibrary me={me} q={q} saved={saved} offline={offline} />}
+        : <SchoolLibrary me={me} q={q} saved={saved} offline={offline} start={pick} />}
     </main>
   );
 }
+
+// Saves your own items for offline in the background. One run at a time, even when the Library is opened again
+// while it's still going.
+let syncing: Promise<void> | null = null;
 
 function ItemCard({ r, href, saved, extra }: { r: Row; href: string; saved: boolean; extra?: React.ReactNode }) {
   const [label, tc, col] = TYPE[r.type] ?? TYPE.handout;
@@ -123,12 +132,19 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
   const [own, setOwn] = useState<Row[] | null>(null);
   const [shared, setShared] = useState<Row[]>([]);
   const [filter, setFilter] = useState<"all" | "shared" | "offline">("all");
+  const [schoolSaved, setSchoolSaved] = useState<Row[]>([]);
 
   const fromLocal = useCallback(async () => {
     const all = await listOffline();
     setOwn(all.filter((x) => x.k === "h" && x.own).map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null })));
     setShared(all.filter((x) => x.k === "h" && !x.own).map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null, from: x.from })));
   }, []);
+
+  // School library items saved for offline show under "Saved offline" too.
+  useEffect(() => {
+    listOffline().then((all) => setSchoolSaved(all.filter((x) => x.k === "p").map((x) => ({ id: x.id, k: "p" as const, title: x.title, type: x.type || "past_question",
+      code: x.code ?? null, at: "", fileMime: x.mime ?? null }))));
+  }, [saved]);
 
   useEffect(() => {
     if (!me) { if (offline) fromLocal(); return; }
@@ -147,7 +163,7 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
       setShared((s ?? []).map((x) => { const hh = one<Record<string, unknown>>(x.handouts); return hh ? {
         id: String(hh.id), title: String(hh.title), type: String(hh.item_type), code: one<{ code: string }>(hh.courses)?.code ?? null, at: x.created_at,
         fileMime: one<{ mime: string }>(hh.files)?.mime ?? null, from: nm(x.from_user), shareId: x.id } : null; }).filter(Boolean) as Row[]);
-      syncOwn(rows);
+      if (!syncing) syncing = syncOwn(rows).finally(() => { syncing = null; });
     })().catch(() => { setOffline(true); fromLocal(); });
   }, [me, offline]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -162,15 +178,16 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
       let blob: Blob | null = null;
       if (r.fileId && !saveData) blob = await downloadFile(r.fileId).catch(() => null);
       if (r.fileId && !blob && !saveData) continue; // try again next time
-      await putOffline({ id: r.id, k: "h", title: r.title, text: data?.extracted_text ?? "", code: r.code, type: r.type, own: true,
+      const ok = await putOffline({ id: r.id, k: "h", title: r.title, text: data?.extracted_text ?? "", code: r.code, type: r.type, own: true,
         fileId: r.fileId ?? null, mime: r.fileMime, blob });
+      if (!ok) break; // the phone is out of space: stop, and try again another time
       have.add(`h:${r.id}`);
       setSaved(new Set(have));
     }
   }
 
   const needle = q.trim().toLowerCase();
-  const rows = filter === "shared" ? shared : filter === "offline" ? [...(own ?? []), ...shared].filter((r) => saved.has(`h:${r.id}`)) : [...shared.slice(0, 3), ...(own ?? [])];
+  const rows = filter === "shared" ? shared : filter === "offline" ? [...(own ?? []), ...shared, ...schoolSaved].filter((r) => saved.has(`${r.k ?? "h"}:${r.id}`)) : [...shared.slice(0, 3), ...(own ?? [])];
   const shown = rows.filter((r) => match(r, needle));
   const seenIds = new Set<string>();
   const unique = shown.filter((r) => (seenIds.has(r.id) ? false : (seenIds.add(r.id), true)));
@@ -191,7 +208,7 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
           : <Empty title="Your library is empty" body="Add your handouts, past questions and notes. Kiki can quiz you from them any time, even offline."
               cta={!offline && <Link href="/library/new" className="btn" style={{ width: "auto", padding: "0 22px" }}>Add your first item</Link>} />)}
         {unique.map((r) => (
-          <ItemCard key={r.id} r={r} href={`/library/item/${r.id}?k=h`} saved={saved.has(`h:${r.id}`)}
+          <ItemCard key={`${r.k ?? "h"}${r.id}`} r={r} href={`/library/item/${r.id}?k=${r.k ?? "h"}`} saved={saved.has(`${r.k ?? "h"}:${r.id}`)}
             extra={r.from ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--sky-d)" }}><Icon name="users" size={12} sw={2.6} />Shared by {r.from}</p> : undefined} />
         ))}
       </Grid>
@@ -203,7 +220,7 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
 }
 
 // ---------- School library ----------
-function SchoolLibrary({ me, q, saved, offline }: { me: Me | null; q: string; saved: Set<string>; offline: boolean }) {
+function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: string; saved: Set<string>; offline: boolean; start: { dept: string; level: string } | null }) {
   const sb = createClient();
   const [dept, setDept] = useState<{ id: string; name: string } | null>(null);
   const [level, setLevel] = useState("");
@@ -215,11 +232,25 @@ function SchoolLibrary({ me, q, saved, offline }: { me: Me | null; q: string; sa
   const [admin, setAdmin] = useState(false);
   const [pick, setPick] = useState(false);
   const [depts, setDepts] = useState<Department[]>([]);
+  const [team, setTeam] = useState<TeamMember[]>([]);
+
+  // Who this class's reps are, so students know who looks after their library.
+  useEffect(() => {
+    if (!me?.school || !dept || !level) return;
+    sb.rpc("class_team", { p_school: me.school, p_department: dept.id, p_level: level }).then(({ data }) => setTeam((data ?? []) as TeamMember[]));
+  }, [me, dept, level]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!me?.school) return;
-    if (me.dept && me.deptName && !dept) setDept({ id: me.dept, name: me.deptName });
-    if (me.level && !level) setLevel(me.level);
+    if (start && !dept) {
+      // Show that class straight away; its name follows a moment later.
+      setLevel(start.level);
+      setDept({ id: start.dept, name: start.dept === me.dept && me.deptName ? me.deptName : "..." });
+      sb.from("departments").select("id,name").eq("id", start.dept).maybeSingle().then(({ data }) => { if (data) setDept(data); });
+    } else {
+      if (me.dept && me.deptName && !dept) setDept({ id: me.dept, name: me.deptName });
+      if (me.level && !level) setLevel(me.level);
+    }
     sb.rpc("school_courses").select("id,code").then(({ data }) => setCourses((data ?? []) as { id: string; code: string }[]));
     sb.from("class_roles").select("role,department_id,level").eq("user_id", me.id).eq("status", "active").gt("ends_at", new Date().toISOString())
       .then(({ data }) => setRoles((data ?? []) as Role[]));
@@ -257,6 +288,13 @@ function SchoolLibrary({ me, q, saved, offline }: { me: Me | null; q: string; sa
         </span>
         <Icon name="chevd" size={18} sw={2.6} className="fa" />
       </button>
+      {team.length > 0 && (
+        <p className="xs mu b8 flex items-center gap-1" style={{ marginTop: 8 }}>
+          <Icon name="shield" size={13} style={{ color: "var(--p)" }} />
+          {team.filter((t) => t.role === "rep").map((t) => `Class rep: ${t.name}`).join("")}
+          {team.some((t) => t.role === "assistant") && `${team.some((t) => t.role === "rep") ? " · " : ""}Assistant${team.filter((t) => t.role === "assistant").length > 1 ? "s" : ""}: ${team.filter((t) => t.role === "assistant").map((t) => t.name).join(", ")}`}
+        </p>
+      )}
 
       {(isRep || admin) ? (
         <Link href={`/library/school/new?dept=${dept?.id ?? ""}&level=${level}`} className="card flex items-center gap-3"
@@ -281,7 +319,8 @@ function SchoolLibrary({ me, q, saved, offline }: { me: Me | null; q: string; sa
       </div>
 
       <Grid>
-        {items === null && [0, 1, 2].map((i) => <div key={i} className="shim" style={{ height: 80, borderRadius: 22 }} />)}
+        {items === null && dept && level && [0, 1, 2].map((i) => <div key={i} className="shim" style={{ height: 80, borderRadius: 22 }} />)}
+        {me && (!dept || !level) && <Empty title="Choose a class" body="Tap the box above to pick a department and level, and see its official handouts and past questions." />}
         {items && shown.length === 0 && <Empty title={needle ? "Nothing matches that" : "Nothing here yet"}
           body={needle ? "Try another word, or the course code." : "When your class rep adds handouts and past questions for this class, they appear here."} />}
         {shown.map((r) => (
@@ -295,7 +334,7 @@ function SchoolLibrary({ me, q, saved, offline }: { me: Me | null; q: string; sa
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
         <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{l}</button>)}</div>
         <p className="xs mu b8" style={{ margin: "14px 0 6px" }}>Department</p>
-        <select className="inp" value={dept?.id ?? ""} onChange={(e) => { const d = depts.find((x) => x.id === e.target.value); if (d) setDept({ id: d.id, name: d.name }); }}>
+        <select className="inp" aria-label="Department" value={dept?.id ?? ""} onChange={(e) => { const d = depts.find((x) => x.id === e.target.value); if (d) setDept({ id: d.id, name: d.name }); }}>
           {dept && !depts.some((d) => d.id === dept.id) && <option value={dept.id}>{dept.name}</option>}
           {depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>

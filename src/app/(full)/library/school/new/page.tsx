@@ -45,11 +45,12 @@ export default function NewSchoolItem() {
 
   function pick(p: Picked | null) {
     setPicked(p); setDupId("");
-    if (p && !title.trim()) setTitle(p.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90));
+    // A tidy title from the file name, unless one was typed (even while the file was being read).
+    if (p) { const fromName = p.name.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90); setTitle((t) => (t.trim() ? t : fromName)); }
   }
 
   async function save() {
-    if (!cls) return;
+    if (!cls || busy) return;
     const content = [picked?.text, notes.trim()].filter(Boolean).join("\n\n").trim();
     if (!title.trim()) return setErr("Give it a title.");
     if (!picked && content.length < 20) return setErr("Upload a PDF or photo, or type the content.");

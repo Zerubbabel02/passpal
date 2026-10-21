@@ -18,7 +18,7 @@ export default async function AdminPage() {
     db.from("library_items").select("id,title,level,hidden_reason,hidden_at,hidden_by,schools(short),departments(name)").eq("status", "hidden").order("hidden_at", { ascending: false }),
     db.from("schools").select("id,name,short,kind,state,requested_by,created_at").eq("status", "pending").order("created_at"),
     db.from("departments").select("id,name,requested_by,created_at,schools(short)").eq("status", "pending").order("created_at"),
-    db.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,created_at").neq("verification_status", "verified").order("created_at"),
+    db.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,created_at").or("verification_status.is.null,verification_status.eq.pending").order("created_at"),
   ]);
   const ids = [...new Set([...(apps.data ?? []).map((a) => a.user_id), ...(roles.data ?? []).map((r) => r.user_id), ...(hidden.data ?? []).map((h) => h.hidden_by),
     ...(schools.data ?? []).map((s) => s.requested_by), ...(depts.data ?? []).map((d) => d.requested_by), ...(tutors.data ?? []).map((t) => t.id)].filter(Boolean))] as string[];

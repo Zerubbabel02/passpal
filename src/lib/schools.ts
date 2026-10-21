@@ -67,13 +67,16 @@ export function searchSchools(list: School[], q: string): School[] {
   return scored.sort((a, b) => b[1] - a[1] || (KIND_ORDER[a[0].kind] ?? 9) - (KIND_ORDER[b[0].kind] ?? 9) || a[0].name.localeCompare(b[0].name)).map((x) => x[0]);
 }
 
-// A school's departments. A school with its own list shows only that; any other school shows the common list.
-// Either way the student's own waiting requests for this school are included.
+// A school's departments. A school with its own full list (schools.own_departments, ATBU so far) shows only
+// that; any other school shows the common list plus its own approved extras. Either way the student's own
+// waiting requests for this school are included.
 export async function loadDepartments(sb: SupabaseClient, schoolId: string): Promise<{ list: Department[]; own: boolean }> {
-  const { data } = await sb.from("departments").select("id,name,faculty,school_id,status").or(`school_id.eq.${schoolId},school_id.is.null`)
-    .neq("status", "rejected").order("name");
+  const [{ data }, { data: school }] = await Promise.all([
+    sb.from("departments").select("id,name,faculty,school_id,status").or(`school_id.eq.${schoolId},school_id.is.null`).neq("status", "rejected").order("name"),
+    sb.from("schools").select("own_departments").eq("id", schoolId).maybeSingle(),
+  ]);
   const all = (data ?? []) as Department[];
-  const own = all.some((d) => d.school_id === schoolId && d.status === "active");
+  const own = !!school?.own_departments;
   return { list: own ? all.filter((d) => d.school_id === schoolId) : all, own };
 }
 

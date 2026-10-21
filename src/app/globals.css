@@ -203,7 +203,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 
 /* ---------- Library ---------- */
 .libpdf { position: absolute; right: -6px; bottom: -5px; font-size: 9px; font-weight: 900; letter-spacing: .04em; padding: 1px 4px; border-radius: 6px;
-  background: var(--tail); color: #fff; border: 2px solid var(--card); }
+  background: var(--tail); color: var(--onc); border: 2px solid var(--card); }
 .pdfpage { border: 2px solid var(--cb); border-radius: 14px; overflow: hidden; background: #fff; }
 
 /* ---------- School and department pickers ---------- */
@@ -266,7 +266,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
    Phones: exactly one screen tall, never scrolls. The brand, the bars, each slide's title and the buttons
    keep their size; each slide's picture (.wl-art) gets the space left and is scaled to fit it.
    Short phones get slightly smaller text and buttons. Tablets and computers: two columns. */
-.wl { height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
+.wl { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
   padding: calc(env(safe-area-inset-top, 0px) + 6px) 0 calc(env(safe-area-inset-bottom, 0px) + 10px);
   background: linear-gradient(180deg, color-mix(in srgb, var(--p) 16%, var(--bg)) 0%, color-mix(in srgb, var(--sky) 12%, var(--bg)) 60%, var(--bg) 100%); }
 .wl-in { flex: 1; min-height: 0; width: 100%; max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; }
@@ -277,6 +277,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .wl-bars button { flex: 1; height: 18px; display: flex; align-items: center; }
 .wl-bars span { display: block; width: 100%; height: 5px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
 .wl-bars i { display: block; height: 100%; border-radius: 5px; background: var(--p); transform: scaleX(0); transform-origin: left; }
+.wl-bars .wl-stop { flex: none; width: 22px; height: 18px; justify-content: center; color: var(--muted); border-radius: 6px; }
 .wl-bars button:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; border-radius: 6px; }
 .wl-track { flex: 1; min-height: 0; position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; cursor: pointer; }
 .wl-track:focus-visible { outline: 3px solid var(--p); outline-offset: -3px; border-radius: 22px; }
@@ -303,7 +304,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
   .wl-side .btn { height: 50px; }
 }
 @media (max-height: 580px) {
-  .wl-brand { padding-top: 2px; font-size: 19px; } .wl-brand .av { width: 28px !important; height: 28px !important; }
+  .wl-brand { padding-top: 2px; font-size: 19px; } .wl-brand .av, .wl-brand .av img { width: 28px !important; height: 28px !important; }
   .wl-txt h2 { font-size: 20px; } .wl-txt p { font-size: 13px; }
   .wl-side { gap: 6px; } .wl-side .btn { height: 46px; font-size: 16px; border-radius: 15px; }
   .wl-inst { display: none; }
@@ -312,7 +313,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
   .wl { height: auto; min-height: 100dvh; overflow: visible; justify-content: center; padding: 32px 0; }
   .wl-in { flex: none; max-width: 1040px; padding: 0 var(--padx); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
   .wl-brand { display: none; }
-  .wl-show { height: min(600px, calc(100dvh - 64px)); background: var(--card); border: 2px solid var(--cb); border-bottom-width: 5px; border-radius: 30px; padding: 12px 0 18px; }
+  .wl-show { height: min(600px, calc(100vh - 64px)); height: min(600px, calc(100dvh - 64px)); background: var(--card); border: 2px solid var(--cb); border-bottom-width: 5px; border-radius: 30px; padding: 12px 0 18px; }
   .wl-bars, .wl-slide { padding-left: 24px; padding-right: 24px; }
   .wl-held { right: 24px; }
   .wl-side { padding: 0; gap: 10px; }
@@ -327,12 +328,12 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
   .wl-bars, .wl-slide { padding-left: 0; padding-right: 0; }
   .wl-side { flex: 1; justify-content: center; padding: 0; }
   .wl-pitch { display: block; margin-bottom: 6px; } .wl-pitch p { display: none; }
-  .wl-pitch h1 { font-size: 34px !important; } .wl-pitch .av { width: 40px !important; height: 40px !important; }
+  .wl-pitch h1 { font-size: 34px !important; } .wl-pitch .av, .wl-pitch .av img { width: 40px !important; height: 40px !important; }
   .wl-inst { display: block; }
 }
 
 /* ---------- Sign-in page: Kiki with a speech bubble, then the ways to sign in. Fits one phone screen. ---------- */
-.lg { min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
+.lg { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; justify-content: center;
   padding: calc(env(safe-area-inset-top, 0px) + 14px) var(--padx) calc(env(safe-area-inset-bottom, 0px) + 18px);
   background: linear-gradient(180deg, color-mix(in srgb, var(--p) 14%, var(--bg)) 0%, color-mix(in srgb, var(--sky) 10%, var(--bg)) 45%, var(--bg) 80%); }
 .lg-in { width: 100%; max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; }
@@ -343,8 +344,8 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
   box-shadow: 0 8px 20px rgba(5, 12, 18, .08); }
 .lg-bub::before { content: ""; position: absolute; left: -8px; bottom: 16px; width: 13px; height: 13px; background: var(--card);
   border-left: 2px solid var(--cb); border-bottom: 2px solid var(--cb); transform: rotate(45deg); border-radius: 0 0 0 4px; }
-.lg-title { margin-top: 10px; text-align: center; text-wrap: balance; }
-.lg-sub { margin: 6px 0 18px; text-align: center; max-width: 320px; }
+.lg-title { margin-top: 10px; text-align: center; text-wrap: balance; overflow-wrap: anywhere; max-width: 100%; }
+.lg-sub { margin: 6px 0 18px; text-align: center; max-width: 320px; overflow-wrap: anywhere; }
 .lg-me { display: flex; align-items: center; gap: 8px; max-width: 100%; margin: 8px 0 16px; padding: 3px 10px 3px 3px; border-radius: 99px;
   background: var(--card); border: 2px solid var(--cb); }
 .lg-list { gap: 12px; }
@@ -403,7 +404,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .wa-hd { align-self: center; font-size: 11.5px; font-weight: 900; color: var(--p); background: var(--pt); padding: 5px 11px; border-radius: 99px; margin-bottom: 2px; }
 .wa-row { display: flex; gap: 10px; align-items: center; padding: 8px 11px; border-radius: 16px; }
 .wa-row b { display: block; font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wa-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 900; flex: none;
+.wa-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; color: var(--onc); font-size: 12px; font-weight: 900; flex: none;
   box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .15); }
 .wl-slide.on .wa-row { animation: rise .4s ease-out both; }
 @keyframes scan { 0% { transform: translateY(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(170px); opacity: 0; } }

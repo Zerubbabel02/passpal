@@ -9,6 +9,7 @@ import { useInstall } from "@/components/InstallApp";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/pushClient";
 import { clearOffline, mb, offlineUsage } from "@/lib/offline";
 import { SUPPORT_EMAIL } from "@/lib/library";
+import { myRoles, roleName } from "@/lib/classRep";
 
 type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null; show_on_leaderboard: boolean | null;
   reminder_on: boolean | null; kiki_tone: string | null; greetings_on: boolean | null; sound_on: boolean | null;
@@ -28,11 +29,13 @@ export default function Settings() {
   const [pushMsg, setPushMsg] = useState("");
   const [usage, setUsage] = useState<{ count: number; bytes: number } | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [repLabel, setRepLabel] = useState("");
 
   useEffect(() => {
     pushState().then(setPush);
     offlineUsage().then(setUsage);
     sb.rpc("is_admin").then(({ data }) => setAdmin(!!data));
+    sb.auth.getUser().then(({ data: { user } }) => user && myRoles(sb, user.id).then((r) => setRepLabel(r[0] ? `${roleName(r[0])} · ${r[0].level}L` : "")));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
@@ -115,7 +118,7 @@ export default function Settings() {
         <button key="lb" className="w-full" onClick={() => upd({ show_on_leaderboard: !(p.show_on_leaderboard ?? true) })}><Row ic="trophy" col="var(--gold-d)" label="Show me on leaderboards" toggle={p.show_on_leaderboard ?? true} /></button>,
         <Row key="sv" ic="book" col="var(--grape)" label="Saved for offline" value={usage ? (usage.count ? `${usage.count} item${usage.count === 1 ? "" : "s"} · ${mb(usage.bytes)}` : "Nothing yet") : "..."} />,
         ...(usage?.count ? [<Row key="cl" ic="trash" col="var(--tail)" label="Remove saved files" onClick={clearSaved} />] : []),
-        <Row key="cr" ic="shield" col="var(--p)" label="Class rep" value="Apply or manage" href="/me/class-rep" />,
+        <Row key="cr" ic="shield" col="var(--p)" label="Class rep" value={repLabel || "Apply or manage"} href="/me/class-rep" />,
         ...(admin ? [<Row key="ad" ic="gear" col="var(--tail)" label="Admin" value="Reps, requests, tutors" href="/admin" />] : []),
       ]}</Group>
       <Group title="Notifications">{[

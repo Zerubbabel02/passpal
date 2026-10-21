@@ -24,10 +24,11 @@ export default function WelcomeSlides() {
   const [i, setI] = useState(0);
   const [was, setWas] = useState(-1);
   const [held, setHeld] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const [scale, setScale] = useState<number[]>([0, 0, 0, 0]);
   const iRef = useRef(0);
   const elapsed = useRef(0);
-  const paused = useRef({ held: false, hover: false, focus: false });
+  const paused = useRef({ held: false, hover: false, focus: false, stopped: false });
   const fills = useRef<(HTMLElement | null)[]>([]);
   const arts = useRef<(HTMLDivElement | null)[]>([]);
   const ptr = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
@@ -42,8 +43,8 @@ export default function WelcomeSlides() {
   }, []);
 
   // The clock: fills the current bar and moves on after 3 seconds. Stops while held, while a mouse is over the
-  // slides, while the keyboard is on them, and while the tab is hidden. With "reduce motion" it never moves on
-  // by itself; the student swipes or taps instead.
+  // slides, while the keyboard is on them, while the pause button is on, and while the tab is hidden. With
+  // "reduce motion" it never moves on by itself; the student swipes or taps instead.
   useEffect(() => {
     const still = reducedMotion();
     let raf = 0, last = performance.now();
@@ -51,7 +52,7 @@ export default function WelcomeSlides() {
       const dt = Math.min(now - last, 100);
       last = now;
       const p = paused.current;
-      if (!still && !p.held && !p.hover && !p.focus && document.visibilityState === "visible") elapsed.current += dt;
+      if (!still && !p.held && !p.hover && !p.focus && !p.stopped && document.visibilityState === "visible") elapsed.current += dt;
       if (elapsed.current >= MS) go(iRef.current + 1);
       const cur = iRef.current, f = still ? 1 : Math.min(elapsed.current / MS, 1);
       fills.current.forEach((el, k) => { if (el) el.style.transform = `scaleX(${k < cur ? 1 : k > cur ? 0 : f})`; });
@@ -108,6 +109,11 @@ export default function WelcomeSlides() {
       go(iRef.current + (e.clientX - r.left < r.width / 3 ? -1 : 1));
     }
   }
+  // The pause button: stops the slides moving until it's pressed again (screen-reader and touch users too).
+  function toggleStop() {
+    paused.current.stopped = !paused.current.stopped;
+    setStopped(paused.current.stopped);
+  }
   function cancel() {
     ptr.current = null;
     clearTimeout(holdTimer.current);
@@ -126,8 +132,13 @@ export default function WelcomeSlides() {
             <span><i ref={(el) => { fills.current[k] = el; }} /></span>
           </button>
         ))}
+        <button type="button" className="wl-stop" onClick={toggleStop} aria-pressed={stopped} aria-label={stopped ? "Play the slides" : "Pause the slides"}>
+          <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden fill="currentColor">
+            {stopped ? <path d="M4 2.5v11l9-5.5z" /> : <><rect x="3" y="2.5" width="3.5" height="11" rx="1" /><rect x="9.5" y="2.5" width="3.5" height="11" rx="1" /></>}
+          </svg>
+        </button>
       </div>
-      <div className="wl-track" tabIndex={0} aria-label="Slides. Use the left and right arrow keys to move."
+      <div className="wl-track" role="group" tabIndex={0} aria-label="Slides. Use the left and right arrow keys to move."
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onContextMenu={(e) => e.preventDefault()}
         onKeyDown={(e) => {
           if (e.key === "ArrowRight") { e.preventDefault(); go(iRef.current + 1); }

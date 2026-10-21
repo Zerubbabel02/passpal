@@ -183,3 +183,22 @@ grant execute on function public.admin_merge_school(uuid, uuid) to authenticated
 revoke insert, update on public.tutors from anon, authenticated;
 grant insert (id, bio, hourly_rate, subjects) on public.tutors to authenticated;
 grant update (id, bio, hourly_rate, subjects) on public.tutors to authenticated;
+
+-- ---------- Who are this class's reps? ----------
+-- First name + initial and photo of the active rep and assistants of a class, for the class rep page and the
+-- School library ("Class rep: Ben A."). Students of that school (and admins) can ask; nobody sees emails.
+create or replace function public.class_team(p_school uuid, p_department uuid, p_level text)
+returns table (user_id uuid, role text, name text, avatar_url text, ends_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select r.user_id, r.role,
+         coalesce(nullif(trim(p.display_name), ''), nullif(split_part(trim(p.full_name), ' ', 1), ''), 'Class rep')
+           || case when trim(coalesce(p.full_name, '')) like '% %' then ' ' || left(split_part(trim(p.full_name), ' ', 2), 1) || '.' else '' end,
+         p.avatar_url, r.ends_at
+    from class_roles r join profiles p on p.id = r.user_id
+   where r.status = 'active' and r.ends_at > now()
+     and r.school_id = p_school and r.department_id = p_department and r.level = p_level
+     and (public.is_admin() or exists (select 1 from profiles me where me.id = auth.uid() and me.school_id = p_school))
+   order by case r.role when 'rep' then 0 else 1 end, r.starts_at;
+$$;
+revoke execute on function public.class_team(uuid, uuid, text) from public, anon;
+grant execute on function public.class_team(uuid, uuid, text) to authenticated;

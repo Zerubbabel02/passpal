@@ -16,11 +16,11 @@ export function forgetLastStudent() {
 
 // Clears what PassPal keeps on this device for the signed-in student, so the next person on a shared
 // phone doesn't see their saved library, unfinished quiz or chat. Theme and comfort choices are kept.
-// keepCaches: leave the app's own offline files alone (used by the offline page itself, which needs them).
-export async function clearLocalData(opts: { keepCaches?: boolean } = {}) {
+// The service worker's cache is left alone: it only holds public files (the offline page, scripts, pdf.js),
+// never anyone's pages, and the offline page stops working without them.
+export async function clearLocalData() {
   try {
     await clearOffline();
-    if (!opts.keepCaches && "caches" in window) for (const k of await caches.keys()) await caches.delete(k);
     for (const k of Object.keys(localStorage)) {
       if (k.startsWith("pp-quiz-") || k.startsWith("pp-essay-") || ["pp-saved", "pp-resume", "pp-chat-since", "pp-pk-tip"].includes(k)) localStorage.removeItem(k);
     }

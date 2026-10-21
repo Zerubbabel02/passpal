@@ -35,7 +35,7 @@ export async function POST(request: Request) {
       } else if (reason.length < 3) return fail("Say why, so they know what to fix.");
       await db.from("rep_applications").update({ status: approve ? "approved" : "rejected", reason: approve ? null : reason, reviewed_by: user.id, reviewed_at: now }).eq("id", id);
       await pushTo([a.user_id], approve
-        ? { kind: "rep", title: `You're now a${a.role === "rep" ? " class rep" : "n assistant class rep"}`, body: `For ${label}. You can add official handouts to the School library.`, url: "/library?tab=school", tag: `rep-${id}` }
+        ? { kind: "rep", title: `You're now a${a.role === "rep" ? " class rep" : "n assistant class rep"}`, body: `For ${label}. See what you can do.`, url: "/me/class-rep", tag: `rep-${id}` }
         : { kind: "rep", title: "Your class rep application wasn't approved", body: reason, url: "/me/class-rep", tag: `rep-${id}` }).catch(() => 0);
       return NextResponse.json({ ok: true });
     }
