@@ -3,7 +3,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { Icon } from "@/components/Icon";
+import { Icon, Verified } from "@/components/Icon";
 import { Avatar } from "@/components/Kiki";
 import { BottomSheet, PageHead } from "@/components/Sheet";
 import FileView from "@/components/FileView";
@@ -183,8 +183,8 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
         </div>
         <h1 className="h1" style={{ fontSize: 27, marginTop: 10 }}>{it.title}</h1>
         <div className="flex items-center gap-2" style={{ marginTop: 8 }}>
-          {k === "p" && it.role && VERIFIED[it.role] ? <Icon name="shield" size={16} style={{ color: "var(--p)" }} /> : !it.own && <Avatar name={it.from || "?"} size={22} bg="var(--sky)" />}
-          <p className="xs mu b8">{by}{it.at ? ` · ${timeAgo(it.at)}` : ""}{words ? ` · ${words.toLocaleString()} words` : ""}</p>
+          {k === "p" && it.role && VERIFIED[it.role] ? <Verified size={19} /> : !it.own && <Avatar name={it.from || "?"} size={22} bg="var(--sky)" />}
+          <p className="xs mu b8">{k === "p" && it.role && VERIFIED[it.role] ? <span className="vlabel">{by}</span> : by}{it.at ? ` · ${timeAgo(it.at)}` : ""}{words ? ` · ${words.toLocaleString()} words` : ""}</p>
         </div>
         {it.status === "hidden" && it.hiddenReason && <p className="xs b8" style={{ marginTop: 6, color: "var(--tail)" }}>Reason: {it.hiddenReason}</p>}
       </div>

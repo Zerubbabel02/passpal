@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Icon } from "@/components/Icon";
+import { Icon, Verified } from "@/components/Icon";
 import { Avatar, Kiki } from "@/components/Kiki";
 
 type T = { id: string; bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null };
@@ -78,7 +78,7 @@ export default function Tutors() {
           <Avatar url={pf[me]?.avatar_url} name={nm(me)} size={48} bg="var(--gold-d)" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p className="h3" style={{ fontSize: 15.5 }}>Your tutor profile</p>
-            <div style={{ marginTop: 4 }}>{mine.verification_status === "verified" ? <span className="tag g"><Icon name="shield" size={12} sw={2.6} />Verified</span> : <span className="tag y">Pending review</span>}</div>
+            <div style={{ marginTop: 4 }}>{mine.verification_status === "verified" ? <span className="vlabel"><Verified size={17} />Verified tutor</span> : <span className="tag y">Pending review</span>}</div>
           </div>
           <Link href={`/tutors/${me}`} className="chip" style={{ height: 34 }}>View</Link>
           <Link href="/tutors/apply" className="chip on" style={{ height: 34 }}>Edit</Link>
@@ -135,7 +135,7 @@ export default function Tutors() {
                   <p className="h3" style={{ fontSize: 16, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {nm(t.id)}{t.id === me && <span className="xs mu"> (you)</span>}
                   </p>
-                  {verified && <span className="tverified" title="Verified tutor"><Icon name="check" size={11} sw={3.4} /></span>}
+                  {verified && <Verified size={19} label="Verified tutor" />}
                 </div>
                 <div className="tcard-tags">
                   {!verified && <span className="tag y">Pending</span>}

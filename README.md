@@ -18,7 +18,7 @@ A study app for Nigerian university students, built as an installable website (a
 - **Server keys (Vercel, production):** `SUPABASE_SERVICE_ROLE_KEY` (secret: gives XP and sends notifications), `VAPID_PRIVATE_KEY` + `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (notifications) and `CRON_SECRET` (the daily reminder job). Without them the app still works, but no XP/streaks or notifications.
 - **Google sign-in** turns on by itself once the Google client ID/secret are saved in Supabase (Authentication → Sign In / Providers → Google). The Google redirect URI is `https://xaktmsusidtwvlydnjmb.supabase.co/auth/v1/callback`.
 - **Done:** migration 004 is applied (including a security fix to `public_profiles`); Supabase now trusts the new address and localhost; login emails include the 8-digit code; Resend SMTP was already set up.
-- **To do:** add the Anthropic API key in Vercel (Settings → Environment Variables → `ANTHROPIC_API_KEY`), then redeploy. When happy, point students to the new address (or move the old domain to `passpal-v2`).
+- **AI (Kiki):** the Anthropic API key is set in Vercel (production, sensitive) since 21 Oct 2026: quizzes, essay questions and marking, chat and reading photos all work.
 - **Test accounts** (for checking screens): `passpal.tester@example.com` and `passpal.tester2@example.com`, hidden from leaderboards. Delete them under Supabase → Authentication → Users when no longer needed.
 
 The checklist below is for setting up from scratch (for example, a brand new Supabase project).

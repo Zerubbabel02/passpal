@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Icon } from "@/components/Icon";
+import { Icon, Verified } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
 import { TYPE, VERIFIED, recentSessions } from "@/lib/library";
@@ -325,7 +325,7 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
           body={needle ? "Try another word, or the course code." : "When your class rep adds handouts and past questions for this class, they appear here."} />}
         {shown.map((r) => (
           <ItemCard key={r.id} r={r} href={`/library/item/${r.id}?k=p`} saved={saved.has(`p:${r.id}`)}
-            extra={r.role && VERIFIED[r.role] ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--p)" }}><Icon name="check" size={12} sw={3.2} />{VERIFIED[r.role]}</p> : undefined} />
+            extra={r.role && VERIFIED[r.role] ? <p className="vlabel" style={{ marginTop: 5 }}><Verified size={17} />{VERIFIED[r.role]}</p> : undefined} />
         ))}
       </Grid>
 

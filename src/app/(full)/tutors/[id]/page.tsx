@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Icon } from "@/components/Icon";
+import { Icon, Verified } from "@/components/Icon";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
 
@@ -74,7 +74,7 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
           <div style={{ border: "4px solid var(--bg)", borderRadius: "50%" }}><Avatar url={pf?.avatar_url} name={name} size={92} bg="var(--grape)" /></div>
           <div style={{ paddingBottom: 6 }}>
             <h1 className="h1" style={{ fontSize: 26 }}>{name}</h1>
-            <div style={{ marginTop: 4 }}>{verified ? <span className="tag g"><Icon name="shield" size={12} sw={2.6} />Verified tutor</span> : <span className="tag">Pending review</span>}</div>
+            <div style={{ marginTop: 4 }}>{verified ? <span className="vlabel"><Verified size={18} />Verified tutor</span> : <span className="tag">Pending review</span>}</div>
           </div>
         </div>
         <div className="flex gap-3" style={{ marginTop: 16 }}>

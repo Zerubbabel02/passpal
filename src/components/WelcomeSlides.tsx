@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Flame, Icon } from "@/components/Icon";
+import { Flame, Icon, Verified } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
 
 // The four slides on the welcome screen, like WhatsApp Status: one bar per slide fills up over 3 seconds,
@@ -248,7 +248,7 @@ function LibraryArt() {
             <span className="wa-ic" style={{ background: col }}>{ic}</span>
             <span style={{ minWidth: 0 }}>
               <b>{t}</b>
-              <span className="tag g" style={{ marginTop: 3, height: 20, fontSize: 10.5 }}><Icon name="check" size={11} sw={3.2} />Verified by class rep</span>
+              <span className="vlabel" style={{ marginTop: 3, fontSize: 11.5 }}><Verified size={15} />Verified by class rep</span>
             </span>
           </div>
         ))}

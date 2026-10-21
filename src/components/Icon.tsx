@@ -116,3 +116,24 @@ export function TabIcon({ name, active, size = 30 }: { name: string; active: boo
   }
   return <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden dangerouslySetInnerHTML={{ __html: s }} />;
 }
+
+// The "verified" seal, like the blue tick on social networks: a bold blue scalloped badge with a white tick.
+// Used for School library items added by class reps (or PassPal) and for verified tutors. Same colours in
+// light and dark mode, so it always reads as the same mark.
+const SEAL = (() => {
+  const pts: string[] = [];
+  for (let i = 0; i < 120; i++) {
+    const a = (i / 120) * Math.PI * 2, r = 10.2 + 1.25 * Math.cos(8 * a);
+    pts.push(`${(12 + r * Math.sin(a)).toFixed(2)} ${(12 - r * Math.cos(a)).toFixed(2)}`);
+  }
+  return `M${pts.join("L")}Z`;
+})();
+export function Verified({ size = 16, label }: { size?: number; label?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} style={{ flex: "none" }} {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
+      {label && <title>{label}</title>}
+      <path d={SEAL} fill="#1D8CF0" />
+      <path d="M7.7 12.3l2.9 2.9 5.7-6.1" fill="none" stroke="#fff" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
