@@ -20,7 +20,7 @@ export default function CourseList({ initial }: { initial: CourseStat[] }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (adding && !all.length) sb.from("courses").select("id,code,name").order("code").then(({ data }) => data && setAll(data as Course[]));
+    if (adding && !all.length) sb.rpc("school_courses").select("id,code,name").then(({ data }) => data && setAll(data as Course[]));
   }, [adding]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function uid() { return (await sb.auth.getUser()).data.user?.id; }

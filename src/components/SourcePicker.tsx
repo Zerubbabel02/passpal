@@ -46,7 +46,7 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
   const [paste, setPaste] = useState("");
 
   useEffect(() => {
-    sb.from("courses").select("id,code").order("code").then(({ data }) => data && setCourses(data as Course[]));
+    sb.rpc("school_courses").select("id,code").then(({ data }) => data && setCourses(data as Course[]));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || mine.length) return;

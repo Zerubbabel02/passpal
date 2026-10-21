@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { title: "Privacy policy - PassPal" };
 
 const CONTACT = "musazerubbabel@gmail.com";
-const UPDATED = "20 October 2026";
+const UPDATED = "21 October 2026";
 
 // Plain-language privacy policy (needed for Google sign-in, and for students).
 export default function Privacy() {
@@ -20,8 +20,9 @@ export default function Privacy() {
       <H>What we collect</H>
       <P><b>Your account:</b> your email address, and if you sign in with Google, your name and profile photo from Google. If you add a passkey, your device keeps the secret part; we only store a public key that can&apos;t be used to sign in on its own.</P>
       <P><b>Your profile:</b> the name, username, school, department, level, courses and photo you choose to add.</P>
-      <P><b>Your studying:</b> notes and handouts you save or upload, quizzes and essay questions made for you, your answers and marks, chats with Kiki, study time, streaks and XP.</P>
-      <P><b>Things you share:</b> past questions you upload to the class library, tutor profiles, session requests, and study-buddy activity.</P>
+      <P><b>Your studying:</b> notes, handouts and past questions you save or upload (including the original PDF or photo), quizzes and essay questions made for you, your answers and marks, chats with Kiki, study time, streaks and XP. If two people upload exactly the same file, it is stored once.</P>
+      <P><b>Things you share:</b> items you share with your study buddies, tutor profiles, session requests, and study-buddy activity.</P>
+      <P><b>If you apply to be a class rep:</b> the proof you send (for example a school ID card or appointment letter). Only PassPal admins can see it, to decide on your application.</P>
       <P><b>Notifications (only if you turn them on):</b> the notification address your phone or browser gives us, so we can send you challenge invites, results, &quot;your buddy is online&quot; and streak reminders. When you open PassPal, buddies who want to know may get a &quot;you&apos;re online&quot; notification; you can switch that off in Settings.</P>
 
       <H>Why we use it</H>
@@ -29,13 +30,14 @@ export default function Privacy() {
 
       <H>Who can see it</H>
       <P><b>Only you:</b> your handouts, quizzes, answers, essays and chats.</P>
-      <P><b>Other PassPal students:</b> past questions you share (with your first name), your tutor profile if you become a tutor, and your name, username, photo and streak for your study buddies and for tutors or students you book sessions with.</P>
+      <P><b>Your study buddies:</b> only the items from My library that you choose to share with them, plus your name, username, photo and streak.</P>
+      <P><b>Other PassPal students:</b> your tutor profile if you become a tutor, your name and photo for tutors or students you book sessions with, and, if you&apos;re a class rep, the items you add to your school&apos;s School library (with your first name). School library items can only be seen by students of that school.</P>
 
       <H>Services we use</H>
       <P><b>Supabase</b> stores your account and data on servers in London, UK. <b>Vercel</b> hosts the website. <b>Anthropic</b> (the maker of Claude) runs the AI: when you make a quiz, mark an essay, upload a file or chat with Kiki, that text or file is sent to Anthropic to produce the result. Anthropic does not use it to train its models. <b>Google</b> handles &quot;Continue with Google&quot; if you choose it. <b>Resend</b> sends our sign-in emails. Notifications travel through your phone or browser maker&apos;s push service (Google, Apple, Mozilla or Microsoft), encrypted so only your device can read them.</P>
 
       <H>Cookies and your device</H>
-      <P>We use cookies only to keep you signed in, and to remember whether you chose &quot;Keep me signed in&quot;. PassPal also keeps a few things on your device, like handouts for offline reading, your theme and an unfinished quiz. No advertising or tracking cookies.</P>
+      <P>We use cookies only to keep you signed in, and to remember whether you chose &quot;Keep me signed in&quot;. PassPal also keeps a few things on your device: your library items (with their original files) for offline reading, your theme, an unfinished quiz, and your first name and email so the sign-in page can say &quot;Welcome back&quot; (only if you chose &quot;Keep me signed in&quot;). Signing out removes your saved items from the device. No advertising or tracking cookies.</P>
 
       <H>Your choices</H>
       <P>You can edit your profile at any time, delete handouts and past questions you uploaded, remove passkeys, turn notifications off, and sign out of all devices from Settings. To get a copy of your data or have your account and data deleted, email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a> and we&apos;ll do it within 30 days.</P>

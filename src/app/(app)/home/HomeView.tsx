@@ -11,7 +11,7 @@ import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
 
 type Props = {
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number;
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; needSchool?: boolean;
   days: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
 };
 const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
@@ -117,6 +117,17 @@ export default function HomeView(p: Props) {
       </div>
       </div>
 
+      {/* Students who signed up before the school list (or skipped it) pick their school once. */}
+      {p.needSchool && (
+        <Link href="/me/edit?pick=school" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--sky) 40%, var(--cb))" }}>
+          <span className="ico-t" style={{ background: "var(--sky)", color: "#fff" }}><Icon name="grad" size={20} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="h3" style={{ display: "block" }}>Pick your school</span>
+            <span className="xs mu b7">Choose it from the list once, so your class and courses match.</span>
+          </span>
+          <Icon name="chev" size={18} className="fa" />
+        </Link>
+      )}
       <InstallTip />
       <NotifyTip />
       <ChallengeTip />

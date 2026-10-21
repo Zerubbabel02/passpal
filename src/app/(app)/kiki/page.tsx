@@ -48,7 +48,7 @@ export default function KikiTab() {
         .map((r) => ({ c: Array.isArray(r.courses) ? r.courses[0] : r.courses, exam: r.exam_date ?? null }))
         .filter((r) => r.c);
       if (mine.length) setCourses(mine.map((r) => r.c));
-      else sb.from("courses").select("id,code,name").order("code").then(({ data }) => data && setCourses(data as Course[]));
+      else sb.rpc("school_courses").select("id,code,name").then(({ data }) => data && setCourses(data as Course[]));
       if (!p) return;
       const n = new Date(), t = ymd(n);
       const name = p.display_name || (p.full_name || "").split(" ")[0] || "there";

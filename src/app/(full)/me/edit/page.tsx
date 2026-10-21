@@ -6,17 +6,22 @@ import { shrink } from "@/components/FilePick";
 import { Avatar } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { PageHead } from "@/components/Sheet";
+import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
 
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
 
-// Edit profile (blueprint p.21): photo, names, username, department and level.
+// Edit profile (blueprint p.21): photo, names, username, school, department and level.
+// /me/edit?pick=school opens the school list straight away (from the "Pick your school" card on Home).
 export default function EditProfile() {
   const sb = createClient();
   const router = useRouter();
   const cam = useRef<HTMLInputElement>(null);
   const gal = useRef<HTMLInputElement>(null);
   const [uid, setUid] = useState("");
-  const [f, setF] = useState({ full_name: "", display_name: "", username: "", department: "", level: "", school: "" });
+  const [f, setF] = useState({ full_name: "", display_name: "", username: "", level: "" });
+  const [sch, setSch] = useState<PickedSchool | null>(null);
+  const [dep, setDep] = useState<PickedDept | null>(null);
+  const [pickNow, setPickNow] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -26,10 +31,14 @@ export default function EditProfile() {
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
-      const { data: p } = await sb.from("profiles").select("full_name,display_name,username,department,level,school,avatar_url").eq("id", user.id).maybeSingle();
+      const { data: p } = await sb.from("profiles").select("full_name,display_name,username,level,avatar_url,schools!profiles_school_id_fkey(id,short,name),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
       if (p) {
-        setF({ full_name: p.full_name || "", display_name: p.display_name || "", username: p.username || "", department: p.department || "", level: p.level || "", school: p.school || "" });
+        setF({ full_name: p.full_name || "", display_name: p.display_name || "", username: p.username || "", level: p.level || "" });
         setAvatar(p.avatar_url);
+        const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
+        const s = one(p.schools as PickedSchool | PickedSchool[] | null), d = one(p.departments as PickedDept | PickedDept[] | null);
+        setSch(s); setDep(d);
+        if (new URLSearchParams(location.search).get("pick") === "school" || !s || !d) setPickNow(true);
       }
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,10 +63,11 @@ export default function EditProfile() {
   async function save() {
     const username = f.username.trim().toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(username)) { setErr("Usernames are 3 to 20 letters, numbers or _ (no spaces)."); return; }
+    if (!sch || !dep) { setErr("Pick your school and department from the lists."); return; }
     setBusy(true); setErr("");
     const { error } = await sb.from("profiles").update({
       full_name: f.full_name.trim() || null, display_name: f.display_name.trim() || null, username,
-      department: f.department.trim() || null, level: f.level || null, school: f.school.trim() || null,
+      level: f.level || null, school_id: sch?.id ?? null, school: sch?.short ?? null, department_id: dep?.id ?? null, department: dep?.name ?? null,
     }).eq("id", uid);
     setBusy(false);
     if (error) { setErr(/duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message); return; }
@@ -66,6 +76,8 @@ export default function EditProfile() {
   }
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  // A different school starts its department afresh (departments belong to a school).
+  const pickSchool = (s: PickedSchool) => { if (s.id !== sch?.id) { setSch(s); setDep(null); } };
   return (
     <main className="pgf flex flex-col gap-4">
       <PageHead title="Edit profile" back="/me" close right={<button className="b9" style={{ color: "var(--p)" }} disabled={busy} onClick={save}>Save</button>} />
@@ -88,8 +100,7 @@ export default function EditProfile() {
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Username (buddies find you with this)</p>
         <div className="relative"><span className="mu b8" style={{ position: "absolute", left: 14, top: 15 }}>@</span>
           <input className="inp" style={{ paddingLeft: 32 }} autoCapitalize="none" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase().replace(/\s/g, "") })} /></div></label>
-      <label><p className="xs mu b8" style={{ marginBottom: 6 }}>School</p><input className="inp" placeholder="e.g. ATBU Bauchi" value={f.school} onChange={set("school")} /></label>
-      <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Department</p><input className="inp" value={f.department} onChange={set("department")} /></label>
+      <SchoolFields school={sch} dept={dep} onSchool={pickSchool} onDept={setDep} openFirst={pickNow} />
       <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
         <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${f.level === l ? " on" : ""}`} onClick={() => setF({ ...f, level: l })}>{l}</button>)}</div></div>
       {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}

@@ -20,7 +20,7 @@ export default function Apply() {
   const [err, setErr] = useState("");
 
   useEffect(() => {
-    sb.from("courses").select("id, code").order("code").then(({ data }) => data && setCourses(data as Course[]));
+    sb.rpc("school_courses").select("id, code").then(({ data }) => data && setCourses(data as Course[]));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const [{ data: t }, { data: tc }] = await Promise.all([

@@ -22,6 +22,7 @@ export default async function Home() {
       goal={profile.daily_goal_minutes ?? 20}
       days={(days.data ?? []) as { day: string; seconds: number }[]}
       pending={pend.count ?? 0}
+      needSchool={!profile.school_id || !profile.department_id}
       courses={stats.map((c) => ({ id: c.id, code: c.code, name: c.name, pct: c.readiness, exam: c.exam_date }))}
     />
   );

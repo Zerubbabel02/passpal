@@ -2,43 +2,83 @@
 import { useEffect, useState } from "react";
 import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
-import { readOffline, type Saved } from "@/lib/library";
+import FileView from "@/components/FileView";
+import { TYPE } from "@/lib/library";
+import { listOffline, type OfflineItem } from "@/lib/offline";
 import { clearLocalData } from "@/lib/signout";
 
-// Shown by the service worker when there's no connection (blueprint p.23). Saved handouts still open, but only
-// while someone is signed in on this phone: once the sign-in has run out, the last student's handouts are wiped
-// instead of shown to whoever picks the phone up next.
+// Shown by the service worker when there's no connection. If the student was opening the Library (or an item
+// in it), their saved library opens straight away; elsewhere it offers it. Saved items open fully: the text
+// and the original PDF or photo. Only while someone is signed in on this phone: once the sign-in has run out,
+// the last student's saved items are wiped instead of shown to whoever picks the phone up next.
 export default function Offline() {
-  const [saved, setSaved] = useState<Saved[]>([]);
-  const [open, setOpen] = useState<Saved | null>(null);
+  const [saved, setSaved] = useState<OfflineItem[] | null>(null);
+  const [open, setOpen] = useState<OfflineItem | null>(null);
   const [showList, setShowList] = useState(false);
+  const [q, setQ] = useState("");
   useEffect(() => {
-    if (!/(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie)) { clearLocalData({ keepCaches: true }); return; }
-    setSaved(readOffline());
+    if (!/(?:^|;\s*)sb-[^=;]*-auth-token(?:\.\d+)?=/.test(document.cookie)) { clearLocalData({ keepCaches: true }); setSaved([]); return; }
+    listOffline().then((all) => {
+      setSaved(all);
+      const m = location.pathname.match(/^\/library(?:\/item\/([^/?#]+))?/);
+      if (m) {
+        setShowList(true);
+        const k = new URLSearchParams(location.search).get("k") === "p" ? "p" : "h";
+        const hit = m[1] && all.find((x) => x.id === m[1] && x.k === k);
+        if (hit) setOpen(hit);
+      }
+    });
   }, []);
 
   if (open) return (
     <main className="pgf flex flex-col gap-3">
       <button className="ib" style={{ width: 40, height: 40 }} onClick={() => setOpen(null)} aria-label="Back"><Icon name="chevl" size={20} sw={3} /></button>
-      {open.code && <span className="tag g" style={{ alignSelf: "flex-start" }}>{open.code}</span>}
+      <div className="flex gap-2 flex-wrap">
+        <span className={`tag ${(TYPE[open.type || "handout"] ?? TYPE.handout)[1]}`}>{(TYPE[open.type || "handout"] ?? TYPE.handout)[0]}</span>
+        {open.code && <span className="tag g">{open.code}</span>}
+        <span className="tag"><Icon name="wifi" size={11} />Offline</span>
+      </div>
       <h1 className="h1" style={{ fontSize: 26 }}>{open.title}</h1>
-      <div className="card" style={{ padding: 16 }}><p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55 }}>{open.text}</p></div>
+      {open.blob && open.mime && <FileView blob={open.blob} mime={open.mime} title={open.title} />}
+      {open.text && <div className="card" style={{ padding: 16 }}><p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, wordBreak: "break-word" }}>{open.text}</p></div>}
+      <p className="xs mu b7">Quizzes need a connection. Reading works offline.</p>
     </main>
   );
 
+  const needle = q.trim().toLowerCase();
+  const shown = (saved ?? []).filter((s) => !needle || `${s.title} ${s.code ?? ""}`.toLowerCase().includes(needle));
   return (
-    <main className="pgf slim flex flex-col items-center text-center" style={{ justifyContent: showList ? "flex-start" : "center" }}>
-      <Kiki mood="worry" size={160} />
-      <h1 className="h1" style={{ marginTop: 8 }}>You&apos;re offline</h1>
-      <p className="mu" style={{ marginTop: 6, maxWidth: 300 }}>Quizzes and chat need a connection. The handouts you opened before still work.</p>
-      <button className="btn" style={{ marginTop: 22, maxWidth: 260 }} onClick={() => location.reload()}>Try again</button>
-      <button className="sm b9" style={{ color: "var(--p)", marginTop: 12 }} onClick={() => setShowList((s) => !s)}>Open saved handouts</button>
+    <main className={`pgf slim flex flex-col ${showList ? "" : "items-center text-center"}`} style={{ justifyContent: showList ? "flex-start" : "center" }}>
+      {showList ? (
+        <div className="flex items-center gap-3">
+          <Kiki mood="worry" size={64} />
+          <div style={{ flex: 1 }}>
+            <h1 className="h2">You&apos;re offline</h1>
+            <p className="xs mu b7">Here&apos;s your library saved on this device.</p>
+          </div>
+          <button className="chip" onClick={() => location.reload()}><Icon name="refresh" size={15} sw={2.6} />Retry</button>
+        </div>
+      ) : <>
+        <Kiki mood="worry" size={160} />
+        <h1 className="h1" style={{ marginTop: 8 }}>You&apos;re offline</h1>
+        <p className="mu" style={{ marginTop: 6, maxWidth: 300 }}>Quizzes and chat need a connection. Your saved library still opens.</p>
+        <button className="btn" style={{ marginTop: 22, maxWidth: 260 }} onClick={() => location.reload()}>Try again</button>
+        <button className="sm b9" style={{ color: "var(--p)", marginTop: 12 }} onClick={() => setShowList(true)}>Open my saved library</button>
+      </>}
       {showList && (
         <div className="w-full flex flex-col gap-2" style={{ marginTop: 16, textAlign: "left" }}>
-          {saved.length === 0 && <p className="mu sm text-center">Nothing saved yet. Handouts you open while online are kept here.</p>}
-          {saved.map((s) => (
-            <button key={s.k + s.id} className="card flex items-center gap-3" style={{ padding: "12px 14px" }} onClick={() => setOpen(s)}>
-              <Icon name="book" size={20} style={{ color: "var(--grape)" }} /><span className="sm b8" style={{ flex: 1 }}>{s.title}</span><Icon name="chev" size={18} sw={3} className="fa" />
+          {(saved?.length ?? 0) > 5 && (
+            <input className="inp" placeholder="Search saved items" value={q} onChange={(e) => setQ(e.target.value)} />
+          )}
+          {saved?.length === 0 && <p className="mu sm text-center" style={{ marginTop: 10 }}>Nothing saved yet. Your own uploads are saved here automatically when you&apos;re online.</p>}
+          {shown.map((s) => (
+            <button key={s.key} className="card flex items-center gap-3" style={{ padding: "12px 14px" }} onClick={() => setOpen(s)}>
+              <Icon name={s.mime && s.mime !== "application/pdf" ? "image" : "book"} size={20} style={{ color: "var(--grape)" }} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="sm b8 fx" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
+                <span className="xs mu b7">{[s.code, s.mime === "application/pdf" ? "PDF" : s.mime ? "Photo" : "Notes", s.from ? `from ${s.from}` : s.k === "p" ? "School library" : ""].filter(Boolean).join(" · ")}</span>
+              </span>
+              <Icon name="chev" size={18} sw={3} className="fa" />
             </button>
           ))}
         </div>

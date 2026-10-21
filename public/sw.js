@@ -1,15 +1,24 @@
 // PassPal service worker: makes the app installable and gives a calm offline screen.
 // Pages always come from the network. Signed-in pages are never stored (on a shared phone they'd show the
-// last student's details); with no connection the offline page appears, which can open saved handouts.
-const CACHE = "pp-v4";
-const SHELL = ["/offline", "/manifest.json", "/icon-192.png", "/kiki/worry.svg", "/kiki/face.svg"];
+// last student's details); with no connection the offline page appears, which opens the library saved on the
+// phone (its items live in IndexedDB, see src/lib/offline.ts).
+const CACHE = "pp-v5";
+const SHELL = ["/offline", "/manifest.json", "/icon-192.png", "/kiki/worry.svg", "/kiki/face.svg", "/pdf.min.mjs", "/pdf.worker.min.mjs"];
 
-// Save the offline basics one by one. If a phone can't store one (low space, private mode), the
+// Save the offline basics one by one, plus the scripts and styles the offline page needs to run, so it works
+// even if the student never opened it before. If a phone can't store one (low space, private mode), the
 // service worker still switches on: offline support is a bonus, it must never block the app.
 self.addEventListener("install", (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.all(SHELL.map((u) => c.add(u).catch(() => {}))))
+      .then(async (c) => {
+        await Promise.all(SHELL.map((u) => c.add(u).catch(() => {})));
+        const page = await c.match("/offline");
+        if (!page) return;
+        const html = await page.clone().text();
+        const assets = [...new Set(html.match(/\/_next\/static\/[^"'\s)\\]+/g) || [])];
+        await Promise.all(assets.map((u) => c.add(u).catch(() => {})));
+      })
       .catch(() => {})
       .then(() => self.skipWaiting()),
   );
@@ -28,7 +37,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
 
   // Static files: serve from cache, fill the cache on first use.
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/kiki/") || /\.(png|svg|woff2?)$/.test(url.pathname)) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/kiki/") || /\.(png|svg|woff2?|mjs)$/.test(url.pathname)) {
     e.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }

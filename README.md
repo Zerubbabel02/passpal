@@ -1,14 +1,19 @@
 # PassPal
 
-A study app for Nigerian university students, built as an installable website (a PWA): quizzes from your own notes, essay marking, Kiki the parrot study buddy, a shared past-questions library, study buddies and tutors.
+A study app for Nigerian university students, built as an installable website (a PWA): quizzes from your own notes, essay marking, Kiki the parrot study buddy, a private library that works offline, a School library run by class reps, study buddies and tutors.
 
-## Where things stand (20 Oct 2026)
+## Where things stand (21 Oct 2026)
 
 - **Live:** https://passpal-app.vercel.app (Vercel project `passpal-v2`; passpal-v2.vercel.app redirects there). The old v1 is still at passpal-amber.vercel.app.
 - **Sign-in options:** Google, passkeys (fingerprint/face, only on passpal-app.vercel.app), email link, and the 8-digit email code. "Keep me signed in on this device" is on by default (off = signed out after 2 hours without use); students manage passkeys and "sign out of all devices" under Profile → Settings → Sign-in & security.
-- **Leaderboards and challenges:** weekly XP boards (class, course, buddies, everyone) reset each Monday; buddies can challenge each other to live or take-turns quizzes (12 hours to play). Database updates 001 to 009 are all applied; 007 and 008 are "fair play" (only the server can give XP or move streaks, so nobody can cheat their way up a board), 009 is notifications.
+- **Leaderboards and challenges:** weekly XP boards (class, course, buddies, everyone) reset each Monday; buddies can challenge each other to live or take-turns quizzes (12 hours to play). Database updates 001 to 012 are applied; 007 and 008 are "fair play" (only the server can give XP or move streaks, so nobody can cheat their way up a board), 009 is notifications, 010 the school list, 011 My library, 012 the School library and class reps. **013 runs on the day the new library goes live** (it stops students posting to the shared library directly).
 - **Every screen size:** phones have the tab bar at the bottom; tablets get a slim icon bar on the left and laptops/desktops a full sidebar, with the app centred beside it.
 - **Notifications:** turn on under Profile → Settings → Notifications (then "Send me a test notification"). Live challenges ring like a call with Accept/Decline; also take-turns challenges, results, "your buddy is online" (not between 10 pm and 7 am) and a 7 pm streak reminder on days you haven't studied. On iPhone they only work in the installed app.
+- **Welcome and sign-in:** four slides above the two buttons (3 seconds each; hold to pause, swipe, tap a bar). The sign-in page says "Welcome back, <name>" on a phone used before.
+- **Schools:** one searchable list of about 590 Nigerian universities, polytechnics and colleges (type ATBU, UNILAG, GSU, a full name or a town). Students who can't find theirs add it; you approve it on the admin screen.
+- **My library:** private. Keeps the original PDF or photo (up to 15 MB; identical files are stored once), reads typed PDFs on the phone, saves your own items for offline use automatically, and lets you share an item with chosen buddies.
+- **School library and class reps:** official handouts and past questions per class, added only by class reps (one rep and up to two assistants per class, approved by you from their proof, for one session) and admins. Reps can hide anything in their class at once; lecturers email you to take something down.
+- **Admin screen:** Profile, Settings, Admin (only you see it): class rep applications, hidden items, school and department requests, tutors to verify.
 - **Install as an app:** on Android, Chrome's **Install** (or the "Get the PassPal app" tip on Home) gives a full-screen app with its own clean icon. "Create shortcut" always shows a Chrome badge and the browser bar, so use Install. iPhones: Safari → Share → Add to Home Screen.
 - **Server keys (Vercel, production):** `SUPABASE_SERVICE_ROLE_KEY` (secret: gives XP and sends notifications), `VAPID_PRIVATE_KEY` + `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (notifications) and `CRON_SECRET` (the daily reminder job). Without them the app still works, but no XP/streaks or notifications.
 - **Google sign-in** turns on by itself once the Google client ID/secret are saved in Supabase (Authentication → Sign In / Providers → Google). The Google redirect URI is `https://xaktmsusidtwvlydnjmb.supabase.co/auth/v1/callback`.
@@ -25,7 +30,7 @@ Do these in order. Each step says where to click.
 ### 1. Supabase (the database and logins)
 
 1. Open your PassPal project at supabase.com. If it says **Paused**, click **Restore**.
-2. **SQL Editor → New query**: for a brand new project, run each file in `supabase/migrations/` in order (001 to 008), clicking **Run** after pasting each one. (All of them are already on the current database.)
+2. **SQL Editor → New query**: for a brand new project, run each file in `supabase/migrations/` in order (001 to 013), clicking **Run** after pasting each one, then `supabase/seed/schools.sql` (the school list). (On the current database 001 to 012 are done; 013 waits for the go-live day.)
 3. **Authentication → URL Configuration**:
    - Site URL: your live address (for example `https://passpal.vercel.app`). Use `http://localhost:3000` while testing on your computer.
    - Redirect URLs: add `http://localhost:3000/**` and `https://YOUR-LIVE-ADDRESS/**`.
@@ -66,7 +71,6 @@ Open the live address in Chrome (Android) or Safari (iPhone) → **Add to Home s
 
 ## Admin jobs
 
-- **Verify a tutor**: in the Supabase SQL Editor, run
-  `update tutors set verification_status = 'verified' where id = 'THEIR-USER-ID';`
-  (Find the id under Authentication → Users.)
+- **Verify a tutor, approve a class rep, approve a school or department request, restore a hidden item**: Profile → Settings → Admin.
+- **Update the school list**: `node scripts/make-schools.mjs`, then run `supabase/seed/schools.sql` in the SQL Editor.
 - **Redraw Kiki or the icons**: `npm run kiki`, then `npm run icons`.

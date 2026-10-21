@@ -5,6 +5,7 @@ import { createClient, currentUser } from "@/lib/supabase/server";
 export type Profile = {
   id: string; email: string | null; full_name: string | null; display_name: string | null; username: string | null;
   avatar_url: string | null; school: string | null; department: string | null; level: string | null;
+  school_id: string | null; department_id: string | null;
   daily_goal_minutes: number | null; streak_count: number | null; streak_best: number | null; last_practiced_date: string | null;
   xp: number | null; theme: string | null; accent: string | null; kiki_tone: string | null;
   greetings_on: boolean | null; sound_on: boolean | null; reminder_on: boolean | null;

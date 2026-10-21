@@ -1,0 +1,584 @@
+{{Short description|None}}
+{{Use Nigerian English|date=May 2026}}
+{{Use dmy dates|date=December 2022}} 
+[[File:UNIVERSITY OF IBADAN Main Gate Agbowo, Ibadan 2.jpg|thumb|right|350x350px|[[University of Ibadan|University of Ibadan, main gate]]]]
+This is a '''list of universities in Nigeria'''. [[Nigeria]] is [[Organizing|organised]] into [[States of Nigeria|36 states]] and the [[Federal Capital Territory (Nigeria)|Federal Capital Territory]]. As a result of the oil boom years of the 1970s, the tertiary level of education was expanded to reach every sub-region of Nigeria.<ref>{{Cite journal |last=Adesola |first=Akin O. |date=1991 |title=The Nigerian University System: Meeting the Challenges of Growth in a Depressed Economy |url=https://www.jstor.org/stable/3447131 |journal=Higher Education |volume=21 |issue=1 |pages=121–133 |doi=10.1007/BF00132345 |jstor=3447131 |s2cid=143455642 |issn=0018-1560|url-access=subscription }}</ref><ref>{{Cite journal |last=Freund |first=Bill |date=1978 |title=Oil Boom and Crisis in Contemporary Nigeria |url=https://www.jstor.org/stable/3997981 |journal=Review of African Political Economy |issue=13 |pages=91–100 |jstor=3997981 |issn=0305-6244}}</ref> The federal and state governments were previously the only bodies [[License|licensed]] to operate universities. Recently, licenses have been granted to individuals, corporate, and religious bodies to establish private universities in the country.
+
+The [[National Universities Commission]]<ref>{{Cite web |title=National Universities Commission |url=https://www.nuc.edu.ng/ |access-date=2022-11-06 |language=en-CA}}</ref> (NUC) is the major accreditation and [[regulatory body]] that enforces uniform standard and sets admissions capacity of every Nigerian university.<ref>{{cite web|url=http://www.fme.gov.ng/index.php?option=com_content&view=article&id=82&Itemid=53|title=Departments – Tertiary|publisher=Ministry of Education (Nigeria)|access-date=2010-03-17|url-status=dead|archive-url=https://web.archive.org/web/20110723180148/http://www.fme.gov.ng/index.php?option=com_content&view=article&id=82&Itemid=53|archive-date=2011-07-23}}</ref>
+
+==Federal institutions==
+<!-- sorted alphabetically -->
+{| class="wikitable sortable" border="1"
+!Name<ref>{{Cite web |title=Federal Universities |publisher=[[National Universities Commission]] |url=https://www.nuc.edu.ng/nigerian-univerisities/federal-univeristies/ |access-date=2026-01-14 |language=en-CA}}</ref>
+!State
+!Abbreviation
+!Location
+!Funding
+!Founded
+|--valign="top"
+|[[African Aviation and Aerospace University]]||[[Federal Capital Territory (Nigeria)| Abuja]]. ||AAAU||  |[[Abuja]]|| Federal|| 2022
+|- valign="top"
+|[[Abubakar Tafawa Balewa University]]||[[Bauchi State|Bauchi]].||ATBU||[[Bauchi (city)|Bauchi]]||Federal||1980
+|- valign="top"
+|[[Adeyemi College of Education|Adeyemi Federal University of Education]]
+|[[Ondo State|Ondo]]
+|AFUED
+|[[Ondo State|Ondo]]
+|Federal
+|1964
+|- valign="top"
+|[[Admiralty University of Nigeria|Admiralty University Ibusa]]
+|[[Delta State|Delta]]
+|ADUN
+|[[Ibusa]]
+|Federal
+|2023
+
+|--valign="top"
+|[[Ahmadu Bello University]]||[[Kaduna State|Kaduna]].<ref>{{Cite web |title=Governor of Kaduna State |url=https://kdsg.gov.ng/}}</ref>||ABU||[[Zaria]]||Federal||1962
+|- valign="top"
+|[[Air Force Institute of Technology (Nigeria)|Air Force Institute of Technology]]
+|[[Kaduna State|Kaduna]]
+|AFIT
+|[[Kaduna]]
+|Federal
+|2018
+|--valign="top"
+|[[Alex Ekwueme Federal University Ndufu Alike Ikwo]]||[[Ebonyi State|Ebonyi]]||AE-FUNAI||[[Ikwo]]||Federal||2011
+|- valign="top"
+|[[Alvan Ikoku Federal College of Education|Alvan Ikoku Federal University of Education]]
+|[[Imo State|Imo]]
+|AIFUE
+|[[Owerri]]
+|Federal
+|2023
+|--valign="top"
+|[[Bayero University]]||[[Kano State|Kano]]||BUK||[[Kano (city)|Kano]]||Federal||1977
+|-- valign="top"
+|[[Federal University, Birnin Kebbi|Federal University Birnin Kebbi]]||[[Kebbi State|Kebbi]]||FUBK||[[Birnin Kebbi]]||Federal||2013
+|--valign="top"
+|[[Federal University Dutse]]||[[Jigawa State|Jigawa]]||FUD||[[Dutse]]||Federal||2011
+|--valign="top"
+|[[Federal University, Dutsin-Ma|Federal University Dutsin-Ma]]||[[Katsina State|Katsina]]||FUDM||[[Dutsin-Ma]]||Federal||2011
+|-- valign="top"
+|[[Federal University Gashua]]||[[Yobe State|Yobe]]||FUGASHUA||[[Gashua]]||Federal||2013
+|-- valign="top"
+|[[Federal University Gusau]]||[[Zamfara State|Zamfara]]||FUGUS||[[Gusau]]||Federal||2013
+|-- valign="top"
+|[[Federal University Kashere]]||[[Gombe State|Gombe]]||FUK||[[Kashere]]||Federal||2011
+|-- valign="top"
+|[[Federal University, Lokoja|Federal University Lokoja]]||[[Kogi State|Kogi]]||FUL||[[Lokoja]]||Federal||2011
+|-- valign="top"
+|[[Federal University of Lafia|Federal University Lafia]]||[[Nasarawa State|Nasarawa]]||FULAFIA||[[Lafia]]||Federal||2010
+|--valign="top"
+|[[Federal University of Agriculture, Abeokuta]]||[[Ogun State|Ogun]]||FUNAAB||[[Abeokuta]]||Federal||1988
+|-- valign="top"
+|[[Federal University of Agriculture, Mubi]]||[[Adamawa State|Adamawa]]||FUAMB||[[Mubi (town)|Mubi]]||Federal||1978
+|- valign="top"
+|[[Federal University of Agriculture, Zuru]]
+|[[Kebbi State|Kebbi]]
+|FUAZ
+|[[Zuru]]
+|Federal
+|2020
+|--valign="top"
+|[[Federal University of Applied Sciences Kachia]]||[[Kaduna State|Kaduna]]||FUASK||[[Kachia]]||Federal||2025
+|- valign="top"
+|[[Federal University of Education, Pankshin]]
+|[[Plateau State|Plateau]]
+|FUEP
+|[[Pankshin]]
+|Federal
+|2024
+|- valign="top"
+|[[Federal College of Education, Zaria|Federal University of Education, Zaria]]
+|[[Kaduna State|Kaduna]]
+|FUEZ
+|[[Zaria]]
+|Federal
+|2023
+|- valign="top"
+|[[Federal University of Health Sciences, Azare]]
+|[[Bauchi State|Bauchi]]
+|FUHSA
+|[[Azare]]
+|Federal
+|2021
+|--valign="top"
+|[[Federal University of Petroleum Resources, Effurun|Federal University of Petroleum Resources Effurun]]||[[Delta State|Delta]]||FUPRE||[[Effurun]]||Federal||2007
+|--valign="top"
+|[[Federal University of Technology Akure]]||[[Ondo State|Ondo]]||FUTA||[[Akure]]||Federal||1981
+|--valign="top"
+|[[Federal University of Technology Ikot Abasi]]||[[Akwa Ibom State|Akwa Ibom]]||FUTIA||[[Ikot Abasi]]||Federal||1921
+|--valign="top"
+|[[Federal University of Technology Minna]]||[[Niger State|Niger]]||FUTMIN||[[Minna]]||Federal||1983
+|-
+|[[Federal University of Technology Owerri]]||[[Imo State|Imo]]||FUTO||[[Owerri]]||Federal||1981
+|- valign="top"
+|[[Federal University of Transportation, Daura]]
+|[[Katsina State|Katsina]]
+|FUTD
+|[[Daura]]
+|Federal
+|2023
+|--valign="top"
+|[[Federal University, Otuoke|Federal University Otuoke]]||[[Bayelsa State|Bayelsa]]||FUO||[[Otuoke]]||Federal||2011
+|--valign="top"
+|[[Federal University Oye-Ekiti]]||[[Ekiti State|Ekiti]]||FUOYE||[[Oye, Ekiti|Oye-Ekiti]]||Federal||2011
+|--valign="top"
+|[[Federal University, Wukari|Federal University Wukari]]||[[Taraba State|Taraba]]||FUW||[[Wukari]]||Federal||2011
+|- valign="top"
+|[[University of Agriculture, Makurdi|Joseph Sarwuan Tarka University]]
+|[[Benue State|Benue]]
+|JOSTUM
+|[[Makurdi]]
+|Federal
+|1988
+|--valign="top"
+|[[Michael Okpara University of Agriculture|Michael Okpara University of Agriculture, Umudike]]||[[Abia State|Abia]]||MOUAU||[[Umudike]]||Federal||1992
+|--valign="top"
+|[[Modibbo Adama Federal University of Technology, Yola|Modibbo Adama University, Yola]]||[[Adamawa State|Adamawa]]||MAU||[[Yola, Adamawa|Yola]]||Federal||1981
+|--valign="top"
+|[[National Open University of Nigeria]]||[[Lagos State|Lagos]]||NOUN||[[Victoria Island, Lagos|Victoria Island]]||Federal||1983
+|- valign="top"
+|[[Nigeria Police Academy Wudil|Nigeria Police Academy, Wudil]]
+|[[Kano State|Kano]]
+|NPA
+|[[Wudil]]
+|Federal
+|1988
+|- valign="top"
+|[[Nigerian Army University Biu|Nigerian Army University, Biu]]
+|[[Borno State|Borno]]
+|NAUB
+|[[Biu, Nigeria|Biu]]
+|Federal
+|2018
+|- valign="top"
+|[[Nigerian Defence Academy|Nigerian Defense Academy]]
+|[[Kaduna State|Kaduna]]
+|NDA
+|[[Kaduna]]
+|Federal
+|1964
+|- valign="top"
+|[[Nigeria Maritime University|Nigerian Maritime University]]
+|[[Delta State|Delta]]
+|NMU
+|Okerenkoko
+|Federal
+|2018
+|--valign="top"
+|[[Nnamdi Azikiwe University]]||[[Anambra State|Anambra]]||UNIZIK||[[Awka]]||Federal||1992
+|--valign="top"
+|[[Obafemi Awolowo University]]||[[Osun State|Osun]]||OAU||[[Ile Ife]]||Federal||1961
+|- valign="top"
+|[[Tai Solarin University of Education|Tai Solarin Federal University of Education]]
+|[[Ogun State|Ogun]]
+|TASFUED
+|[[Ijebu Ode|Ijebu-Ode]]
+|Federal
+|2005
+|--valign="top"
+|[[University of Abuja]]||[[Federal Capital Territory (Nigeria)|Federal Capital Territory]]||UNIABUJA||[[Gwagwalada]]||Federal||1988
+|--valign="top"
+|[[University of Benin (Nigeria)|University of Benin]]||[[Edo State|Edo]]||UNIBEN||[[Benin City]]||Federal||1970
+|--valign="top"
+|[[University of Calabar]]||[[Cross River State|Cross River]]||UNICAL||[[Calabar]]||Federal||1975
+|--valign="top"
+|[[University of Ibadan]]||[[Oyo State|Oyo]]||UI||[[Ibadan]]||Federal||1948
+|--valign="top"
+|[[University of Ilorin]]||[[Kwara State|Kwara]]||UNILORIN||[[Ilorin]]||Federal||1975
+|--valign="top"
+|[[University of Jos]]||[[Plateau State|Plateau]]||UNIJOS||[[Jos]]||Federal||1971
+|--valign="top"
+|[[University of Lagos]]||[[Lagos State|Lagos]]||UNILAG||[[Akoka]]||Federal||1962
+|--valign="top"
+|[[University of Maiduguri]]||[[Borno State|Borno]]||UNIMAID||[[Maiduguri]]||Federal||1975
+|--valign="top"
+|[[University of Nigeria, Nsukka]]||[[Enugu State|Enugu]]||UNN||[[Nsukka]]||Federal||1955
+|--valign="top"
+|[[University of Port Harcourt]]||[[Rivers State|Rivers]]||UNIPORT||[[Port Harcourt]]||Federal||1975
+|--valign="top"
+|[[University of Uyo]]||[[Akwa Ibom State|Akwa Ibom]]||UNIUYO||[[Uyo]]||Federal||1991
+|--valign="top"
+|[[Usmanu Danfodiyo University]]||[[Sokoto State|Sokoto]]||UDUS||[[Sokoto (city)|Sokoto]]||Federal||1975
+|- valign="top"
+|[[Federal College of Education, Kano|Yusuf Maitama Sule Federal University of Education, Kano]]
+|[[Kano State|Kano]]
+|YMSFUEK
+|[[Kano (city)|Kano]]
+|Federal
+|2024
+|}
+{{Cleanup list|section|date=August 2023}}
+
+==State institutions==
+<!-- sorted alphabetically -->
+{| class="wikitable sortable" border="1"
+!Name<ref>{{Cite web |title=State Universities {{!}} National Universities Commision |url=https://www.nuc.edu.ng/nigerian-univerisities/state-univerisity/ |access-date=2026-02-06 |language=en-CA}}</ref>
+!State
+!Abbreviation
+!Location
+!Funding
+!Founded
+|--valign="top"
+|[[Abdulkadir Kure University]]||[[Niger State|Niger]]||AKUM||[[Minna]]||State||2023
+|--valign="top"
+|[[Abia State University]]||[[Abia State|Abia]]||ABSU||[[Uturu]]||State||1981
+|- valign="top"
+|[[Abiola Ajimobi Technical University]]
+|[[Oyo State|Oyo]]
+|TECH-U
+|[[Ibadan]]
+|State
+|2012
+|--valign="top"
+|[[Adamawa State University]]||[[Adamawa State|Adamawa]]||ADSU||[[Mubi (town)|Mubi]]||State||2002
+|--valign="top"
+|[[Adekunle Ajasin University]]||[[Ondo State|Ondo]]||AAUA||[[Akungba Akoko|Akungba-Akoko]]||State||1999
+|--valign="top"
+|[[Akwa Ibom State University]] (formerly Akwa Ibom State University of Science and Technology)||[[Akwa Ibom State|Akwa Ibom]]||AKSU||[[Uyo]]||State||2010
+|--valign="top"
+|[[Kano University of Science and Technology|Aliko Dangote University of Science and Technology]]||[[Kano State|Kano]]||ADUSTECH||[[Wudil]]||State||2001
+|--valign="top"
+|[[Ambrose Alli University]]||[[Edo State|Edo]]||AAU||[[Ekpoma]]||State||1981
+|--valign="top"
+|[[Bauchi State University]]||[[Bauchi State|Bauchi]]||BASUG||[[Gadau]]||State||2012
+|--valign="top"
+|[[Bayelsa Medical University]]||[[Bayelsa State|Bayelsa]]||BMU||[[Yenagoa]]||State||2018
+|--valign="top"
+|[[Benue State University]]||[[Benue State|Benue]]||BSU||[[Makurdi]]||State||1992
+|--valign="top"
+|[[Borno State University]]||[[Borno State|Borno]]||BOSU||[[Maiduguri]]||State||2016
+|--valign="top"
+|[[Chukwuemeka Odumegwu Ojukwu University]] (formerly Anambra State University)||[[Anambra State|Anambra]]||ANSU||[[Uli, Anambra|Uli]]||State||2000
+|-- valign="top"
+|[[Delta State University, Abraka]]||[[Delta State|Delta]]||DELSU||[[Abraka]]||State||1992
+|-- valign="top"
+|[[Delta State University of Science and Technology]]||[[Delta State|Delta]]||DSPZ||[[Ozoro]]||State||2021
+|-- valign="top"
+|[[Dennis Osadebay University]]||[[Delta State|Delta]]||DOU||[[Asaba]]||State||2021
+|-- valign="top"
+|[[Ebonyi State University]]||[[Ebonyi State|Ebonyi]]||EBSU||[[Abakaliki]]||State||1996
+|-
+|[[Edo State University, Uzairue]]||[[Edo State|Edo]]||EDSU||[[Iyamho]]||State||2016
+|-- valign="top"
+|[[Ekiti State University]]||[[Ekiti State|Ekiti]]||EKSU||[[Ado Ekiti]]||State||1981 (has used current name since 2011) 
+|- valign="top"
+|[[Emmanuel Alayande College of Education|Emmanuel Ayande University of Education]]
+|[[Oyo State|Oyo]]
+|EAUEDOYO
+|[[Oyo, Oyo State|Oyo]]
+|State
+|2021
+|-- valign="top"
+|[[Enugu State University of Science and Technology]] (formerly Anambra State University of Technology)||[[Enugu State|Enugu]]||ESUT||[[Enugu, Enugu State|Enugu]]||State||1979
+|-
+|[[Gombe State University]]||[[Gombe State|Gombe]]||GSU||[[Gombe, Nigeria|Gombe]]||State||2004
+|-
+|[[Gombe State University of Science and Technology, Kumo|Gombe State University of Science and Technology]]||[[Gombe State|Gombe]]||GSUST||[[Kumo, Nigeria|Kumo]]||State||2017
+|-- valign="top"
+|[[Ibrahim Badamasi Babangida University]]||[[Niger State|Niger]]||IBBUL||[[Lapai]]||State||2005
+|-- valign="top"
+|[[Ignatius Ajuru University of Education]]||[[Rivers State|Rivers]]||IAUE||[[Port Harcourt]]||State||1971 (not a university until 2009) 
+|-- valign="top"
+|[[Imo State University]]||[[Imo State|Imo]]||IMSU||[[Owerri]]||State||1981. Ko madiwe university( ideato south)
+|-- valign="top"
+|[[Kaduna State University]]||[[Kaduna State|Kaduna]]||KASU||[[Kaduna (city)|Kaduna]]||State||2004
+|-- valign="top"
+|[[Kebbi State University of Science and Technology]]||[[Kebbi State|Kebbi]]||KSUSTA||[[Aliero]]||State||2006
+|- valign="top"
+|[[Kingsley Ozumba Mbadiwe University]]
+|[[Imo State|Imo]]
+|KOMU
+|[[Ideato South]]
+|State
+|2016
+|-- valign="top"
+|[[Kwara State University]]||[[Kwara State|Kwara]]||KWASU||[[Malete]]||State||2009
+|-- valign="top"
+|[[Prince Abubakar Audu University]]||[[Kogi State|Kogi]]||PAAU||[[Anyigba]]||State||1999
+|-- valign="top"
+|[[Ladoke Akintola University of Technology]]||[[Oyo State|Oyo]]||LAUTECH||[[Ogbomoso]]||State||1990
+|-- valign="top"
+|[[Lagos State University]]||[[Lagos State|Lagos]]||LASU||[[Ojo, Lagos|Ojo]]||State||1983
+|-- valign="top"
+|[[Adeniran Ogunsanya College of Education|Lagos State University of Education]]||[[Lagos State|Lagos]]||LASUED||[[Ijanikin]]||State|| 1958 (not a university until 2022) 
+|-- valign="top"
+|[[Lagos State University of Science and Technology]]||[[Lagos State|Lagos]]||LASUST||[[Ikorodu]]||State|| 1977 (not a university until 2021) 
+|-- valign="top"
+|[[Nasarawa State University]]||[[Nassarawa State|Nasarawa]]||NSUK||[[Keffi]]||State||2001
+|-- valign="top"
+|[[Niger Delta University]]||[[Bayelsa State|Bayelsa]]||NDU||[[Amassoma]]||State||2000
+|-- valign="top"
+|[[Olabisi Onabanjo University]]||[[Ogun State|Ogun]]||OOU||[[Ago-Iwoye]]||State||1982
+|-- valign="top"
+|[[Olusegun Agagu University of Science and Technology]]||[[Ondo State|Ondo]]||OAUST||[[Okitipupa]]||State||2008
+|-- valign="top"
+|[[Osun State University]]||[[Osun State|Osun]]||UNIOSUN||[[Osogbo]]||State||2006
+|-- valign="top"
+|[[Plateau State University]]||[[Plateau State|Plateau]]||PLASU||[[Bokkos]]||State||2005
+|-- valign="top"
+|[[Rivers State University]]||[[Rivers State|Rivers]]||RIVSU||[[Port Harcourt]]||State||1972 (not a university until 1980) 
+|-- valign="top"
+|[[Sule Lamido University]]||[[Jigawa State|Jigawa]]||SLU||[[Kafin-Hausa]]||State||2013
+|-- valign="top"
+|[[Taraba State University]]||[[Taraba State|Taraba]]||TSU||[[Jalingo]]||State||2011
+|-- valign="top"
+|[[Umaru Musa Yar'adua University]]||[[Katsina State|Katsina]]||UMYU||[[Katsina (city)|Katsina]]||State||2006
+|--valign="top"
+|[[University of Cross River State]] (formerly Cross River University of Technology)||[[Cross River State|Cross River]]||UNICROSS
+|Ekpo-Abasi, [[Calabar]]||State||2002
+|--valign="top"
+|[[Sokoto State University]]||[[Sokoto State|Sokoto]]||SSU||[[Sokoto (city)|Sokoto]]||State||2009
+|--valign="top"
+|[[University of Delta]]||[[Delta State|Delta]]||UNIDEL||[[Agbor]]||State||2021
+|-- valign="top"
+|[[Bukar Abba Ibrahim University|Yobe State University]]
+|[[Yobe State|Yobe]]||YSU||[[Damaturu]]||State||2006
+|--valign="top"
+|[[Yusuf Maitama Sule University, Kano|Yusuf Maitama Sule University Kano]]||[[Kano State|Kano]]||YUMSUK||[[Kano (city)|Kano]]||State||2012
+|--valign="top"
+|[[Zamfara State University]]||[[Zamfara State|Zamfara]]||ZSU||[[Talata Mafara]]||State||2018
+|-
+|}
+{{Cleanup list|section|date=August 2023}}
+
+==Uniformed institutions==
+<!-- sorted alphabetically -->
+{| class="wikitable sortable" border="1"
+!Name
+!State
+!Abbreviation
+!Location
+!Funding
+!Founded
+|--valign="top"
+|[[Air Force Institute of Technology (Nigeria)|Nigeria Airforce University]]||[[Kaduna State|Kaduna]]||AFIT||[[Kaduna (city)|Kaduna]]||Military||1977 (not a university until 2018)
+|--valign="top"
+|[[Nigeria Maritime University]]||[[Delta State|Delta]]||NMU||[[Warri]]||Military||2018
+|--valign="top"
+|[[Nigeria Police Academy Wudil]]||[[Kano State|Kano]]||POLAC||[[Wudil]]||Police||2013
+|--valign="top"
+|[[Nigerian Army University Biu]]||[[Borno State|Borno]]||NUAB||[[Biu, Nigeria|Biu]]||Military||2018
+|--valign="top"
+|[[Nigerian Defence Academy]]||[[Kaduna State|Kaduna]]||NDA||[[Kaduna (city)|Kaduna]]||Military||1964
+|-
+|}
+{{Cleanup list|section|date=August 2023}}
+
+==Private institutions==
+<!---♦♦♦ Only add a university to this list if it already has its own article on the English Wikipedia ♦♦♦--->
+<!---♦♦♦ Please keep the list in alphabetical order ♦♦♦--->
+{| class="wikitable sortable" border="1"
+!Name
+!State
+!Abbreviation
+!Location
+!Funding
+!Founded
+|--valign="top"
+|[[Achievers University]]||[[Ondo State|Ondo]]||AC||[[Owo]]||Private||2007
+|--valign="top"
+|[[Adeleke University]]||[[Osun State|Osun]]||AUE||[[Ede, Osun|Ede]]||Private||2010
+|--valign="top"
+|[[Afe Babalola University]]||[[Ekiti State|Ekiti]]||ABUAD||[[Ado-Ekiti]]||Private||2009
+|--valign="top"
+|[[African University of Science and Technology]]||[[Federal Capital Territory (Nigeria)|Federal Capital Territory]]||AUST||[[Abuja]]||Private||2007
+|--valign="top"
+|[[Ahman Pategi University, Patigi|Ahman Pategi University]]||[[Kwara State|Kwara]]||APU||[[Pategi]]||Private||2021
+|--valign="top"
+|[[Ajayi Crowther University]]||[[Oyo State|Oyo]]||ACU||[[Oyo, Nigeria|Oyo]]||Private||2005{{Ref|1|(Note 1)}}
+|--valign="top"
+|[[Al-Ansar University Maiduguri]]||[[Borno State|Borno]]||AUM||[[Maiduguri]]||Private||2020
+|--valign="top"
+|[[Al-Hikmah University]]||[[Kwara State|Kwara]]||AHU||[[Ilorin]]||Private||2005
+|--valign="top"
+|[[Al-Qalam University]]||[[Katsina State|Katsina]]||AUK||[[Katsina (city)|Katsina]]||Private||2005
+|--valign="top"
+|[[American University of Nigeria]]||[[Adamawa State|Adamawa]]||AUN||[[Yola, Nigeria|Yola]]||Private||2005
+|--valign="top"
+|[[Anchor University]]||[[Lagos State|Lagos]]||-||[[Ayobo, Lagos|Ayobo]]||Private||2014
+|--valign="top"
+|[[Arthur Jarvis University]]||[[Cross River State|Cross River]]||AJU||[[Akpabuyo]]||Private||2016
+|--valign="top"
+|[[Ave Maria University]]||[[Nasarawa State|Nasarawa]]||AMU||[[Piyanko]]||Private||2021
+|--valign="top"
+|[[Babcock University]]||[[Ogun State|Ogun]]||BU||[[Ilishan-Remo]]||Private||1959 (not a university until 1999)
+|--valign="top"
+|[[Baze University]]||[[Federal Capital Territory (Nigeria)|Federal Capital Territory]]||BAZE||[[Abuja]]||Private||2011
+|--valign="top"
+|[[Bells University of Technology]]||[[Ogun State|Ogun]]||BUT||[[Ota, Nigeria|Ota]]||Private||2004
+|--valign="top"
+|[[Benson Idahosa University]]||[[Edo]]||BIU||[[Benin City]]||Private||2002
+|--valign="top"
+|[[Bowen University]]||[[Osun State|Osun]]||BU||[[Iwo, Nigeria|Iwo]]||Private||2001
+|- valign="top"
+|[[Bingham University]]
+|[[Nasarawa State|Nasarawa]]
+|BHU
+|Karu
+|Private
+|2005
+|--valign="top"
+|[[Caleb University]]||[[Lagos State|Lagos]]||CUl||[[Ikorodu]]||Private||2008
+|--valign="top"
+|[[Caritas University]]||[[Enugu State|Enugu]]|| ||[[Enugu (city)|Enugu]]||Private||2004<ref>{{Cite web |title=Caritas University Amorji-Nike Enugu |url=https://www.caritasuni.edu.ng/ |access-date=2022-05-24 |website=www.caritasuni.edu.ng}}</ref>
+|--valign="top"
+|[[CETEP City University]]||[[Lagos State|Lagos]]||-||[[Yaba, Lagos|Yaba]]||Private||2005
+|--valign="top"
+|[[Chrisland University]]||[[Ogun State|Ogun]]||CLU||[[Abeokuta]]||Private||2015
+|--valign="top"
+|[[Christopher University]]||[[Ogun State|Ogun]]||-||[[Mowe, Nigeria|Mowe]]||Private||2015
+|--valign="top"
+|[[Clifford University]]||[[Abia State|Abia]] ||CLU||[[Owerrinta]]||Private||2016
+|--valign="top"
+|[[Coal City University]]||[[Enugu State|Enugu]]||CCU||[[Enugu (city)|Enugu]]||Private||2016
+|--valign="top"
+|[[Covenant University]]||[[Ogun State|Ogun]]||CU||[[Ota, Nigeria|Ota]]||Private||2002
+|--valign="top"
+|[[Crawford University]]||[[Ogun State|Ogun]]||-||[[Igbesa]]||Private||2005
+|--valign="top"
+|[[Crescent University]]||[[Ogun State|Ogun]]||-||[[Abeokuta]]||Private||2005
+|--valign="top"
+|[[Dominican University Ibadan]]||[[Oyo State|Oyo]]||DUI||[[Ibadan]]||Private||2016
+|--valign="top"
+|[[Edwin Clark University]]||[[Delta State|Delta]]||ECU||[[Kiagbodo]]||Private||2015
+|--valign="top"
+|[[Elizade University]]||[[Ondo State|Ondo]]||EU||[[Ilara-Mokin]]||Private||2012
+|--valign="top"
+|[[Evangel University, Okpoto|Evangel University, Akaeze]]||[[Ebonyi State|Ebonyi]]||EUA||Akaeze||Private||2012
+|--valign="top"
+|[[Fountain University]]||[[Osun State|Osun]]||FUO||[[Osogbo]]||Private||2007
+|--valign="top"
+|[[Godfrey Okoye University]]||[[Enugu State|Enugu]]||GOU||[[Enugu (city)|Enugu]]||Private||2009
+|--valign="top"
+|[[Greenfield University]]||[[Kaduna State|Kaduna]]||GFU||[[Kaduna (city)|Kaduna]]||Private||2019
+|--valign="top"
+|[[Gregory University]]||[[Abia State|Abia]]||GUU||[[Uturu]]||Private||2012
+|--valign="top"
+|[[Hallmark University]]||[[Ogun State|Ogun]]||-||[[Ijebu-Itele]]||Private||2015
+|--valign="top"
+|[[Hezekiah University]]||[[Imo State|Imo]]||-||[[Umudi]]||Private||2015
+|--valign="top"
+|[[Igbinedion University]]||[[Edo]]||IUO||[[Okada]]||Private||1999
+|--valign="top"
+|[[Joseph Ayo Babalola University]]||[[Osun State|Osun]] || JABU||[[Ikeji-Arakeji]]||Private||2006
+|--valign="top"
+|[[Khadija University]]||[[Jigawa]]||KUM||[[Majia]]||Private||2021
+|--valign="top"
+|[[Kings University]]||[[Osun State|Osun]]||KU||[[Odeomu]]||Private||2015
+|--valign="top"
+|[[Koladaisi University]]||[[Oyo State|Oyo]]||KU||[[Ibadan]]||Private||2015
+|--valign="top"
+|[[Kwararafa University]]||[[Taraba State|Taraba]]||-||[[Wukari]]||Private||2005
+|--valign="top"
+|[[Landmark University]]||[[Kwara State|Kwara]]||LU||[[Omu-Aran]]||Private||2011
+|--valign="top"
+|[[Lead City University]]||[[Oyo State|Oyo]]||LCU||[[Ibadan]]||Private||2015
+|--valign="top"
+|[[Madonna University, Nigeria|Madonna University]]||[[Rivers State|Rivers]]||-||[[Elele]]||Private||1999
+|--valign="top"
+|[[McPherson University]]||[[Ogun State|Ogun]]||MCU||[[Seriki-Setayo]]||Private||2012
+|--valign="top"
+|[[Mewar University]]||[[Nasarawa State|Nasarawa]]||-||[[Masaka, Nasarawa|Masaka]]|| Private||2021
+|--valign="top"
+|[[Michael and Cecilia Ibru University]]||[[Delta State|Delta]]||MCIU||[[Agbara-Otor]]||Private||2015
+|--valign="top"
+|[[Mountain Top University]]||[[Ogun State|Ogun]]||MTU||[[Makogi Oba]]||Private||2015
+|--valign="top"
+|[[Mudiame University]]||[[Edo State|Edo]]||-||[[Irrua]]||Private||2021
+|- valign="top"
+|[[Nigerian University of Technology and Management]]
+|[[Lagos]]
+|NUTM
+|[[Apapa]]
+|Private
+|2019
+|--valign="top"
+|[[Nile University of Nigeria]]||[[Federal Capital Territory (Nigeria)|Federal Capital Territory]]||NUN||[[Abuja]]||Private||2009<ref>{{Cite web |title=History of Nile University |url=https://www.nileuniversity.edu.ng/history-of-nile-university/ |access-date=2022-05-30 |website=Nile University |language=en-US}}</ref>
+|--valign="top"
+|[[Nok University Kachia]]||[[Kaduna State|Kaduna]]||NUK||[[Kachia]]||Private (now Federal)||2021-2025<ref>{{Cite web |title=FG Converts Nok Varsity to Federal University of Applied Sciences|url=https://www.nuc.edu.ng/fg-converts-nok-varsity-to-federal-university-of-applied-sciences/ |access-date=2025-03-23 |website=NUC |language=en-US}}</ref>
+|--valign="top"
+|[[Novena University]]||[[Delta State|Delta]]||-||[[Ogume]]||Private||2005
+|--valign="top"
+|[[Obong University]]||[[Akwa Ibom State|Akwa Ibom]]||-||[[Obong Ntak]]||Private||1997 (not a university until 2007) 
+|--valign="top"
+|[[Oduduwa University]]||[[Osun State|Osun]]||OUI||[[Ipetumodu]]||Private||2009
+|--valign="top"
+|[[PAMO University of Medical Sciences]]||[[Rivers State|Rivers]]||-||[[Port Harcourt]]||Private||2017
+|--valign="top"
+|[[Pan-Atlantic University]]||[[Lagos State|Lagos]]||PAU||[[Lekki]]||Private||2002
+|--valign="top"
+|[[Paul University]]||[[Anambra State|Anambra]]||-||[[Awka]]||Private||2009
+|--valign="top"
+|[[Peaceland University]]||[[Enugu State|Enugu]]||PUE||[[Enugu State|Enugu]]||Private||2023
+|--valign="top"
+|[[Precious Cornerstone University]]||[[Oyo State|Oyo]]||PCU||[[Ibadan]]||Private||2017
+|--valign="top"
+|[[Redeemer's University Nigeria]]||[[Osun State|Osun]] ||RUN||[[Ede, Osun|Ede]]||Private||2005
+|--valign="top"
+|[[Renaissance University]]||[[Enugu State|Enugu]] ||-||[[Ugbawka]]||Private||2005
+|--valign="top"
+|[[Rhema University]]||[[Abia State|Abia]] ||-||[[Aba, Nigeria|Aba]]||Private||2009
+|--valign="top"
+|[[Ritman University]]||[[Akwa Ibom State|Akwa Ibom]]||-||[[Ikot Ekpene]]||Private||2015 
+|--valign="top"
+|[[Salem University]]||[[Kogi State|Kogi]]||-||[[Lokoja]]||Private||2007
+|- valign="top"
+|[[Sam Maris University]]||[[Ondo State|Ondo]]||SMU||[[Supare Akoko|Supare]]||Private||2023
+|--valign="top"
+|[[Samuel Adegboyega University]]||[[Edo State|Edo]]||SAU||[[Ogwa]]||Private||2011
+|--valign="top"
+|[[Skyline University]]||[[Kano State|Kano]]||SUN||[[Kano (city)|Kano]]||Private||2018
+|--valign="top"
+|[[Summit University, Offa|Summit University]]||[[Kwara State|Kwara]]||-||[[Offa]]||Private||2015 
+|--valign="top"
+|[[Veritas University]] (Catholic University of Nigeria) Abuja||[[Federal Capital Territory (Nigeria)|Federal Capital Territory]]||VUNA||[[Bwari]]||Private||2007
+|--valign="top"
+|[[Wesley University]]||[[Ondo State|Ondo]]||WUO||[[Ondo Town|Ondo]]||Private||2007
+|--valign="top"
+|[[Western Delta University]]||[[Delta State|Delta]]||WDU||[[Oghara]]||Private||2007
+|--valign="top"
+|[[Westland University, Iwo|Westland University]]||[[Osun State|Osun]]||WUI||[[Iwo, Nigeria|Iwo]]||Private||2019
+|--valign="top"
+|[[University of Mkar]] (formerly called Hilltop University)||[[Benue State|Benue]]||-||[[Mkar]]||Private||2005
+|-
+|[[James Hope University, Lagos]]
+|Lagos
+|JHU
+|Lekki
+|Private
+|2021
+|-
+|[[Legacy University Okija]]||[[Anambra]]||-||[[Okija]]||Private||2019
+|-
+|}
+<!---♦♦♦ Only add a university to this list if it already has its own article on the English Wikipedia ♦♦♦--->
+<!---♦♦♦ Please keep the list in alphabetical order ♦♦♦--->
+
+==See also==
+*[[List of colleges of education in Nigeria]]
+*[[List of polytechnics in Nigeria]]
+
+==Notes==
+*{{Note|1|Note 1}} - Established in 1853 as a CMS Training Institution in Abeokuta prior to its relocation to Lagos from 1868 to 1896. It was retrospectively established at Oyo in March 1920.
+
+==References==
+{{reflist}}
+
+==External links==
+* [https://www.nuc.edu.ng/nigerian-univerisities/private-univeristies/ List of private universities in Nigeria at NUC] 
+* [https://www.nuc.edu.ng/nigerian-univerisities/state-univerisity/ List of state universities in Nigeria at NUC]
+* [https://www.nuc.edu.ng/nigerian-univerisities/federal-univeristies/ List of federal universities in Nigeria at NUC] 
+* [https://cvcnigeria.org/member-universities/ Committee of Vice-Chancellors of Nigerian Universities]
+
+{{Universities in Nigeria}}
+{{Africa topic|List of universities in}}
+
+[[Category:Lists of universities and colleges in Africa|Nigeria]]
+[[Category:Lists of universities and colleges in Nigeria| ]]
+[[Category:Nigeria education-related lists|Universities]]
+[[Category:Universities and colleges in Nigeria|*]]
+[[Category:Lists of universities and colleges by country|Nigeria]]

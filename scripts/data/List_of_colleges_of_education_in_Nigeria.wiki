@@ -1,0 +1,357 @@
+{{Short description|none}}
+{{Use dmy dates|date=November 2023}}
+{{Use Nigerian English|date=June 2026}}
+There are 205 '''accredited colleges of education and other NCE Certificate-Awarding institutions in Nigeria''', consisting of 27<ref name="auto">{{Cite web|title=NCCE Abuja|url=http://www.ncceonline.edu.ng/colleges.php|access-date=2021-09-04|website=www.ncceonline.edu.ng}}</ref> federal, 82 private, and 54 state colleges of education.<ref>NCCE, 2013</ref><ref>{{cite web|url=http://pointblanknews.com/pbn/exclusive/nigerian-president-appoints-chairmen-for-67-parastatalsagencies/|title=Nigerian President Appoints Chairmen For 67 Parastatals/Agencies|work=Pointblank News| date=23 April 2013 |access-date=9 December 2014}}</ref>
+
+==Federal colleges==
+
+This is a list of approved federal colleges of education in Nigeria.
+
+{| class="wikitable sortable" border="1" style="width:100%; margin:auto; text-align:left" 
+|- 
+!Institution
+!Location
+!Type
+!Host state
+!Year of establishment
+!width="25%"|Notes
+|--valign="top"
+| [[Federal College of Education (Special), Oyo]]<ref>{{Cite news|url=http://www.thenationonlineng.net/archive2/tblnews_Detail.php?id=50994|location=Lagos, Nigeria|title=Details – The Nation Archive|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20141210135943/http://www.thenationonlineng.net/archive2/tblnews_Detail.php?id=50994|archive-date=10 December 2014|newspaper=[[The Nation (Nigeria)|The Nation]]}}</ref>
+| [[Oyo, Nigeria|Oyo]]
+| Federal
+| [[Oyo State]]
+| 1977
+|
+|--valign="top"
+| [[Adeyemi College of Education]]
+| [[Ondo City|Ondo]]
+| Federal
+| [[Ondo State]]
+| 1964
+|--valign="top"
+| [[Federal College of Education, Iwo]]<ref name="auto"/>
+| [[Iwo, Osun|Iwo]]
+| Federal
+| [[Osun State]]
+| 2020
+|
+|--valign="top"
+| [[Federal College of Education, Ididep]]<ref name="auto"/>
+| [[Ididep, Akwa Ibom|Ididep]]
+| Federal
+| [[Akwa Ibom State]]
+| 2023
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Asaba]]<ref>{{Cite news|url=http://www.vanguardngr.com/2010/03/asaba-college-to-commence-noun-programme/|location=Lagos, Nigeria|title=Asaba College to commence NOUN programme| date=29 March 2010 |access-date=9 December 2014|newspaper=[[Vanguard (Nigeria)|Vanguard]]}}</ref>
+| [[Asaba, Nigeria|Asaba]]
+| Federal
+| [[Delta State]] 
+| 1987
+|
+|--valign="top"
+| [[Federal College of Education, Abeokuta]]
+| [[Abeokuta|Osiele-Abeokuta]]<ref>{{Cite news |url=http://www.punchng.com/news/council-flays-posting-of-corps-members-as-teachers/ |title=Council flays posting of corps members as teachers |access-date=8 December 2014 |url-status=dead|archive-url=https://web.archive.org/web/20141211060940/http://www.punchng.com/news/council-flays-posting-of-corps-members-as-teachers/ |archive-date=11 December 2014  |newspaper=[[The Punch]]}}</ref>
+| Federal
+| [[Ogun State]]
+| 1976
+|
+|--valign="top"
+| [[Federal College of Education, Kano]]<ref>{{Cite news|url=http://saharareporters.com/2014/09/17/bomb-explosion-kills-10-federal-college-education-kano|location=New York City, United States|title=Bomb Explosion Kills 10 at Federal College of Education in Kano| date=17 September 2014 |access-date=9 December 2014|newspaper=[[Sahara Reporters]]}}</ref><ref>{{cite web|url=http://www.aljazeera.com/news/africa/2014/09/deaths-attack-nigeria-teachers-college-2014917194449334646.html|title=Deaths in attack on Nigeria teachers' college|author=Abdulaziz Abdulaziz|work=aljazeera.com|access-date=9 December 2014}}</ref>
+| Kano City
+| Federal
+| [[Kano State]]
+| 1961
+|
+|--valign="top"
+| [[Federal College of Education, Eha-Amufu]]<ref>{{cite web|url=http://m.thenigerianvoice.com/news/89446/1/the-pitiable-state-of-federal-college-of-education.html|title=THE PITIABLE STATE OF FEDERAL COLLEGE OF EDUCATION, EHA-AMUFU|work=thenigerianvoice.com|access-date=9 December 2014}}</ref><ref>{{Cite news|url=http://www.vanguardngr.com/2011/02/the-rot-continues-at-fce-eha-amufu/|location=Lagos, Nigeria|title=The rot continues at FCE Eha Amufu| date=6 February 2011 |access-date=9 December 2014|newspaper=[[Vanguard (Nigeria)|Vanguard]]}}</ref>
+| Eha-Amufu
+|Federal
+|[[Enugu State]]
+|1981
+|
+|--valign="top"
+| [[Federal College of Education, Okene]]<ref>{{cite web|url=http://www.kogireports.com/tag/federal-college-of-education-okene|title=Federal College of Education Okene – :: Kogi News, Latest News from Kogi State|work=kogireports.com|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20121112170114/http://www.kogireports.com/tag/federal-college-of-education-okene|archive-date=12 November 2012}}</ref>
+| [[Okene]]
+| Federal
+| [[Kogi State]]
+| 1974
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Gombe]]<ref>{{Cite news|url=http://www.vanguardngr.com/2012/06/soldier-kills-one-student-over-girlfriend-in-gombe/|location=Lagos, Nigeria|title=Soldier kills one student over girlfriend in Gombe| date=4 June 2012 |access-date=9 December 2014|newspaper=[[Vanguard (Nigeria)|Vanguard]]}}</ref>
+| [[Gombe, Nigeria|Gombe]]
+| Federal
+| [[Gombe State]]
+| 1977
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Omoku]]<ref>{{Cite news|url=http://www.thetidenewsonline.com/2009/11/28/fce-omoku-to-affiliate-with-unn/|location=Port Harcourt, Nigeria|title=FCE Omoku To Affiliate With UNN – :::…The Tide News Online:::…| date=28 November 2009 |access-date=9 December 2014|newspaper=[[The Tide (Nigeria)|The Tide]]}}</ref><ref>{{cite web|url=http://www.riversstate.gov.ng/item/777-fce-omoku-publishes-list-of-candidates-for-admission.html|title=FCE OMOKU PUBLISHES LIST OF CANDIDATES FOR ADMISSION|author=MoI&C|work=riversstate.gov.ng|access-date=9 December 2014}}</ref>
+| [[Omoku]]
+| Federal
+| [[Rivers State]]
+| 1989
+|
+|--valign="top"
+| [[Federal College of Education, Kontagora]]<ref>{{Cite news|url=http://www.thisdaylive.com/articles/explosion-rocks-federal-college-of-education-kontagora/193847/|title=Explosion Rocks Federal College of Education, Kontagora, Articles – THISDAY LIVE|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20141115013454/http://www.thisdaylive.com/articles/explosion-rocks-federal-college-of-education-kontagora/193847|archive-date=15 November 2014|newspaper=[[This Day]]}}</ref><ref>{{Cite news|url=http://saharareporters.com/2014/11/12/female-suicide-bomber-hits-federal-college-education-niger-state|location=New York City, United States|title=Female Suicide Bomber Hits Federal College of Education in Niger State| date=12 November 2014 |access-date=9 December 2014|newspaper=[[Sahara Reporters]]}}</ref>
+| [[Kontagora]]
+| Federal
+| [[Niger State]]
+| 1958
+|
+|--valign="top"
+| [[Federal College of Education, Zaria]]<ref>{{cite web|url=http://allafrica.com/stories/201402100381.html|title=allAfrica.com: Nigeria: Colleges of Education Resolve to Continue Strike|work=allAfrica.com|access-date=9 December 2014}}</ref>
+| [[Zaria]]
+| Federal
+| [[Kaduna State]]
+| 1962
+|
+|--valign="top"
+| [[Federal College of Education, Pankshin]]<ref>{{Cite news|url=http://www.premiumtimesng.com/news/156275-students-nigerias-colleges-education-lament-lecturers-strike.html|title=Students in Nigeria's Colleges of Education lament lecturers strike – Premium Times Nigeria| date=6 March 2014 |access-date=9 December 2014|newspaper=[[Premium Times]]}}</ref>
+| [[ Pankshin]]
+| Federal
+| [[Plateau State]]
+| 1974
+|
+|--valign="top"
+| [[Alvan Ikoku Federal College of Education]]<ref>{{cite web|url=http://www.nannewsnigeria.com/provost-wants-alvan-ikoku-college-education-upgraded-university|title=Provost wants Alvan Ikoku College of Education upgraded to university – NAN|work=nannewsnigeria.com|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20160304002545/http://nannewsnigeria.com/provost-wants-alvan-ikoku-college-education-upgraded-university|archive-date=4 March 2016}}</ref>
+| [[Owerri]]
+| Federal
+| [[Imo State]]
+| 1963
+|
+|--valign="top"
+| [[Federal College of Education, Yola]]<ref>{{Cite news|url=http://dailytrust.com.ng/daily/education/32899-fce-yola-goes-for-degree-programmes|title=FCE Yola goes for degree programmes|author=Media Trust|access-date=9 December 2014|newspaper=[[Daily Trust]]}}</ref>
+| [[Yola, Nigeria|Yola]]
+| Federal
+| [[Adamawa State]]
+| 1974
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Potiskum]]<ref>{{cite web|url=http://www.nigerianmuse.com/20130712021508zg/nm-projects/higher-education-in-nigeria/top-10-most-preferred-universities-polytechnic-and-college-of-education-in-nigeria/|title=Top 10: Most Preferred Universities, Polytechnic and College of Education in Nigeria|work=NigerianMuse|access-date=9 December 2014}}</ref>
+| [[Potiskum]]
+| Federal
+| [[Yobe State]]
+|1976
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Gusau]]<ref>{{Cite news|url=http://www.vanguardngr.com/2014/10/provost-gets-5-years-jail-dta/|location=Lagos, Nigeria|title=Provost gets 5 years in jail over DTA| date=28 October 2014 |access-date=9 December 2014|newspaper=[[Vanguard (Nigeria)|Vanguard]]}}</ref>
+| [[Gusau]]
+| Federal
+| [[Zamfara State]]
+| 1990
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Akoka]]<ref>{{Cite news|url=http://www.punchng.com/news/college-of-education-lecturers-vow-to-continue-month-long-strike/|title=College of Education lecturers vow to continue month-long strike|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20141211060937/http://www.punchng.com/news/college-of-education-lecturers-vow-to-continue-month-long-strike/|archive-date=11 December 2014|newspaper=[[The Punch]]}}</ref><ref>{{Cite news|url=http://www.premiumtimesng.com/news/155760-lecturers-in-nigerias-colleges-of-education-vow-to-continue-strike-as-meeting-with-fg-deadlocks.html|title=Lecturers in Nigeria's Colleges of Education vow to continue strike as meeting with FG deadlocks – Premium Times Nigeria| date=25 February 2014 |access-date=9 December 2014|newspaper=[[Premium Times]]}}</ref>
+| [[Akoka]]
+| Federa
+| [[Lagos State]]
+| 1967
+|
+|--valign="top"
+| [[Federal College of Education, Katsina]]<ref>{{Cite news|url=http://leadership.ng/news/391697/fg-may-review-jamb-admission-policy|title=FG May Review JAMB Admission Policy – Nigerian News from Leadership Newspapers|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20141127210415/http://leadership.ng/news/391697/fg-may-review-jamb-admission-policy|archive-date=27 November 2014|newspaper=[[Leadership (newspaper)|Leadership]]}}</ref>
+| [[Katsina (city)|Katsina]]
+| Federal
+| [[Katsina State]]
+| 1976
+|
+|--valign="top"
+| [[Federal College of Education (Technical), Bichi]]<ref>{{Cite news|url=http://www.premiumtimesng.com/news/130885-nigerian-president-appoints-chairmen-for-67-parastatalsagencies.html|title=Nigerian president appoints Chairmen for 67 Parastatals/Agencies – Premium Times Nigeria| date=23 April 2013 |access-date=9 December 2014|newspaper=[[Premium Times]]}}</ref>
+| [[Bichi]]
+| Federal
+| [[Kano State]]
+| 1987
+|
+|--valign="top"
+| [[Federal College of Education, Obudu]].<ref>{{Cite news|url=https://www.vanguardngr.com/2013/07/obudu-cult-killings-kkk-leader-arrested/|location=Lagos, Nigeria|title=Obudu cult killings: KKK leader arrested|date=1 July 2013|newspaper=[[Vanguard (Nigeria)|Vanguard]]|access-date=9 February 2020}}</ref><ref>{{Cite news|url=http://www.vanguardngr.com/2011/09/fce-obudu-gets-provost/|location=Lagos, Nigeria|title=FCE Obudu gets Provost| date=21 September 2011 |access-date=9 December 2014|newspaper=[[Vanguard (Nigeria)|Vanguard]]}}</ref>
+| [[Obudu]]
+| Federal
+| [[Cross River State]]
+| 1983
+
+|--valign="top"
+| [[Federal College of Education (Technical), Umunze]]<ref>{{Cite news |url=http://sunnewsonline.com/new/?p=24710 |location=Lagos, Nigeria|title=Arrested development: How FCE, Umunze survived 27 years without take-off grant |access-date=8 December 2014 |url-status=dead|archive-url=https://web.archive.org/web/20141214141047/http://sunnewsonline.com/new/?p=24710 |archive-date=14 December 2014  |newspaper=[[The Sun (Nigeria)|The Sun]]}}</ref>
+| [[Umunze]]
+| Federal
+| [[Anambra State]]
+| 1989
+|
+|}
+
+==Private colleges==
+This is a list of approved private colleges of education in Nigeria.
+
+{| class="wikitable sortable" border="1" style="width:100%; margin:auto; text-align:left" 
+|- 
+!Institution
+!Location
+!Type
+!Host state
+!Year of establishment
+!width="25%"|Notes
+
+|--valign="top"
+| [[Piaget College of Education]].<ref>{{Cite web|url=https://www.piagetcoe.edu.ng/|title=HOME|website=PIAGET COLLEGE OF EDUCATION|access-date=9 February 2020}}</ref>
+| [[Abeokuta]]
+| Private
+| [[Ogun State]]
+| 2015
+|
+|--valign="top"
+| [[St. Augustine College of Education]]<ref>{{cite web|url=http://www.informationng.com/2012/10/in-st-augustines-college-of-education-akoka-the-cloud-is-gathering-again.html|title=In St Augustine's College of Education, Akoka. The Cloud is Gathering Again.|author=Ignis|work=INFORMATION NIGERIA| date=25 October 2012 |access-date=9 December 2014}}</ref>
+| [[Akoka]]
+| Private
+| [[Lagos State]]
+| 1971
+|
+|--valign="top"
+| [[Our Saviour Institute of Science and Technology]]
+| [[Enugu (city)|Enugu]]
+| Private
+| [[Enugu State]]
+| 1989
+|
+|--valign="top"
+| [[Delar College of Education]]<ref>{{cite web|url=http://allafrica.com/stories/200407280105.html|archiveurl=https://archive.today/20141208143107/http://allafrica.com/stories/200407280105.html|archivedate=8 December 2014|title=Nigeria: Delar College Gets NCCE Approval|website=AllAfrica|access-date=8 December 2014|url-status=live}}</ref>
+| [[Ibadan]]
+| Private
+| [[Oyo State]]
+| 1990
+|
+|--valign="top"
+| [[Yewa Central College of Education]]<ref>{{cite web|url=http://thedegree.org/2009/06/22/appointment-of-new-professors-at-eau/|title=Appointment of new Professors at EAU|work=European-American University|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20160306014716/https://thedegree.org/2009/06/22/appointment-of-new-professors-at-eau/|archive-date=6 March 2016}}</ref>
+| Ayetoro
+| Private
+| [[Ogun State]]
+|2004
+|
+|--valign="top"
+| [[Institute of Ecumenical Education, (Thinkers Corner), Enugu]]<ref>{{cite book|url=https://books.google.com/books?id=04VwpwD7R_AC&pg=PA270 |title=Fostering Christian Faith in Schools and Christian Communities Through Igbo ...|access-date=9 December 2014|isbn=9783643901682|last1=Okoh|first1=Michael|year=2012}}</ref>
+| [[Enugu (city)|Enugu]]
+| Private
+| [[Enugu State]]
+| 190
+|
+|--valign="top"
+| [[Ansar-Ud-Deen College of Education]]
+| [[Isolo]]<ref>{{cite web|url=http://www.orijoreporter.com/fanimokun-calls-for-enrollment-of-more-christian-students-into-ansar-ud-deen-college-of-education/|title=FANIMOKUN CALLS FOR ENROLLMENT OF MORE CHRISTIAN STUDENTS INTO ANSAR-UD-DEEN COLLEGE OF EDUCATION|work=OrijoReporter| date=31 October 2014 |access-date=9 December 2014}}</ref><ref>{{cite web|url=http://www.iconweekly.com/ansar-ud-deen-college-of-education-celebrates-10th-anniversary-in-grand-style/|title=ANSAR-UD-DEEN College of Education Celebrates 10th anniversary in grand style|work=iconweekly.com|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20141213213349/http://www.iconweekly.com/ansar-ud-deen-college-of-education-celebrates-10th-anniversary-in-grand-style/|archive-date=13 December 2014}}</ref>
+| Private
+| [[Lagos State]]
+| 1953
+|
+|--valign="top"
+| [[African Thinkers Community of Inquiry College of Education]].<ref>{{Cite news|url=https://www.vanguardngr.com/2014/11/enugu-2015-election-nomination-scandal-top-govt-party-officials-swindled-aspirant-ani/|location=Lagos, Nigeria|title=Enugu 2015 Election Nomination Scandal: How top govt, party officials swindled me – Aspirant Ani|date=29 November 2014|newspaper=[[Vanguard (Nigeria)|Vanguard]]|access-date=9 February 2020}}</ref>
+| [[Enugu (city)|Enugu]]
+| Private
+| [[Enugu State]]
+| 1990
+|
+|--valign="top"
+| [[City College of Education, Mararaba]]<ref>{{cite web| url = http://allafrica.com/stories/200803190227.html| url-status = dead| archive-url = https://web.archive.org/web/20140110140258/http://allafrica.com/stories/200803190227.html| archive-date = 2014-01-10| title = allAfrica.com: Nigeria: Upgrade Colleges of Education to Degree-Awarding Institutions}}</ref>
+| Mararaba Gurku
+| Private
+| [[Nasarawa State]]
+| 
+|
+|--valign="top"
+| [[Muftau Olanihun College of Education]]<ref>{{cite web|url=http://www.mynewswatchtimesng.com/man-bags-3-year-jail-forging-ibadan-poly-certificate/|title=Man bags 3-year jail for forging Ibadan Poly certificate|author=Olaide Oyelude, Ibadan|work=Newswatch Times|access-date=9 December 2014|url-status=dead|archive-url=https://web.archive.org/web/20141216113355/http://www.mynewswatchtimesng.com/man-bags-3-year-jail-forging-ibadan-poly-certificate/|archive-date=16 December 2014}}</ref>
+| [[Ibadan]] 
+| Private 
+| [[Oyo State]] 
+| 2003 
+|
+|--valign="top"
+| [[Havard Wilson College of Education]]<ref>{{Cite news |url=http://www.punchng.com/metro/septuagenarian-13-others-win-suvs-in-mtns-raffle/ |title=Septuagenarian, 13 others win SUVs in MTN's raffle |access-date=8 December 2014 |url-status=dead|archive-url=https://web.archive.org/web/20141211060944/http://www.punchng.com/metro/septuagenarian-13-others-win-suvs-in-mtns-raffle/ |archive-date=11 December 2014  |newspaper=[[The Punch]]}}</ref>
+| [[Aba, Abia|Aba]]
+| Private
+| [[Abia State]]
+| 2001
+|
+|--valign="top"
+| [[College of Education Offa|College of Education Ilemona]].<ref>{{Cite web |last=Tomori |first=Abdulfatai |title=Dr. Razaq Oyewale: The Man Who Made Money While Making a Diﬀerence. |url=https://www.academia.edu/120076169/Dr_Razaq_Oyewale_The_Man_Who_Made_Money_While_Making_a |website=Academia.edu}}</ref>
+| Ilemona
+| Private
+| [[Kwara State]]
+| 1987
+|
+|--valign="top"
+| [[Nigerian Army School of Education (NASE), Ilorin]]<ref>{{Cite news|url=http://thenationonlineng.net/new/nigerian-army-school-may-offer-degrees-2/|location=Lagos, Nigeria|title=Nigerian Army School may offer degrees|author=Our Reporter|access-date=9 December 2014|newspaper=[[The Nation (Nigeria)|The Nation]]}}</ref>
+| [[Ilorin]]
+| Federal
+| [[Kwara State]]
+| 1970
+|
+|--valign="top"
+| [[Nana Aishat Memorial College of Education]].<ref>{{Cite web|url=https://www.namcoed.edu.ng/|title=Home|website=Nana Aishat Memorial College of Education|access-date=10 November 2020}}</ref>
+| [[Ilorin]]
+| Private
+| [[Kwara State]]
+| 2009
+|
+|--valign="top"
+| [[AJETUNMOBI College of Education Irra]].<ref>{{Cite web|url=https://www.ajetunmobi.edu.ng/|title=Home|website=Ajetunmobi College of Education|access-date=2 April 2022}}</ref>
+| [[IRAA]]
+| Private
+| [[Kwara State]]
+| 2022
+|
+|-
+
+|}
+
+==State colleges==
+
+* [[Abia State College of Education (Technical)]]
+* [[Adamawa State College of Education]]
+* [[Adamu Augie College of Education]]
+* [[Adamu Tafawa Balewa College of Education]]
+* [[Adeniran Ogunsanya College of Education]]
+* [[A.D. Rufa'i College of Education, Legal and General Studies]]
+* [[Akwa Ibom State College of Education]]
+* [[Aminu Saleh College of Education]]
+* [[Bilyaminu Othman College of Education]]
+* [[College of Education and Legal Studies, Nguru]]
+* [[College Of Education, Akamkpa]]
+* [[College of Education, Akwanga]]
+* [[College of Education, Billiri]]
+* [[College of Education, Ekiadolor]]
+* [[College of Education, Gindiri]]
+* [[College of Education, Katsina-Ala]]
+* [[College Of Education, Lanlate]]
+* [[College of Education, Oju]]
+* [[College of Education, Waka-Biu]]
+* [[College of Education, Warri]]<ref>{{Cite web|url=https://coewarri.edu.ng/|title=College of Education, Warri – College of Education, Warri}}</ref>
+* [[Ebonyi State College of Education]]
+* [[Enugu State College of Education (Technical)]]
+* [[FCT College of Education]]
+* [[Imo State College of Education]]
+* [[Isa Kaita College of Education]]
+* [[Jigawa State College of Education]]
+* [[Jigawa State College of Education and Legal Studies]]
+* [[Kano State College of Education and Preliminary Studies]]<ref>{{Cite web|url=http://www.kasceps.edu.ng/|title=KANO STATE COLLEGE OF EDUCATION AND PRELIMINARY STUDIES|website=www.kasceps.edu.ng}}</ref>
+* [[Kaduna State College of Education]]
+* [[Kashim Ibrahim College of Education]]
+* [[Kogi State College of Education, Ankpa]]
+* [[Kogi State College of Education (Technical), Kabba]]<ref>{{cite web |url=http://www.kscoetechkabba.edu.ng/ |title=Home |website=kscoetechkabba.edu.ng}}</ref>
+* [[Kwara State College of Education, Ilorin]]<ref>{{Cite web|url=https://www.kwcoeilorin.edu.ng/|title=Kwara State College of Education, Ilorin|website=www.kwcoeilorin.edu.ng}}</ref>
+* [[Kwara State College of Education (Technical), Lafiagi]]<ref>{{Cite web|url=https://kwacoetl.edu.ng/|title=Home|website=College of Education (Technical), Lafiagi}}</ref>
+* [[Kwara State College of Education, Oro]]<ref>{{Cite web |url=http://www.coedoro.edu.ng/ |title=Kwara State College of Education, Oro - COEDORO.EDU.NG |access-date=12 July 2022 |archive-date=9 March 2018 |archive-url=https://web.archive.org/web/20180309120459/http://www.coedoro.edu.ng/ |url-status=dead }}</ref>
+* [[Michael Otedola College of Primary Education]]<ref>{{Cite web|url=https://mocped.edu.ng/|title=Homepage - Michael Otedola College of Primary Education, MOCPED|date=11 June 2018|website=Michael Otedola College of Primary Education -}}</ref>
+* [[Mohammed Goni College of Legal and Islamic Studies]]
+* [[Moje College Of Education]]
+* [[Niger State College of Education]]
+* [[Nwafor Orizu College of Education]]
+* [[Osun State College of Education, Ilesa]]
+* [[Sa'adatu Rimi College of Education]]
+* [[Shehu Shagari College of Education]]
+* [[Umar Suleiman College of Education]]
+* [[Yusuf Bala Usman College of Legal and General Studies]]<ref>{{Cite web|url=http://www.ybuc.edu.ng/|title=Home &#124; Dr. Yusufu Bala Usman College, Daura|website=www.ybuc.edu.ng}}</ref>
+* [[Zamfara State College Of Education]]
+
+==See also==
+*[[List of polytechnics in Nigeria]]
+
+==References==
+{{Reflist}}
+
+[[Category:Lists of universities and colleges in Nigeria|*Education]]
+[[Category:Federal colleges of education in Nigeria|Nigeria]]

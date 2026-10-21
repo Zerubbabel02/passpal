@@ -1,0 +1,74 @@
+import { NextResponse } from "next/server";
+import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { adminClient } from "@/lib/supabase/admin";
+import { pushTo } from "@/lib/push";
+
+// Everything the admin screen (/admin) changes: class rep applications, class roles, school and department
+// requests, and tutor checks. Admins only (the owner for now).
+export async function POST(request: Request) {
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN();
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  if (!isAdmin) return fail("Admins only.", 403);
+  const db = adminClient();
+  if (!db) return fail("The server key isn't set.", 503);
+  const b = await request.json().catch(() => ({}));
+  const id = String(b.id || ""), approve = b.decision === "approve", reason = typeof b.reason === "string" ? b.reason.trim().slice(0, 300) : "";
+  const now = new Date().toISOString();
+
+  switch (b.kind) {
+    case "rep": {
+      const { data: a } = await db.from("rep_applications").select("*").eq("id", id).eq("status", "pending").maybeSingle();
+      if (!a) return fail("That application was already handled.", 409);
+      const { data: cls } = await db.from("departments").select("name").eq("id", a.department_id).maybeSingle();
+      const label = `${cls?.name ?? "your class"} ${a.level}L`;
+      if (approve) {
+        const { data: roles } = await db.from("class_roles").select("role,user_id").eq("status", "active").gt("ends_at", now)
+          .eq("school_id", a.school_id).eq("department_id", a.department_id).eq("level", a.level);
+        const list = roles ?? [];
+        if (list.some((r) => r.user_id === a.user_id)) return fail("They already have a role in this class.", 409);
+        if (a.role === "rep" && list.some((r) => r.role === "rep")) return fail("This class already has a class rep. End that role first.", 409);
+        if (a.role === "assistant" && list.filter((r) => r.role === "assistant").length >= 2) return fail("This class already has 2 assistant reps. End one first.", 409);
+        const { error } = await db.from("class_roles").insert({ user_id: a.user_id, school_id: a.school_id, department_id: a.department_id, level: a.level,
+          session: a.session, role: a.role, approved_by: user.id });
+        if (error) return fail("Couldn't approve it. Try again.", 502);
+      } else if (reason.length < 3) return fail("Say why, so they know what to fix.");
+      await db.from("rep_applications").update({ status: approve ? "approved" : "rejected", reason: approve ? null : reason, reviewed_by: user.id, reviewed_at: now }).eq("id", id);
+      await pushTo([a.user_id], approve
+        ? { kind: "rep", title: `You're now a${a.role === "rep" ? " class rep" : "n assistant class rep"}`, body: `For ${label}. You can add official handouts to the School library.`, url: "/library?tab=school", tag: `rep-${id}` }
+        : { kind: "rep", title: "Your class rep application wasn't approved", body: reason, url: "/me/class-rep", tag: `rep-${id}` }).catch(() => 0);
+      return NextResponse.json({ ok: true });
+    }
+    case "end_role": {
+      await db.from("class_roles").update({ status: "ended", ends_at: now }).eq("id", id);
+      return NextResponse.json({ ok: true });
+    }
+    case "school": {
+      if (b.decision === "merge") {
+        const { error } = await supabase.rpc("admin_merge_school", { p_from: id, p_to: String(b.mergeInto || "") });
+        return error ? fail("Couldn't merge them. Try again.", 502) : NextResponse.json({ ok: true });
+      }
+      const patch: Record<string, unknown> = { status: approve ? "active" : "rejected" };
+      if (approve && typeof b.name === "string" && b.name.trim().length >= 4) patch.name = b.name.trim().slice(0, 120);
+      if (approve && typeof b.short === "string" && b.short.trim()) { patch.short = b.short.trim().slice(0, 24); patch.short_checked = true; }
+      if (approve) patch.slug = `${String(patch.name ?? b.name ?? "school").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70)}-${id.slice(0, 6)}`;
+      const { error } = await db.from("schools").update(patch).eq("id", id);
+      if (error) return fail("Couldn't save that. Try again.", 502);
+      if (approve && patch.short) await db.from("profiles").update({ school: patch.short }).eq("school_id", id);
+      return NextResponse.json({ ok: true });
+    }
+    case "department": {
+      const patch: Record<string, unknown> = { status: approve ? "active" : "rejected" };
+      if (approve && typeof b.name === "string" && b.name.trim().length >= 3) patch.name = b.name.trim().slice(0, 80);
+      const { error } = await db.from("departments").update(patch).eq("id", id);
+      if (error) return fail(/duplicate|unique/i.test(error.message) ? "That school already has a department with that name." : "Couldn't save that. Try again.", 502);
+      if (approve && patch.name) await db.from("profiles").update({ department: patch.name }).eq("department_id", id);
+      return NextResponse.json({ ok: true });
+    }
+    case "tutor": {
+      const { error } = await db.from("tutors").update({ verification_status: approve ? "verified" : "rejected" }).eq("id", id);
+      return error ? fail("Couldn't save that. Try again.", 502) : NextResponse.json({ ok: true });
+    }
+  }
+  return fail("Unknown action.");
+}

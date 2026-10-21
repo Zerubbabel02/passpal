@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Kiki } from "@/components/Kiki";
-import { GoogleG, Icon } from "@/components/Icon";
+import { Avatar, Kiki } from "@/components/Kiki";
+import { Flame, GoogleG, Icon } from "@/components/Icon";
+import { forgetLastStudent, lastStudent, type LastStudent } from "@/lib/signout";
 import { getRemember, setRemember } from "@/lib/remember";
 import { homeFor, passkeyMessage, passkeysHere, signInMethods } from "@/lib/authFlow";
 import { signInWithPasskeyHere } from "@/lib/passkey";
@@ -18,6 +19,8 @@ export default function Login() {
   const [keep, setKeep] = useState(true);
   const [methods, setMethods] = useState({ google: false, passkeys: false });
   const [pkHere, setPkHere] = useState(false);
+  const [isNew, setIsNew] = useState(false);
+  const [last, setLast] = useState<LastStudent | null>(null);
   const conditional = useRef<AbortController | null>(null);
   const autofillOk = useRef(false);
 
@@ -41,6 +44,13 @@ export default function Login() {
   useEffect(() => {
     setKeep(getRemember());
     const qs = new URLSearchParams(location.search);
+    // "Get started" on the welcome screen opens this page as "Create your account". Otherwise, if this phone
+    // remembers who used PassPal here, greet them and fill in their email.
+    const fresh = qs.get("new") === "1";
+    setIsNew(fresh);
+    const l = fresh ? null : lastStudent();
+    setLast(l);
+    if (l?.email) setEmail(l.email);
     const err = qs.get("error");
     if (err) setMsg(err === "auth" ? "That sign-in link has expired or was already used. Ask for a new one." : "Sign-in was cancelled or didn't finish. Please try again.");
     const here = passkeysHere();
@@ -61,6 +71,12 @@ export default function Login() {
     addEventListener("pageshow", onShow);
     return () => { removeEventListener("pageshow", onShow); autofillOk.current = false; conditional.current?.abort(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function notMe() {
+    forgetLastStudent();
+    setLast(null);
+    setEmail("");
+  }
 
   function keepChoice(on: boolean) {
     setKeep(on);
@@ -119,16 +135,29 @@ export default function Login() {
   const sent = st === "sent" || st === "checking";
   const busy = st !== "idle" && st !== "sent";
   const showPasskey = methods.passkeys && pkHere;
+  const title = sent ? "Check your email" : last ? `Welcome back, ${last.name}!` : isNew ? "Create your account" : "Sign in to PassPal";
   return (
-    <main className="pgf slim flex flex-col items-center" style={{ justifyContent: "center" }}>
-      <Kiki mood={sent ? "cheer" : "happy"} size={sent ? 150 : 128} />
-      <h1 className="h1" style={{ marginTop: 10, textAlign: "center" }}>{sent ? "Check your email" : "Sign in to PassPal"}</h1>
-      <p className="mu" style={{ margin: "6px 0 20px", textAlign: "center", maxWidth: 320 }}>
-        {sent ? <>We sent a link to <b className="fx">{email}</b>. Tap it, or type the code from the email below.</> : "No password to remember."}
-      </p>
+    <main className="lg">
+      <div className="lg-in">
+      <div className="lg-hero">
+        <div className="lg-kiki bob"><Kiki mood={sent ? "cheer" : last ? "wave" : "happy"} size={180} /></div>
+        {!sent && <Moments />}
+      </div>
+      <h1 className="h1 lg-title">{title}</h1>
+      {sent ? (
+        <p className="mu lg-sub">We sent a link to <b className="fx">{email}</b>. Tap it, or type the code from the email below.</p>
+      ) : last ? (
+        <div className="lg-me">
+          <Avatar url={last.avatar} name={last.name} size={30} />
+          <span className="sm b8 fx" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{last.email || last.name}</span>
+          <button type="button" className="sm b9" style={{ color: "var(--p)", flex: "none", padding: "6px 2px" }} onClick={notMe}>Not you?</button>
+        </div>
+      ) : (
+        <p className="mu lg-sub">{isNew ? "It's free, and there's no password to remember." : "No password to remember."}</p>
+      )}
 
       {!sent ? (
-        <div className="w-full flex flex-col gap-3">
+        <div className="w-full flex flex-col lg-list">
           {methods.google && (
             <button className="btn sec" style={{ color: "var(--text)" }} disabled={busy} onClick={google}>
               <GoogleG />{st === "google" ? "Opening Google..." : "Continue with Google"}
@@ -162,7 +191,7 @@ export default function Login() {
           </p>
         </div>
       ) : (
-        <form onSubmit={verify} className="w-full flex flex-col gap-3">
+        <form onSubmit={verify} className="w-full flex flex-col lg-list">
           <input className="inp f" style={{ textAlign: "center", fontSize: 24, letterSpacing: 8 }} inputMode="numeric" autoComplete="one-time-code"
             maxLength={10} placeholder="12345678" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Sign-in code" />
           {msg && <p className="xs b8" style={{ color: "var(--tail)" }}>{msg}</p>}
@@ -170,6 +199,35 @@ export default function Login() {
           <button type="button" className="btn sec" onClick={() => { setSt("idle"); setCode(""); setMsg(""); }}>Use a different email</button>
         </form>
       )}
+      </div>
     </main>
+  );
+}
+
+// Kiki's speech bubble: four moments from the app, one after another, every 3 seconds.
+const MOMENTS: { icon: React.ReactNode; t: string; s: string; bg: string }[] = [
+  { icon: <Icon name="check" size={18} sw={3} />, t: "Correct! +4 XP", s: "CS 324 quiz", bg: "var(--p)" },
+  { icon: <Flame size={22} />, t: "12-day streak", s: "Keep it going", bg: "color-mix(in srgb, #FF9F1C 24%, var(--card))" },
+  { icon: <Icon name="bolt" size={18} sw={2.6} />, t: "Ada challenged you", s: "Quiz race, live", bg: "var(--grape)" },
+  { icon: <Icon name="trophy" size={18} />, t: "#1 in your class", s: "This week", bg: "var(--gold-d)" },
+];
+function Moments() {
+  const [k, setK] = useState(0);
+  useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.dataset.motion === "reduce") return;
+    const t = setInterval(() => setK((x) => (x + 1) % MOMENTS.length), 3000);
+    return () => clearInterval(t);
+  }, []);
+  const m = MOMENTS[k];
+  return (
+    <div className="card lg-bub" aria-hidden>
+      <div key={k} className="flex items-center gap-2 fadein">
+        <span className="ico-t" style={{ width: 34, height: 34, borderRadius: 11, background: m.bg, color: "#fff" }}>{m.icon}</span>
+        <span style={{ minWidth: 0 }}>
+          <span className="f" style={{ display: "block", fontSize: 15, fontWeight: 600, lineHeight: 1.15 }}>{m.t}</span>
+          <span className="xs mu b8">{m.s}</span>
+        </span>
+      </div>
+    </div>
   );
 }

@@ -13,18 +13,18 @@ export function timeAgo(iso: string) {
   return "just now";
 }
 
-// Handouts opened on this phone are kept locally so they still open offline (blueprint p.23).
-export type Saved = { id: string; k: string; title: string; text: string; code?: string | null; at: number };
-export function saveOffline(item: Saved) {
-  try {
-    const all: Saved[] = JSON.parse(localStorage.getItem("pp-saved") || "[]");
-    const next = [item, ...all.filter((x) => !(x.id === item.id && x.k === item.k))].slice(0, 20);
-    localStorage.setItem("pp-saved", JSON.stringify(next));
-  } catch {}
+// Academic sessions run from about September to August: in October 2026 it's "2026/2027".
+export function currentSession(d = new Date()) {
+  const y = d.getFullYear();
+  return d.getMonth() >= 8 ? `${y}/${y + 1}` : `${y - 1}/${y}`;
 }
-export function readOffline(): Saved[] {
-  try { return JSON.parse(localStorage.getItem("pp-saved") || "[]"); } catch { return []; }
+export function recentSessions(n = 6, d = new Date()) {
+  const first = Number(currentSession(d).slice(0, 4));
+  return Array.from({ length: n }, (_, i) => `${first - i}/${first - i + 1}`);
 }
-export function forgetOffline(id: string) {
-  try { localStorage.setItem("pp-saved", JSON.stringify(readOffline().filter((x) => x.id !== id))); } catch {}
-}
+
+// Who added a School library item, as shown on it.
+export const VERIFIED: Record<string, string> = { rep: "Verified by class rep", assistant: "Verified by class rep", admin: "Added by PassPal" };
+
+// Support email for lecturers and authors who want something taken down (the owner's, for now).
+export const SUPPORT_EMAIL = "musazerubbabel@gmail.com";

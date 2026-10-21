@@ -1,0 +1,959 @@
+{{Short description|none}}
+{{Use Nigerian English|date=May 2026}}
+This article provides a '''list of [[Institute of technology|polytechnics]] in [[Nigeria]]''', as well as [[agricultural college]]s and other tertiary educational institutes that provide practical training.
+It does not include universities or teachers' training institutions.
+
+The polytechnics and colleges are regulated by the [[National Board for Technical Education]] (NBTE).<ref>{{Cite web |title=About the National Board for Technical Education {{!}} National Board for Technical Education |url=https://web.nbte.gov.ng/about%20us |access-date=2026-04-26 |website=web.nbte.gov.ng}}</ref> The need for Polytechnics and Technical colleges in Nigeria arose during the third National Development Plan (1975 - 1980) which identified serious lack of technical know-how as a constraint towards the execution of the plan. This led to the establishment of the NBTE to manage the running of Technical colleges.
+
+Polytechnics in Nigeria typically offer 2 year [[National Diploma (Nigeria)|National Diploma]](ND) program which can optionally be furthered at a Higher National Diploma(HND) program if desired.
+
+Polytechnics and Technical Colleges are owned by Federal, State and Private institutions.<ref>{{Cite web |title=Approved Institutions {{!}} National Board for Technical Education |url=https://web.nbte.gov.ng/tvet%20institutions |access-date=2026-04-26 |website=web.nbte.gov.ng}}</ref>
+
+==Federal Institutions==
+{| class="wikitable sortable" border="1"
+!Name
+!State
+!Location
+!Website
+|- valign="top"
+|[[Air Force Institute of Technology (Nigeria)|Air Force Institute of Technology]]
+|[[Kaduna State]]
+|Airforce Base, Kaduna
+|https://afit.edu.ng
+|- valign="top"
+|[[Akanu Ibiam Federal Polytechnic]]
+|[[Ebonyi State]]
+|[[Unwana]]
+|https://akanuibiampoly.edu.ng
+|- valign="top"
+|[[Auchi Polytechnic]]
+|[[Edo State]]
+|[[Auchi]]
+|https://auchipoly.edu.ng/ap/
+|- valign="top"
+|[[Federal Polytechnic, Ekowe|Federal Polytechnic Ekowe]]
+|[[Bayelsa State]]
+|Ekowe
+|
+|- valign="top"
+|[[Federal Polytechnic, Idah|Federal Polytechnic Idah]]
+|[[Kogi State]]
+|[[Idah]]
+|https://www.fepoda.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Ile-Oluji|Federal Polytechnic Ile-Oluji]]
+|[[Ondo State]]
+|[[Ile Oluji Okeigbo|Ile Oluji]]
+|https://fedpolel.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Kabo]]
+|[[Kano State]]
+|Kabo
+|https://fedpolykabo.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Kaltungo|Federal Polytechnic Kaltungo]]
+|[[Gombe State]]
+|[[Kaltungo]]
+|https://fedpolyklt.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Kaura-Namoda|Federal Polytechnic Kaura-Namoda]]
+|[[Zamfara State]]
+|[[Kaura Namoda]]
+|https://fedponam.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Ngodo Isuochi]]
+|[[Abia State]]
+|[[Aba North]]
+|
+|- valign="top"
+|[[Federal Polytechnic of Oil and Gas Bonny]]
+|[[Rivers State]]
+|[[Bonny, Nigeria|Bonny]]
+|https://fedpolybonny.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Oko|Federal Polytechnic Oko]]
+|[[Anambra State]]
+|[[Aguata]]
+|https://federalpolyoko.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Ado-Ekiti]]
+|[[Ekiti State]]
+|[[Ado Ekiti]]
+|https://fedpolyado.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Ayede]]
+|[[Oyo State]]
+|Ayede
+|https://federalpolyayede.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Bali|Federal Polytechnic Bali]]
+|[[Taraba State]]
+|Bali
+|https://fedpolybali.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Bauchi]]
+|[[Bauchi State]]
+|[[Bauchi (city)|Bauchi]]
+|https://fptb.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Bida]]
+|[[Niger State]]
+|[[Bida]]
+|https://fedpolybida.edu.ng/
+|- valign="top"
+|[[The Federal Polytechnic Damaturu|Federal Polytechnic Damaturu]]
+|[[Yobe State]]
+|[[Damaturu]]
+|https://www.fedpodam.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Daura]]
+|[[Katsina State]]
+|[[Daura]]
+|https://fedpolydaura.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Ede|Federal Polytechnic Ede]]
+|[[Osun State]]
+|[[Ede, Osun|Ede]]
+|https://www.federalpolyede.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Ilaro]]
+|[[Ogun State]]
+|[[Ilaro]]
+|https://federalpolyilaro.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Monguno]]
+|[[Borno State]]
+|[[Monguno]]
+|https://fedpolymonguno.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Mubi]]
+|[[Adamawa State]]
+|[[Mubi (town)|Mubi]]
+|https://fpmubieportal.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Nasarawa]]
+|[[Nasarawa State]]
+|[[Nasarawa, Nasarawa State|Nasarawa]]
+|https://fpn.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Nekede]]
+|[[Imo State]]
+|[[Nekede]]
+|https://fpno.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Nyak Shendam]]
+|[[Plateau State]]
+|[[Shendam]]
+|https://fedpolynyakshendam.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Offa]]
+|[[Kwara State]]
+|[[Offa, Nigeria|Offa]]
+|https://fedpoffaonline.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Ohodo]]
+|[[Enugu State]]
+|Ohodo
+|https://fedpod.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Orogun]]
+|[[Delta State]]
+|Orogun
+|https://www.fepo.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic Ugep]]
+|[[Cross River State]]
+|[[Ugep]]
+|https://fedpolyugep.edu.ng/
+|- valign="top"
+|[[Federal Polytechnic, Ukana|Federal Polytechnic Ukana]]
+|[[Akwa Ibom State]]
+|[[Ukanafun|Ukana]]
+|https://fedpolyukana.edu.ng/
+|- valign="top"
+|Federal Polytechnic Wannune
+|[[Benue State]]
+|[[Tarka, Nigeria|Tarka]]
+|https://fedpolywannune.edu.ng/
+|- valign="top"
+|[[Hussaini Adamu Federal Polytechnic]]
+|[[Jigawa State]]
+|[[Kazaure]]
+|https://www.hafedpoly.edu.ng/
+|- valign="top"
+|[[Kaduna Polytechnic]]
+|[[Kaduna State]]
+|[[Kaduna (city)|Kaduna]]
+|https://kadunapoly.edu.ng/
+|- valign="top"
+|[[Maritime Academy of Nigeria]]
+|[[Akwa Ibom State]]
+|[[Oron, Nigeria|Oron]]
+|https://maritimeacademy.gov.ng/
+|- valign="top"
+|[[National Institute of Construction Technology and Management]]
+|[[Edo State]]
+|[[Uromi]]
+|https://www.nict.edu.ng/
+|- valign="top"
+|[[Nigerian Army College of Environmental Science and Technology]]
+|[[Benue State]]
+|[[Makurdi]]
+|
+|- valign="top"
+|[[Nigerian College of Aviation Technology]]
+|[[Kaduna State]]
+|[[Zaria]]
+|https://ncat.gov.ng/
+|- valign="top"
+|[[Petroleum Training Institute]]
+|[[Delta State]]
+|[[Effurun]]
+|https://pti.edu.ng/
+|- valign="top"
+|[[Waziri Umaru Federal Polytechnic]]
+|[[Kebbi State]]
+|[[Birnin Kebbi]]
+|https://wufpbk.edu.ng/index/
+|- valign="top"
+|[[Yaba College of Technology]]
+|[[Lagos State]]
+|[[Yaba, Lagos|Yaba]]
+|https://www.yabatech.edu.ng/
+|}
+
+==State Institutions==
+{| class="wikitable sortable" border="1"
+!Name
+!State
+!Location
+!Website
+|- valign="top"
+|[[Abdu Gusau Polytechnic]]
+|[[Zamfara State]]
+|[[Talata Mafara]]
+|https://agpmafara.edu.ng/
+|- valign="top"
+| [[Abia State Polytechnic|Ogbonnaya Onu Polytechnic (Abia State Polytechnic]])  
+|[[Abia State]]|| [Aba, Nigeria |[[Aba, Abia|Aba]] 
+|https://abiastatepolytechnic.edu.ng/
+|- valign="top"
+|[[Abraham Adesanya Polytechnic]]
+|[[Ogun State]]
+|[[Ijebu Igbo|Ijebu-Igbo]]
+|https://aapoly.edu.ng/
+|- valign="top"
+|[[Abubakar Tatari Polytechnic]]
+|[[Bauchi State]]
+|[[Bauchi State|Bauchi]]
+|https://atapoly.edu.ng/
+|- valign="top"
+| [[Adamawa State Polytechnic]]  
+|[[Adamawa State]] || [[Yola, Nigeria|Yola]] 
+|http://adamawapoly.edu.ng/
+|- valign="top"
+|[[Adeseun Ogundoyin Polytechnic, Eruwa|Adeseun Ogundoyin Polytechnic]]
+|[[Oyo State]]
+|[[Eruwa]]
+|https://aope.edu.ng/
+|- valign="top"
+|[[Akawe Torkula Polytechnic]]
+|[[Benue State]]
+|[[Makurdi]]
+|
+|- valign="top"
+|[[Akwa Ibom State College of Arts and Science]]
+|[[Akwa Ibom State|Akwa-Ibom State]]
+|[[Ikono]]
+|
+|- valign="top"
+| [[Akwa Ibom State Polytechnic]] 
+|[[Akwa Ibom State]] || [[Ikot Ekpene]] 
+|https://akwaibompoly.edu.ng/
+|- valign="top"
+|[[Anambra State Polytechnic]]
+|[[Anambra State]]
+|[[Awka North]]
+|https://www.anspoly.edu.ng/
+|- valign="top"
+|[[Bayelsa State Polytechnic]]
+|[[Bayelsa State]]
+|[[Ekeremor]]
+|https://bayelsastatepoly.edu.ng/
+|- valign="top"
+|[[Benue State Polytechnic]]
+|[[Benue State]]
+|[[ugbokolo]]
+|https://benpolyonline.edu.ng/
+|- valign="top"
+|[[Binyaminu Usman Polytechnic|Binyamu Usman Polytechnic]]
+|[[Jigawa State]]
+|[[Hadejia]]
+|https://bupoly.edu.ng/
+|- valign="top"
+|College of Administration, Management and Technology, Potiskum
+|[[Yobe State]]
+|[[Potiskum]]
+|
+|- valign="top"
+|College of Agriculture, Science and Technology, Gujba
+|[[Yobe State]]
+|[[Gujba]]
+|
+|- valign="top"
+|[[College of Agriculture, Science and Technology, Lafia]]
+|[[Nasarawa State]]
+|[[Lafia]]
+|https://coastlafia.edu.ng/
+|- valign="top"
+|Cross River Institute of Technology and Management
+|[[Cross River State]]
+|[[Ugep]]
+|
+|- valign="top"
+|[[D.S Agbenro ICT Polytechnic, Itori-Ewekoro]]
+|[[Ogun State]]
+|[[Ewekoro]]
+|https://dsadegbenropoly.edu.ng/
+|- valign="top"
+|[[Delta State Maritime Polytechnic]]
+|[[Delta State]]
+|[[Burutu]]
+|https://dsmt.edu.ng/
+|- valign="top"
+|[[Delta State Polytechnic, Ogwashi-Uku]]
+|[[Delta State]]
+|[[Aniocha South]]
+|https://mydspg.edu.ng/
+|- valign="top"
+|[[Delta State Polytechnic, Otefe-Oghara]]
+| [[Delta State]]||[[Ethiope West]]
+|https://ogharapoly.edu.ng/
+|- valign="top"
+|[[Edo State Polytechnic|Edo State Polytechnic Usen]]
+| [[Edo State]]||[[Ovia South-West|Ovia South West]]
+|https://edopoly.edu.ng/
+|- valign="top"
+|[[Ekiti State College of Agriculture and Technology]]
+| [[Ekiti State]]||[[Ado Ekiti|Ado-Ekiti]]
+|https://ekscotech.edu.ng/
+|- valign="top"
+|[[Gateway Polytechnic, Saapade]]
+|[[Ogun State]]
+|Saapade
+|https://new.gaposa.edu.ng/
+|- valign="top"
+|[[Gombe State Polytechnic]]
+|[[Gombe State]]
+|[[Bajoga]]
+|https://gspb.edu.ng/
+|- valign="top"
+|[[Hassan Usman Katsina Polytechnic]]
+|[[Katsina State]]
+|[[Katsina (city)|Katsina]]
+|
+|- valign="top"
+|[[Imo State Polytechnic]]
+|[[Imo State]]
+|[[Oru East]]
+|https://imopoly.edu.ng/
+|- valign="top"
+|[[Institute of Management and Technology, Enugu]]
+|[[Enugu State]]
+|[[Enugu East]]
+|https://imt.edu.ng/
+|- valign="top"
+|[[Isa Mustapha Agwai I Polytechnic|Isa Mustapha Agwai Polytechnic, Lafia]]
+|[[Nasarawa State]]
+|[[Lafia]]
+|https://imap.edu.ng/
+|- valign="top"
+|[[Jigawa State Polytechnic, Dutse|Jigawa State Polytechnic]]
+|[[Jigawa State]]
+|[[Dutse]]
+|https://jigpoly.edu.ng/
+|- valign="top"
+|[[Kano State Polytechnic]]
+|[[Kano State]]
+|[[Kano (city)|Kano]]
+|https://kanopoly.edu.ng/
+|- valign="top"
+|[[Katsina Institute of Technology and Management]]
+|[[Katsina State]]
+|[[Katsina (city)|Katsina]]
+|https://www.ksitm.edu.ng/
+|- valign="top"
+|[[Kebbi State Polytechnic]]
+|[[Kebbi State]]
+|Dakingari
+|https://kespodak.edu.ng/
+|- valign="top"
+|[[Kenule Beeson Saro-Wiwa Polytechnic|Kenule Beeson Saro-Wiwa Polytechnic, Bori]]
+|[[Rivers State]]
+|[[Bori City|Bori]]
+|https://kenpoly.edu.ng/web2/
+|- valign="top"
+|[[Kogi State Polytechnic]]
+|[[Kogi State]]
+|[[Lokoja]]
+|https://www.kogistatepolytechnic.edu.ng/
+|- valign="top"
+|[[Kwara State Polytechnic]]
+|[[Kwara State]]
+|[[Ilorin]]
+|https://www.kwarastatepolytechnic.edu.ng/
+|- valign="top"
+|[[Mai-Idris Alooma Polytechnic|Mai-Idris Alooma Polytechnic, Geidam]]
+|[[Yobe State]]
+|[[Geidam]]
+|https://miapoly.edu.ng/
+|- valign="top"
+| [[Moshood Abiola Polytechnic]]  
+|[[Ogun State]] || [[Abeokuta]]  
+|https://mapoly.edu.ng/
+|- valign="top"
+|[[Niger State Polytechnic]]
+|[[Niger State]]
+|[[Zungeru]]
+|https://www.nigerpoly.edu.ng/home.php
+|- valign="top"
+|[[Nuhu Bamalli Polytechnic]]
+|[[Kaduna State]]
+|[[Zaria]]
+|https://nubapoly.edu.ng/
+|-
+|[[Ogun State Polytechnic|Ogun State Institute of technology]]
+|[[Ogun State]]
+|[[Ipokia|Igbesa]]
+|[https://ogitech.edu.ng/registration/index.php https://ogitech.edu.ng/]
+|- valign="top"
+|[[Osun State College of Technology]]
+|[[Osun State]]
+|[[Esa-Oke]]
+|https://oscotechesaoke.edu.ng/oscosite/
+|- valign="top"
+|[[Osun State Polytechnic]]
+|[[Osun State]]
+|[[Iree]]
+|https://ospoly.edu.ng/ospolyhome/
+|- valign="top"
+|[[Oyo State College of Agriculture and Technology]]
+|[[Oyo State]]
+|[[Igbo-Ora|Igboora]]
+|https://oyscatech.edu.ng/
+|- valign="top"
+|[[Plateau State Polytechnic]]
+|[[Plateau State]]
+|[[Barkin Ladi|Barkin-Ladi]]
+|https://plapoly.edu.ng/
+|- valign="top"
+|[[Captain Elechi Amadi Polytechnic]] (formerly Port-Harcourt Polytechnic)
+|[[Rivers State]]
+|[[Port Harcourt|Port-Harcourt]]
+|https://ceapoly.edu.ng/
+|- valign="top"
+|[[Ramat Polytechnic]]
+|[[Borno State]]
+|[[Maiduguri]]
+|
+|- valign="top"
+|[[Rufus Giwa Polytechnic]]
+|[[Ondo State]]
+|[[Owo]]
+|
+|- valign="top"
+|[[Taraba State Polytechnic]]
+|[[Taraba State]]
+|Suntai
+|https://tarabapoly.edu.ng/
+|- valign="top"
+|[[The Oke-Ogun Polytechnic, Saki|The Oke-Ogun Polytechnic]]
+|[[Oyo State]]
+|[[Shaki, Oyo|Saki]]
+|https://tops.edu.ng/
+|- valign="top"
+|[[The Polytechnic, Ibadan|The Polytechnic Ibadan]]
+|[[Oyo State]]
+|[[Ibadan]]
+|
+|- valign="top"
+|The Polytechnic Iresi
+|[[Osun State]]
+|Iresi
+|https://thepolytechniciresi.edu.ng/
+|- valign="top"
+|[[Umaru Ali Shinkafi Polytechnic]]
+|[[Sokoto State]]
+|[[Wamako]]
+|https://uasp.edu.ng/
+|}
+
+==Private Institutions==
+{| class="wikitable sortable" border="1"
+!Name
+!State
+!Location
+!Website
+|- valign="top"
+|Ajayi Polytechnic
+|[[Ekiti State]]
+|[[Ikere-Ekiti|Ikere]]
+|https://ajayipolytechnic.edu.ng/
+|- valign="top"
+|Al-Hikmah
+|[[Nasarawa State]]
+|[[Karu, Nasarawa State|Karu]]
+|https://alhikma.edu.ng/
+|- valign="top"
+|Allover Central Polytechnic
+|[[Ogun State]]
+|[[Ota, Ogun|Sango-Ota]]
+|
+|- valign="top"
+|American Polytechnic
+|[[Oyo State]]
+|[[Wasinmi, Nigeria|Wasimi]]
+|https://wapoly.edu.ng/
+|- valign="top"
+|Ashi Polytechnic
+|[[Benue State]]
+|Anyin
+|
+|- valign="top"
+|Bellarks Polytechnic
+|[[Benue State]]
+|Kwale
+|https://www.bellarkspoly.edu.ng/
+|- valign="top"
+|Best Solution Polytechnic
+|[[Ondo State]]
+|[[Akure]]
+|https://www.bestpotech.edu.ng/
+|- valign="top"
+|Bolmor Polytechnic
+|[[Oyo State]]
+|[[Ibadan]]
+|https://bpi.edu.ng
+|- valign="top"
+|Brainfill Polytechnic
+|[[Akwa Ibom State|Akwa-Ibom State]]
+|[[Ikot Ekpene|Ikot-Ekpene]]
+|https://brainfillpolytechnic.edu.ng/
+|- valign="top"
+|British Transatlantic Polytechnic
+|[[Ondo State]]
+|[[Akure]]
+|https://www.britishpoly.edu.ng/
+|- valign="top"
+|Calvary Polytechnic
+|[[Delta State]]
+|[[Ika North East]]
+|https://calvarypoly.edu.ng/
+|- valign="top"
+|Citi Polytechnic
+|[[Federal Capital Territory (Nigeria)|Federal Capital Territory]]
+|[[Bwari]]
+|https://citipolytechnic.edu.ng/
+|- valign="top"
+|Coastal Polytechnic
+|[[Lagos State]]
+|[[Badagry]]
+|https://coastalpoly.edu.ng/
+|- valign="top"
+|Covenant Polytechnic
+|[[Abia State]]
+|[[Aba, Nigeria|Aba]]
+|https://covenantpolytechnic.com/
+|- valign="top"
+|Crown Polytechnic
+|[[Ekiti State]]
+|[[Ado Ekiti|Ado-Ekiti]]
+|https://crownpolytechnic.edu.ng/
+|- valign="top"
+|Daboss Polytechnic
+|[[Osun State]]
+|Idominasi
+|https://www.dabosspolytechnic.edu.ng/
+|- valign="top"
+|Distinct Polytechnic
+|[[Osun State]]
+|Ekosin
+|https://distinctpoly.edu.ng/
+|- valign="top"
+|[[Dorben Polytechnic]]
+|[[Federal Capital Territory (Nigeria)|FCT]]
+|[[Bwari]]
+|https://www.dorbenpolytechnic.edu.ng/
+|- valign="top"
+|[[Eastern Polytechnic, Port Harcourt|Eastern Polytechnic]]
+|[[Rivers State]]
+|[[Port Harcourt|Port-Harcourt]]
+|https://easternpolytechnic.org/
+|- valign="top"
+|Edward Olaseni Polytechnic
+|[[Ondo State]]
+|[[Akoko North-West|Akoko]]
+|
+|- valign="top"
+|Ekiti City Polytechnic
+|[[Ekiti State]]
+|Umuooke
+|https://ekiticitypolytechnic.edu.ng/
+|- valign="top"
+|Eko College of Management and Technology(Ekocity)
+|[[Lagos State]]
+|[[Ikotun]]
+|https://new.ekocity.edu.ng/
+|- valign="top"
+|El-thomp Polytechnic
+|[[Akwa Ibom State|Akwa-Ibom State]]
+|[[Abak]]
+|https://el-thomp-edu.ng/
+|- valign="top"
+|Enville Polytechnic
+|[[Lagos State]]
+|[[Ikeja]]
+|[https://envillepoly.edu.ng/about.php https://envillepoly.edu.ng/]
+|- valign="top"
+|Fidei Polytechnic
+|[[Benue State]]
+|[[Gboko]]
+|
+|- valign="top"
+|First City Polytechnic
+|[[Ogun State]]
+|[[Abeokuta]]
+|https://firstcitypoly.edu.ng/
+|- valign="top"
+|Foundation Polytechnic
+|[[Akwa Ibom State|Akwa-Ibom State]]
+|[[Ikot Ekpene|Ikot-Ekpene]]
+|https://foundationpoly.com.ng/index.php/aboutus
+|- valign="top"
+|Gboko Polytechnic
+|[[Benue State]]
+|[[Gboko]]
+|https://gbokopoly.edu.ng/
+|- valign="top"
+|Global Polytechnic
+|[[Edo State]]
+|[[Benin City|Benin]]
+|https://www.theglobalpolytechnic.edu.ng/
+|- valign="top"
+|Gloryland Polytechnic
+|[[Kogi State]]
+|[[Ankpa]]
+|
+|- valign="top"
+|Gozie Anyachebelu Oragram Polytechnic
+|[[Anambra State]]
+|[[Oraukwu, Anambra|Oraukwu]]
+|https://gozpoly.com/about-us/
+|- valign="top"
+|Grace Polytechnic
+|[[Lagos State]]
+|[[Surulere]]
+|
+|- valign="top"
+|Graceland Polytechnic
+|[[Kwara State]]
+|[[Offa, Nigeria|Offa]]
+|
+|- valign="top"
+|Grundtvig Polytechnic
+|[[Anambra State]]
+|[[Oba, Anambra|Oba]]
+|https://grundtvigpolytechnic.com/
+|- valign="top"
+|Harry Pass Polytechnic
+|[[Benue State]]
+|Mkar
+|
+|- valign="top"
+|Harvard Polytechnic
+|[[Kwara State]]
+|[[Ilorin]]
+|https://harvardpolytechnic.edu.ng/
+|- valign="top"
+|[[Heritage Polytechnic]]
+|[[Akwa Ibom State|Akwa-Ibom State]]
+|[[Eket]]
+|https://heritagepoly.edu.ng/
+|- valign="top"
+|Hope Polytechnic
+|[[Akwa Ibom State]]
+|[[Ikono]]
+|
+|- valign="top"
+|I-con Universal Polytechnic
+|[[Osun State]]
+|[[Osogbo|Oshogbo]]
+|https://i-conuniversalpoly.edu.ng/
+|- valign="top"
+|Ibadan City Polytechnic
+|[[Oyo State]]
+|[[Ibadan]]
+|https://icp.edu.ng/
+|- valign="top"
+|Ibom Metropolitan Polytechnic
+|[[Akwa Ibom State]]
+|Atan Offot
+|https://www.ibommetropoly.edu.ng/site/
+|- valign="top"
+|Igbajo Polytechnic
+|[[Osun State]]
+|[[Igbajo]]
+|https://www.igbajopolytechnic.edu.ng/
+|- valign="top"
+|Iheachukwu Madubuike Institute of Technology
+|[[Abia State]]
+|[[Umunneochi]]
+|https://www.imit.edu.ng/
+|- valign="top"
+|Inspire Polytechnic
+|[[Lagos State]]
+|[[Yaba, Lagos|Yaba]]
+|https://inspirepolytechnic.edu.ng/
+|- valign="top"
+|Intercontinental College of Technology
+|[[Benue State]]
+|[[Makurdi]]
+|https://ictmakurdi.com/
+|- valign="top"
+|Interlink Polytechnic
+|[[Osun State]]
+|[[Ijebu-Jesa]]
+|https://www.interlinkpolytechnic.edu.ng
+|- valign="top"
+|Iwo City Polytechnic
+|[[Osun State]]
+|[[Iwo, Osun|Iwo]]
+|https://iwocitypoly.com/
+|- valign="top"
+|[[Kings Polytechnic]]
+|[[Edo State]]
+|[[Ubiaja]]
+|https://kingspolytechnic.com/
+|- valign="top"
+|[[Lagos City Polytechnic]]
+|[[Lagos State]]
+|[[Ikeja]]
+|
+|- valign="top"
+|Landmark Polytechnic
+|[[Ogun State]]
+|Aiyetoro
+|https://landmarkpolytechnic.edu.ng/
+|- valign="top"
+|Lens Polytechnic
+|[[Kwara State]]
+|[[Offa, Nigeria|Offa]]
+|https://lenspolytechnic.edu.ng/
+|- valign="top"
+|Lighthouse Polytechnic
+|[[Edo State]]
+|[[Orhionmwon]]
+|
+|- valign="top"
+|Loam Polytechnic
+|[[Akwa Ibom State]]
+|[[Ikono]]
+|https://www.loampolytechnic.edu.ng
+|- valign="top"
+|Madonna College of Health Technology
+|[[Abia State]]
+|[[Umuahia South]]
+|https://www.macohtech.edu.ng/
+|- valign="top"
+|Marist Polytechnic
+|[[Enugu State]]
+|[[Enugu (city)|Enugu]]
+|https://marist.tenece.com/#
+|- valign="top"
+|Mater Dei Polytechnic
+|[[Enugu State]]
+|[[Ugwuoba]]
+|
+|- valign="top"
+|Montgomery Polytechnic
+|[[Ekiti State]]
+|[[Ikere-Ekiti|Ikere]]
+|https://montgomerypolytechnic.edu.ng/
+|- valign="top"
+|Mustibrah Polytechnic
+|[[Kano State]]
+|Tudun Fulani
+|https://mustibrah.edu.ng/
+|- valign="top"
+|NACABS Polytechnic
+|[[Nasarawa State]]
+|[[Akwanga]]
+|https://nacabspoly.edu.ng
+|- valign="top"
+|Nation Builders Polytechnic
+|[[Delta State]]
+|[[Asaba]]
+|https://nabcotech.edu.ng/
+|- valign="top"
+|Newland Polytechnic
+|[[Kwara State]]
+|[[Ilorin]]
+|https://www.newlandpolytechnic.edu.ng/
+|- valign="top"
+|NOGAK Polytechnic
+|[[Cross River State]]
+|[[Ikom]]
+|
+|- valign="top"
+|Novelty Polytechnic
+|[[Oyo State]]
+|Kishi
+|
+|- valign="top"
+|Odaji Agbo Polytechnic
+|[[Cross River State]]
+|Ayeko-Yala
+|
+|- valign="top"
+|Oduduwa Polytechnic
+|[[Lagos State]]
+|Idimu
+|https://www.oduduwapolytechnic.edu.ng/
+|- valign="top"
+|Our Saviour Institute of Science and Technology
+|[[Enugu State]]
+|[[Enugu (city)|Enugu]]
+|https://osisat.edu.ng/poly/
+|- valign="top"
+|Paramount Polytechnic
+|[[Lagos State]]
+|[[Ejigbo, Lagos|Ejigbo]]
+|https://paramountpolytechnic.edu.ng/
+|- valign="top"
+|Prime Polytechnic
+|[[Kogi State]]
+|[[Ajaokuta]]
+|
+|- valign="top"
+|Raindrops Institute of Management and Technology
+|[[Imo State]]
+|[[Orsu]]
+|
+|- valign="top"
+|Ronik Polytechnic
+|[[Lagos State]]
+|[[Ejigbo, Lagos|Ejigbo]]
+|https://ronikpolytechnic.edu.ng/
+|- valign="top"
+|SAF Polytechnic
+|[[Osun State]]
+|[[Iseyin]]
+|https://safpolytechnic.edu.ng/
+|- valign="top"
+|[[Shaka Polytechnic]]
+|[[Edo State]]
+|[[Benin City]]
+|https://shakapoly.edu.ng
+|- valign="top"
+|Stars Polytechnic
+|[[Ogun State]]
+|[[Ota, Ogun|Ota]]
+|https://www.starspoly.edu.ng/
+|- valign="top"
+|Sure Foundation Polytechnic
+|[[Akwa Ibom State]]
+|Ikot-Akai
+|https://www.sfp.edu.ng/
+|- valign="top"
+|[[Temple Gate Polytechnic]]
+|Abia State
+|Aba
+|https://tgp.edu.ng/
+|- valign="top"
+|The Polytechnic, Adoka
+|Benue State
+|Adoka
+|
+|- valign="top"
+|The Polytechnic, Igbo-Owu
+|Kwara State
+|Igbo-Owu
+|[http://thepolytechnicigboowu.edu.ng/# http://thepolytechnicigboowu.edu.ng/]
+|- valign="top"
+|[[The Polytechnic, Ile-Ife]]
+|Osun State
+|Ile-Ife
+|
+|- valign="top"
+|TimeOn Kairos Polytechnic
+|Lagos State
+|Agege
+|https://tkevi.edu.ng
+|- valign="top"
+|Trinity Polytechnic
+|Akwa Ibom State
+|Uyo
+|https://trinitypoly.edu.ng/
+|- valign="top"
+|Ultra Excellence Polytechnic
+|Akwa Ibom
+|Ikono
+|
+|- valign="top"
+|Unique College of Management and Technology
+|Lagos State
+|Ikotun
+|
+|- valign="top"
+|United Polytechnic
+|[[Plateau State]]
+|Jos
+|https://www.unipoly.edu.ng
+|- valign="top"
+|Villanova Polytechnic
+|[[Osun State]]
+|Obokun
+|
+|- valign="top"
+|Vineyard Polytechnic
+|[[Nasarawa State|Nasarawa]]
+|Karu
+|https://vineyardpoly.com/
+|- valign="top"
+|Westland Polytechnic
+|[[Osun State|Osun]]
+|Ilobu
+|https://vineyardpoly.com/
+|}
+
+==Colleges of Nursing==
+{| class="wikitable sortable" border="1"
+!Name
+!State
+!Ownership
+!Location
+!Website
+|- valign="top"
+|AB Naibi College of Nursing Sciences
+|[[Taraba State]]
+|Private
+|[[Lau, Nigeria|Lau]]
+|
+|}
+
+==See also==
+* [[List of agricultural universities and colleges#Nigeria|List of agricultural universities and colleges]]
+* [[List of universities in Nigeria]]
+* List of federal polytechnic in nigeria
+
+==External links==
+* [https://www.myschoolgist.com/ng/list-of-accredited-polytechnics-in-nigeria/ List of polytechnics in detail]
+
+==References==
+{{reflist}}
+
+{{authority control}}
+
+[[Category:Lists of universities and colleges in Nigeria|*Polytechnics]]
+[[Category:Polytechnics in Nigeria|*]]
+[[Category:Technological universities in Nigeria|*]]

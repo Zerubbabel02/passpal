@@ -1,7 +1,8 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-// Server-only connection with the service role key. Used for one job: granting XP (grant_xp), which students
-// can't call from the browser. Never import this from a "use client" file; the key must stay on the server.
+// Server-only connection with the service role key, for the jobs students can't do from the browser: granting
+// XP (grant_xp), notifications, checking uploads into private storage, sharing, and the admin screen.
+// Never import this from a "use client" file; the key must stay on the server.
 let admin: SupabaseClient | null = null;
 export function adminClient() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;

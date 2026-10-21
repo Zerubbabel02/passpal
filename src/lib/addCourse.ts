@@ -9,14 +9,19 @@ export function normaliseCode(raw: string) {
   return m ? `${m[1]} ${m[2]}` : s;
 }
 
-// Finds a course by code, or creates it (needs migration 004). Returns the course or an error message.
-export async function findOrAddCourse(sb: SupabaseClient, userId: string, codeRaw: string, nameRaw: string): Promise<Course | string> {
+// Finds a course by code at the student's school, or adds it there. Each school has its own courses
+// (migration 010): "CS 324" at ATBU is not "CS 324" at UNILAG. Returns the course or an error message.
+// schoolId: pass it when the student has just picked a school that isn't saved on their profile yet.
+export async function findOrAddCourse(sb: SupabaseClient, userId: string, codeRaw: string, nameRaw: string, schoolId?: string | null): Promise<Course | string> {
   const code = normaliseCode(codeRaw);
   const name = nameRaw.trim() || code;
   if (code.length < 3) return "Type a course code, like CS 324.";
-  const { data: found } = await sb.from("courses").select("id,code,name").ilike("code", code).maybeSingle();
+  const sid = schoolId !== undefined ? schoolId
+    : ((await sb.from("profiles").select("school_id").eq("id", userId).maybeSingle()).data?.school_id as string | null) ?? null;
+  if (!sid) return "Pick your school first (Profile, then Edit profile).";
+  const { data: found } = await sb.from("courses").select("id,code,name").eq("school_id", sid).ilike("code", code).limit(1).maybeSingle();
   if (found) return found as Course;
-  const { data, error } = await sb.from("courses").insert({ code, name, created_by: userId }).select("id,code,name").single();
-  if (error) return /policy|permission/i.test(error.message) ? "Adding new courses isn't switched on yet (the owner needs to run migration 004)." : error.message;
+  const { data, error } = await sb.from("courses").insert({ code, name, created_by: userId, school_id: sid }).select("id,code,name").single();
+  if (error) return /duplicate|unique/i.test(error.message) ? "That course is already on the list. Search for it instead." : "Couldn't add that course. Try again.";
   return data as Course;
 }

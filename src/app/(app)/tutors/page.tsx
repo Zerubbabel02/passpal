@@ -106,7 +106,7 @@ export default function Tutors() {
       )}
       {/* One column on phones, two or three side by side on bigger screens. */}
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" style={{ marginTop: 14 }}>
-        {ts === null && [0, 1].map((i) => <div key={i} className="shim" style={{ height: 140, borderRadius: 22 }} />)}
+        {ts === null && [0, 1, 2].map((i) => <div key={i} className="shim" style={{ height: 88, borderRadius: 22 }} />)}
         {ts && shown.length === 0 && (
           <div className="flex flex-col items-center text-center col-span-full" style={{ marginTop: 26 }}>
             <Kiki mood="sleep" size={130} />
@@ -117,33 +117,35 @@ export default function Tutors() {
         )}
         {shown.map((t, i) => {
           const col = COLS[i % COLS.length];
-          // Big photo on the left, reaching down to the price line; a soft gradient in the tutor's colour.
+          const verified = t.verification_status === "verified";
+          // Compact, so 3 or 4 fit on a phone screen: photo, then name and courses, then price and Request.
+          // The whole card opens the profile (the link is stretched over it); Request sits on top of that link.
           return (
-            <div key={t.id} className="card flex gap-3" style={{ padding: 14, alignItems: "stretch",
+            <div key={t.id} className="card tcard" style={{
               background: `linear-gradient(135deg, color-mix(in srgb, ${col} 13%, var(--card)) 0%, var(--card) 62%)`,
               borderColor: `color-mix(in srgb, ${col} 28%, var(--cb))` }}>
-              <Link href={`/tutors/${t.id}`} style={{ flex: "none", display: "flex", alignItems: "center" }} aria-label={nm(t.id)}>
-                <div style={{ borderRadius: "50%", padding: 3, background: `linear-gradient(160deg, ${col}, color-mix(in srgb, ${col} 35%, var(--card)))` }}>
-                  <div style={{ borderRadius: "50%", border: "3px solid var(--card)", display: "flex" }}>
-                    <Avatar url={pf[t.id]?.avatar_url} name={nm(t.id)} size={84} bg={col} />
-                  </div>
+              <Link href={`/tutors/${t.id}`} className="tcard-link" aria-label={`${nm(t.id)}${verified ? ", verified tutor" : ""}. Open profile`} />
+              <div style={{ flex: "none", borderRadius: "50%", padding: 2.5, background: `linear-gradient(160deg, ${col}, color-mix(in srgb, ${col} 35%, var(--card)))` }}>
+                <div style={{ borderRadius: "50%", border: "2.5px solid var(--card)", display: "flex" }}>
+                  <Avatar url={pf[t.id]?.avatar_url} name={nm(t.id)} size={54} bg={col} />
                 </div>
-              </Link>
-              <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-                <Link href={`/tutors/${t.id}`} style={{ display: "block" }}>
-                  <p className="h3" style={{ fontSize: 17 }}>{nm(t.id)}{t.id === me && <span className="xs mu"> (you)</span>}</p>
-                  <div style={{ marginTop: 5 }}>
-                    {t.verification_status === "verified" ? <span className="tag g"><Icon name="shield" size={12} sw={2.6} />Verified</span> : <span className="tag">Pending review</span>}
-                  </div>
-                  <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>
-                    {(tc[t.id] || []).map((c) => <span key={c.id} className="tag s">{c.code}</span>)}
-                    {t.subjects && t.subjects.split(",").filter(Boolean).slice(0, 2).map((s) => <span key={s} className="tag">{s.trim()}</span>)}
-                  </div>
-                </Link>
-                <div className="flex items-center justify-between" style={{ marginTop: "auto", paddingTop: 10, gap: 8 }}>
-                  <p className="f" style={{ fontSize: 18, fontWeight: 700 }}>{t.hourly_rate ? `₦${t.hourly_rate.toLocaleString()}` : "Free"}<span className="xs mu b8"> / hour</span></p>
-                  {t.id !== me && <Link href={`/tutors/${t.id}?request=1`} className="btn sm2" style={{ width: "auto", padding: "0 16px", marginBottom: 4 }}>Request</Link>}
+              </div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="flex items-center" style={{ gap: 5, minWidth: 0 }}>
+                  <p className="h3" style={{ fontSize: 16, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {nm(t.id)}{t.id === me && <span className="xs mu"> (you)</span>}
+                  </p>
+                  {verified && <span className="tverified" title="Verified tutor"><Icon name="check" size={11} sw={3.4} /></span>}
                 </div>
+                <div className="tcard-tags">
+                  {!verified && <span className="tag y">Pending</span>}
+                  {(tc[t.id] || []).map((c) => <span key={c.id} className="tag s">{c.code}</span>)}
+                  {t.subjects && t.subjects.split(",").filter(Boolean).slice(0, 2).map((s) => <span key={s} className="tag">{s.trim()}</span>)}
+                </div>
+              </div>
+              <div className="tcard-end">
+                <p className="f" style={{ fontSize: 16, fontWeight: 700, whiteSpace: "nowrap" }}>{t.hourly_rate ? `₦${t.hourly_rate.toLocaleString()}` : "Free"}<span className="xs mu b8">{t.hourly_rate ? "/hr" : ""}</span></p>
+                {t.id !== me && <Link href={`/tutors/${t.id}?request=1`} className="btn sm2">Request</Link>}
               </div>
             </div>
           );

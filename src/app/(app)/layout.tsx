@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <>
       <ThemeSync theme={profile.theme || "auto"} accent={profile.accent || "green"} />
-      <OwnerGuard userId={user.id} />
+      <OwnerGuard userId={user.id} name={firstName(profile)} avatar={profile.avatar_url} email={profile.email || user.email} />
       <LiveInvites userId={user.id} />
       <SideNav name={profile.full_name || firstName(profile)} avatar={profile.avatar_url} />
       <div className="withnav">{children}</div>

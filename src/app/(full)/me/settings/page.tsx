@@ -7,6 +7,8 @@ import { PageHead, BottomSheet } from "@/components/Sheet";
 import { clearLocalData } from "@/lib/signout";
 import { useInstall } from "@/components/InstallApp";
 import { disablePush, enablePush, pushState, type PushState } from "@/lib/pushClient";
+import { clearOffline, mb, offlineUsage } from "@/lib/offline";
+import { SUPPORT_EMAIL } from "@/lib/library";
 
 type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null; show_on_leaderboard: boolean | null;
   reminder_on: boolean | null; kiki_tone: string | null; greetings_on: boolean | null; sound_on: boolean | null;
@@ -24,9 +26,13 @@ export default function Settings() {
   const app = useInstall();
   const [push, setPush] = useState<PushState | null>(null);
   const [pushMsg, setPushMsg] = useState("");
+  const [usage, setUsage] = useState<{ count: number; bytes: number } | null>(null);
+  const [admin, setAdmin] = useState(false);
 
   useEffect(() => {
     pushState().then(setPush);
+    offlineUsage().then(setUsage);
+    sb.rpc("is_admin").then(({ data }) => setAdmin(!!data));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
@@ -57,6 +63,11 @@ export default function Settings() {
   async function upd(patch: Partial<P>) {
     setP((x) => (x ? { ...x, ...patch } : x));
     await sb.from("profiles").update(patch).eq("id", uid);
+  }
+  // Frees the phone's space: everything saved for offline goes (your own items come back next time you're online).
+  async function clearSaved() {
+    await clearOffline();
+    setUsage({ count: 0, bytes: 0 });
   }
   async function signOut() {
     // Only this device: staying signed in elsewhere is the point. "Sign out of all devices" lives in Sign-in & security.
@@ -102,6 +113,10 @@ export default function Settings() {
       <Group title="Study">{[
         <Row key="g" ic="target" col="var(--sky)" label="Daily goal" value={`${p.daily_goal_minutes ?? 20} min`} onClick={() => setSheet("goal")} />,
         <button key="lb" className="w-full" onClick={() => upd({ show_on_leaderboard: !(p.show_on_leaderboard ?? true) })}><Row ic="trophy" col="var(--gold-d)" label="Show me on leaderboards" toggle={p.show_on_leaderboard ?? true} /></button>,
+        <Row key="sv" ic="book" col="var(--grape)" label="Saved for offline" value={usage ? (usage.count ? `${usage.count} item${usage.count === 1 ? "" : "s"} · ${mb(usage.bytes)}` : "Nothing yet") : "..."} />,
+        ...(usage?.count ? [<Row key="cl" ic="trash" col="var(--tail)" label="Remove saved files" onClick={clearSaved} />] : []),
+        <Row key="cr" ic="shield" col="var(--p)" label="Class rep" value="Apply or manage" href="/me/class-rep" />,
+        ...(admin ? [<Row key="ad" ic="gear" col="var(--tail)" label="Admin" value="Reps, requests, tutors" href="/admin" />] : []),
       ]}</Group>
       <Group title="Notifications">{[
         <Row key="pn" ic="bell" col="var(--p)" label="Phone notifications" value={push ? PUSH_LABEL[push] : "..."} onClick={togglePush} />,
@@ -128,7 +143,7 @@ export default function Settings() {
         <Row key="o" ic="refresh" col="var(--grape)" label="Redo setup" href="/onboarding" />,
         <Row key="x" ic="logout" col="var(--tail)" label="Sign out" onClick={signOut} danger />,
       ]}</Group>
-      <p className="xs fa text-center">PassPal beta · Need your account deleted? Email the PassPal team.</p>
+      <p className="xs fa text-center">PassPal beta · Need your account deleted, or something taken down? Email {SUPPORT_EMAIL}.</p>
 
       <BottomSheet open={sheet === "blocked"} onClose={() => setSheet("")}>
         <p className="h2" style={{ marginBottom: 8 }}>Notifications are blocked</p>
