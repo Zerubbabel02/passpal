@@ -3,3 +3,6 @@
 .shots
 .next
 node_modules
+
+# Project overview, setup notes and their pictures (not needed by the app)
+docs/
