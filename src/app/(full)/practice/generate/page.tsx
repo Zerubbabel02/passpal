@@ -1,15 +1,25 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SourcePicker, { useSource } from "@/components/SourcePicker";
 import { PageHead } from "@/components/Sheet";
 import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 
-// Make a quiz (blueprint p.16): source, type, difficulty, count, one button.
+const TOPICS = ["Nigeria's current affairs", "Shoe brands", "World capitals", "AFCON history", "First aid basics", "Nigerian history"];
+
+// Make a quiz (blueprint p.16): from your notes, or on any topic you type (no file needed), then type,
+// difficulty, count, one button. For a topic Kiki writes a fact sheet first, searching the web for current affairs.
 export default function Generate() {
   const router = useRouter();
   const { src, setSrc, ready } = useSource();
+  const [mode, setMode] = useState<"notes" | "topic">("notes");
+  const [topic, setTopic] = useState("");
+  // Arriving from a handout, a course or Kiki keeps "My notes"; ?topic=... opens "Any topic".
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    if (q.get("topic")) { setMode("topic"); setTopic(q.get("topic")!.slice(0, 300)); }
+  }, []);
   const [type, setType] = useState<"objective" | "theory">("objective");
   const [diff, setDiff] = useState("mixed");
   const [n, setN] = useState(10);
@@ -17,11 +27,14 @@ export default function Generate() {
   const [err, setErr] = useState("");
 
   async function go() {
-    if (src.text.trim().length < 40) { setErr("Choose some notes first (at least a paragraph)."); return; }
+    if (mode === "notes" && src.text.trim().length < 40) { setErr("Choose some notes first (at least a paragraph), or switch to Any topic."); return; }
+    if (mode === "topic" && topic.trim().length < 3) { setErr("Type what the quiz should be about."); return; }
     setBusy(true); setErr("");
     try {
       const res = await fetch("/api/generate-cbt", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sourceText: src.text, courseId: src.courseId || null, handoutId: src.handoutId, numQuestions: n, difficulty: diff, questionType: type }) });
+        body: JSON.stringify(mode === "topic"
+          ? { topic: topic.trim(), numQuestions: n, difficulty: diff, questionType: type }
+          : { sourceText: src.text, courseId: src.courseId || null, handoutId: src.handoutId, numQuestions: n, difficulty: diff, questionType: type }) });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Couldn't make the quiz.");
       router.replace(`/practice/take/${d.cbtSetId}`);
@@ -35,7 +48,9 @@ export default function Generate() {
     <main className="pgf flex flex-col items-center justify-center text-center">
       <div className="bob"><Kiki mood="happy" size={170} cap /></div>
       <h1 className="h1" style={{ marginTop: 10 }}>Writing your questions...</h1>
-      <p className="mu" style={{ marginTop: 8, maxWidth: 280 }}>Kiki is reading your notes and setting {n} {type} questions. This takes about 10 to 30 seconds.</p>
+      <p className="mu" style={{ marginTop: 8, maxWidth: 300 }}>{mode === "topic"
+        ? <>Kiki is looking into &ldquo;{topic.trim()}&rdquo; and setting {n} {type} questions. This takes about 20 to 40 seconds.</>
+        : <>Kiki is reading your notes and setting {n} {type} questions. This takes about 10 to 30 seconds.</>}</p>
       <div className="bar" style={{ width: 200, marginTop: 20 }}><i className="shim" style={{ width: "100%" }} /></div>
     </main>
   );
@@ -43,7 +58,20 @@ export default function Generate() {
   return (
     <main className="pgf flex flex-col gap-4" style={{ paddingBottom: 30 }}>
       <PageHead title="Make a quiz" back="/home" close />
-      {ready ? <SourcePicker src={src} setSrc={setSrc} /> : <div className="shim" style={{ height: 76, borderRadius: 22 }} />}
+      <div className="seg">
+        <button className={mode === "notes" ? "on" : ""} onClick={() => { setMode("notes"); setErr(""); }}>My notes</button>
+        <button className={mode === "topic" ? "on" : ""} onClick={() => { setMode("topic"); setErr(""); }}>Any topic</button>
+      </div>
+      {mode === "topic" ? (
+        <div className="flex flex-col gap-2">
+          <label><p className="xs mu b8" style={{ marginBottom: 6 }}>What should the quiz be about?</p>
+            <textarea className="inp" rows={3} maxLength={300} style={{ minHeight: 96, lineHeight: 1.45 }} autoFocus
+              placeholder="e.g. Nigeria's current affairs this month, famous shoe brands, the human heart" value={topic} onChange={(e) => setTopic(e.target.value)} /></label>
+          <div className="flex gap-2 flex-wrap">{TOPICS.map((t) => (
+            <button key={t} className={`chip${topic === t ? " on" : ""}`} style={{ height: 32, fontSize: 12.5 }} onClick={() => setTopic(t)}>{t}</button>
+          ))}</div>
+        </div>
+      ) : ready ? <SourcePicker src={src} setSrc={setSrc} /> : <div className="shim" style={{ height: 76, borderRadius: 22 }} />}
       <div>
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Question type</p>
         <div className="seg"><button className={type === "objective" ? "on" : ""} onClick={() => setType("objective")}>Objective</button><button className={type === "theory" ? "on" : ""} onClick={() => setType("theory")}>Theory</button></div>
@@ -62,10 +90,12 @@ export default function Generate() {
       </div>
       <div className="flex items-center gap-3">
         <Kiki mood="happy" size={56} />
-        <p className="xs mu b8" style={{ flex: 1 }}>I only use your notes, so every question stays on your syllabus.</p>
+        <p className="xs mu b8" style={{ flex: 1 }}>{mode === "topic"
+          ? "Type anything. For news and current affairs I check the web first, so the questions are up to date."
+          : "I only use your notes, so every question stays on your syllabus."}</p>
       </div>
       {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
-      <button className="btn" style={{ marginTop: 4 }} disabled={!ready || !src.text} onClick={go}>Generate {n} questions</button>
+      <button className="btn" style={{ marginTop: 4 }} disabled={mode === "topic" ? topic.trim().length < 3 : !ready || !src.text} onClick={go}>Generate {n} questions</button>
     </main>
   );
 }

@@ -474,6 +474,23 @@ html[data-theme=dark] .kbg { background: linear-gradient(180deg, #123340 0%, #0E
 html[data-theme=dark] .kglow { background: radial-gradient(closest-side, rgba(47,212,122,.28), rgba(47,212,122,0)); }
 .stars { position: absolute; inset: 0 0 auto 0; height: 520px; z-index: -1; pointer-events: none; opacity: 0; }
 html[data-theme=dark] .stars { opacity: 1; }
+/* Kiki's greeting backdrop (components/KikiBackdrop.tsx): anchored at Kiki's centre. */
+.kdeco { position: absolute; left: 50%; width: 0; height: 0; z-index: -1; pointer-events: none; }
+.kdeco > span, .kdeco > svg { position: absolute; transform: translate(-50%, -50%); }
+.kdeco-arcs { position: absolute; left: 0; width: calc(100vw + 24px); height: 120px; transform: translateX(-50%) !important; overflow: visible; }
+.kdeco-arcs path { fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 0 9; vector-effect: non-scaling-stroke; }
+.kdeco-arc1 { stroke: rgba(40, 170, 110, .42); }
+.kdeco-arc2 { stroke: rgba(70, 145, 225, .38); }
+.kdeco-glow { left: 0; top: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.9), rgba(255,255,255,0)); }
+.kdeco-haze { border-radius: 50%; background: rgba(105, 135, 128, .16); filter: blur(26px); }
+.kdeco-haze.blue { background: rgba(110, 160, 220, .14); }
+.kdeco-leaf path { fill: rgba(120, 205, 155, .45); } .kdeco-leaf .vein { fill: none; stroke: rgba(255,255,255,.6); stroke-width: 1.2; }
+.kdeco-moon path { fill: rgba(120, 190, 235, .38); }
+.kdeco-dot { border-radius: 50%; background: rgba(40, 170, 110, .35); }
+html[data-theme=dark] .kdeco-glow { background: radial-gradient(closest-side, rgba(47, 212, 122, .3), rgba(47, 212, 122, 0)); }
+html[data-theme=dark] .kdeco-arc1 { stroke: rgba(150, 225, 205, .3); }
+html[data-theme=dark] .kdeco-arc2 { stroke: rgba(130, 180, 255, .18); }
+html[data-theme=dark] .kdeco-haze, html[data-theme=dark] .kdeco-leaf, html[data-theme=dark] .kdeco-moon, html[data-theme=dark] .kdeco-dot { display: none; }
 
 /* ---------- Chat text ---------- */
 .md p + p, .md ul, .md ol, .md pre { margin-top: 8px; }
@@ -528,14 +545,14 @@ html[data-theme=dark] .stars { opacity: 1; }
 .chrow { display: block; width: 100%; text-align: left; padding: 10px 12px; border-radius: 14px; min-width: 0; }
 .chrow:hover { background: var(--track); }
 .chrow.on { background: var(--pt); }
+.chrow.ask { background: color-mix(in srgb, var(--tail) 8%, var(--card)); border: 2px solid color-mix(in srgb, var(--tail) 35%, var(--cb)); }
+.chdel { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--faint); margin-right: 4px; }
+.chdel:hover { color: var(--tail); background: color-mix(in srgb, var(--tail) 10%, transparent); }
 .kpill:active { transform: translateY(2px); box-shadow: none; }
 .waves { display: inline-flex; align-items: center; gap: 3px; height: 20px; }
-.waves i { width: 3px; height: 100%; border-radius: 3px; background: currentColor; animation: wave 1s ease-in-out infinite; }
-.waves i:nth-child(2) { animation-delay: -.75s; } .waves i:nth-child(3) { animation-delay: -.5s; }
-.waves i:nth-child(4) { animation-delay: -.25s; } .waves i:nth-child(5) { animation-delay: -.6s; }
-@keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
-.kmic-on { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tail) 50%, transparent); animation: micpulse 1.4s ease-out infinite; }
-@keyframes micpulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tail) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+/* Bar heights are set from the voice level (kiki/page.tsx): still while you're quiet, moving while you speak. */
+.waves i { width: 3px; height: 100%; border-radius: 3px; background: currentColor; transform: scaleY(.2); }
+.kmic-on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tail) 25%, transparent); }
 @media (prefers-reduced-motion: reduce) { *, *:before, *:after { animation: none !important; transition: none !important; } }
 html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=reduce] *:after { animation: none !important; transition: none !important; }
 

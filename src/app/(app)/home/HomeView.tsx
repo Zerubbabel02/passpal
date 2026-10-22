@@ -51,7 +51,7 @@ export default function HomeView(p: Props) {
   const weekDone = week.filter((d) => done.has(d)).length;
 
   const tiles: [string, string, string, string, string][] = [
-    ["/practice/generate", "target", "Make a quiz", "From your notes", "var(--p)"],
+    ["/practice/generate", "target", "Make a quiz", "Your notes or any topic", "var(--p)"],
     ["/practice/essay", "pencil", "Essay marking", "Kiki grades you", "var(--grape)"],
     ["/library?tab=papers", "book", "Past questions", "Shared by the class", "var(--sky)"],
     ["/tutors", "user", "Find a tutor", "Verified only", "var(--gold)"],

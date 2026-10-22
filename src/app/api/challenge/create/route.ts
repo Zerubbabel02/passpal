@@ -2,10 +2,12 @@ import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { correctLetterOf, optionPairs, shuffle } from "@/lib/quiz";
-import { challengeQuestions, type ChallengeQ } from "@/lib/quizgen";
+import { NO_QUIZ_TEXT, challengeQuestions, declined, researchTopic, type ChallengeQ } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
 
-export const maxDuration = 60;
+// Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), and big challenges are
+// written in parallel batches.
+export const maxDuration = 120;
 
 // Creates a buddy challenge (3 to 100 questions): from one of your quizzes, or Kiki writes fresh ones from your
 // notes (big sets are written in parallel batches, see lib/quizgen.ts).
@@ -22,11 +24,11 @@ export async function POST(request: Request) {
 
   if (body.source === "quiz") {
     // From a quiz this student already made (their own questions, so RLS keeps others' private).
-    const { data: set } = await supabase.from("cbt_sets").select("id,course_id,handouts(title),courses(code)").eq("id", body.setId).eq("user_id", user.id).maybeSingle();
+    const { data: set } = await supabase.from("cbt_sets").select("id,course_id,title,handouts(title),courses(code)").eq("id", body.setId).eq("user_id", user.id).maybeSingle();
     if (!set) return fail("That quiz wasn't found.", 404);
     const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x) ?? null;
     courseId = set.course_id;
-    title ||= one(set.handouts as { title: string } | { title: string }[] | null)?.title || `${one(set.courses as { code: string } | { code: string }[] | null)?.code ?? "Quiz"} challenge`;
+    title ||= set.title || one(set.handouts as { title: string } | { title: string }[] | null)?.title || `${one(set.courses as { code: string } | { code: string }[] | null)?.code ?? "Quiz"} challenge`;
     const { data: qs } = await supabase.from("cbt_questions").select("question_text,options,correct_answer,explanation").eq("cbt_set_id", set.id).not("options", "is", null);
     questions = shuffle((qs ?? []) as { question_text: string; options: unknown; correct_answer: string | null; explanation: string | null }[])
       .map((q) => ({ q, letter: correctLetterOf(q.options, q.correct_answer) }))
@@ -36,16 +38,18 @@ export async function POST(request: Request) {
     qtype = "objective";
     if (questions.length < 3) return fail("That quiz needs at least 3 multiple-choice questions. Pick another one.");
   } else {
-    // Kiki writes fresh questions from the chosen notes.
+    // Kiki writes fresh questions from the chosen notes, or from any topic (a fact sheet first).
     const ai = getAI();
     if (!ai) return fail(NO_KEY, 503);
+    const topic = String(body.topic ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
     const src = String(body.sourceText ?? "").trim();
-    if (src.length < 40) return fail("Choose some notes first (at least a paragraph).");
-    title ||= "Kiki's challenge";
+    if (!topic && src.length < 40) return fail("Choose some notes first (at least a paragraph), or type a topic.");
+    title ||= topic.slice(0, 80) || "Kiki's challenge";
     try {
-      questions = await challengeQuestions(ai, { text: src.slice(0, 80000), files: [] }, { n, qtype });
+      const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, n + 10)))).material : { text: src.slice(0, 80000), files: [] };
+      questions = await challengeQuestions(ai, material, { n, qtype });
     } catch (e) {
-      return fail(aiError(e), 502);
+      return topic && declined(e) ? fail(NO_QUIZ_TEXT, 400) : fail(aiError(e), 502);
     }
     if (questions.length < 3) return fail("Kiki couldn't write enough questions from that. Try more notes.", 502);
   }

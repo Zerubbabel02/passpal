@@ -4,9 +4,10 @@ import * as z from "zod/v4";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, parseJson, textOf } from "@/lib/ai";
 
-// Kiki writes questions only from the student's own material: text (typed notes, a typed PDF's words) and/or
-// files Kiki looks at directly (photos and scanned PDFs, as Claude content blocks). Used by Make a quiz
-// (/api/generate-cbt), buddy challenges (/api/challenge/create) and Kiki's chat (/api/chat).
+// Kiki writes questions only from material: the student's own (typed notes, a typed PDF's words, and/or files
+// Kiki looks at directly: photos and scanned PDFs, as Claude content blocks), or a fact sheet Kiki writes first
+// for a topic the student typed (researchTopic, below). Used by Make a quiz (/api/generate-cbt), buddy
+// challenges (/api/challenge/create) and Kiki's chat (/api/chat).
 export type Material = { text: string; files: Anthropic.ContentBlockParam[] };
 export type ChallengeQ = { question_text: string; options: Record<string, string> | null; answer: string; accept?: string[]; explanation?: string };
 
@@ -22,6 +23,36 @@ const Fill = z.object({ questions: z.array(z.object({
 })) });
 
 const MAX_TEXT = 40000;
+// The student may never have seen the material (a topic quiz), so questions must make sense on their own.
+const STANDALONE = "Write every question so it makes sense on its own: never say \"according to the material\", \"the source\", \"the passage\" or \"the notes\". For facts that change over time, put the date in the question (e.g. \"As of October 2026, ...\").";
+
+// Any topic ("Nigeria's current affairs", "shoe brands"): Kiki first writes a fact sheet, then the questions
+// come only from it, like from notes. For news and anything that changes (office holders, prices, recent
+// results) Kiki searches the web first (at most 3 searches, about 1 US cent each); otherwise it writes from
+// what it knows. Throws NO_QUIZ for something a quiz can't or shouldn't be made about.
+export async function researchTopic(ai: Anthropic, topic: string, facts = 40): Promise<{ material: Material; searched: boolean }> {
+  const today = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
+  const prompt = `A Nigerian university student wants a quiz on: "${topic.replace(/"/g, "'")}".
+Write a fact sheet that a good quiz on this can be written from: about ${facts} short bullet points of specific, checkable facts (names, numbers, dates, definitions), grouped under a few headings.
+Today is ${today}. If the topic depends on recent or current events (news, current affairs, who holds an office now, recent results, prices, anything "latest"), search the web first and use only what you found, giving the date for time-sensitive facts. Otherwise write from what you know, without searching.
+Only include facts you are confident are true. If the topic is vague, choose the meaning most likely for a Nigerian student and say which at the top.
+If this isn't something a quiz can be made about, or it's harmful, reply with exactly: NO_QUIZ`;
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
+  let searched = false, msg: Anthropic.Message | null = null;
+  for (let i = 0; i < 3; i++) { // a server-side search can pause the turn; carry on where it stopped
+    msg = await ai.messages.create({ model: MODEL, max_tokens: Math.min(12000, 1500 + facts * 80), messages,
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }], output_config: { ...effort("low") } });
+    if ((msg.usage.server_tool_use?.web_search_requests ?? 0) > 0) searched = true;
+    if (msg.stop_reason !== "pause_turn") break;
+    messages.push({ role: "assistant", content: msg.content });
+  }
+  const text = msg ? textOf(msg) : "";
+  if (!text || /^\s*NO_QUIZ/.test(text)) throw new Error("NO_QUIZ");
+  return { material: { text, files: [] }, searched };
+}
+export const NO_QUIZ_TEXT = "Kiki can't make a quiz about that. Try another topic.";
+// Kiki declining a topic (NO_QUIZ, or the model's own refusal) reads the same to the student.
+export const declined = (e: unknown) => ["NO_QUIZ", "REFUSAL"].includes((e as Error)?.message);
 function ask(material: Material, instruction: string, text = material.text): Anthropic.ContentBlockParam[] {
   const src = text.trim().slice(0, MAX_TEXT);
   return [...material.files, { type: "text", text: `${instruction}${src ? `\n\nSource material:\n"""\n${src}\n"""` : "\n\nThe source material is the attached file(s) above."}` }];
@@ -46,7 +77,8 @@ Difficulty: ${o.diff === "mixed" ? "a mix of easy, medium and hard" : o.diff}.
 Use ONLY the source material. Do not add facts that are not in it.
 ${o.theory ? "For each question give max_marks (5 to 15) and a marking_guide: a short numbered list of the points a strong answer must cover, with the marks for each point." :
 "Make wrong options plausible. For each question give a one or two sentence explanation of why the answer is right."}
-topic_tag is a short topic name (2 to 4 words) from the material, so the student can see which topics they are weak in.`;
+topic_tag is a short topic name (2 to 4 words) from the material, so the student can see which topics they are weak in.
+${STANDALONE}`;
   const parsed = await run(ai, o.theory ? Theory : Objective, ask(material, prompt), 16000);
   return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, n);
 }
@@ -82,8 +114,10 @@ export async function challengeQuestions(ai: Anthropic, material: Material, o: {
       : `\nThe questions are being written in ${k} batches; this is batch ${i + 1}. Work through the material in order and take your questions from part ${i + 1} of ${k} of it, so batches don't overlap.`) : "";
     const prompt = o.qtype === "fill"
       ? `Write exactly ${size} fill-in-the-gap questions for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus}
-Each "sentence" is one clear sentence from the material with the key term replaced by "____" (exactly one gap). "answer" is the missing word or short phrase (1 to 3 words) that the material uses. "also_accept" lists other correct ways to write it (e.g. abbreviations, singular/plural) or is empty. "explanation" is one short sentence.`
-      : `Write exactly ${size} multiple-choice questions (options A to D, exactly one correct) for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus} Make wrong options plausible. "explanation" is one short sentence. topic_tag is a 2 to 4 word topic name.`;
+Each "sentence" is one clear sentence from the material with the key term replaced by "____" (exactly one gap). "answer" is the missing word or short phrase (1 to 3 words) that the material uses. "also_accept" lists other correct ways to write it (e.g. abbreviations, singular/plural) or is empty. "explanation" is one short sentence.
+${STANDALONE}`
+      : `Write exactly ${size} multiple-choice questions (options A to D, exactly one correct) for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus} Make wrong options plausible. "explanation" is one short sentence. topic_tag is a 2 to 4 word topic name.
+${STANDALONE}`;
     try {
       const parsed = await run(ai, o.qtype === "fill" ? Fill : Objective, ask(material, prompt, parts.length === k ? parts[i] : material.text), Math.min(16000, 600 + size * 450));
       return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, size);

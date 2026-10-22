@@ -4,11 +4,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL, effort, getAI, NO_KEY, textOf, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { cleanDay, recordPractice } from "@/lib/practice";
-import { challengeQuestions, hasMaterial, practiceQuestions, saveQuiz, type Material } from "@/lib/quizgen";
+import { NO_QUIZ_TEXT, challengeQuestions, declined, hasMaterial, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
 import { cleanAttachments, type ChatAttachment, type ChatCard, type FileText } from "@/lib/chat";
 
-export const maxDuration = 60;
+// Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), and big challenges are
+// written in parallel batches.
+export const maxDuration = 120;
 
 type Row = { role: string; content: string; attachments: ChatAttachment[] | null; files_text: FileText[] | null; card: ChatCard | null };
 type Buddy = { id: string; name: string; username: string | null; full: string | null };
@@ -19,8 +21,9 @@ const MAX_SEEN_BYTES = 20 * 1024 * 1024;
 const TOOLS: Anthropic.Tool[] = [
   {
     name: "make_quiz", strict: true,
-    description: "Build a real practice quiz (CBT) in PassPal for the student, from the files they attached in this chat (or, if there are none, from this conversation). PassPal then shows a Start quiz button. Use it when they ask you to make or set a quiz, test, CBT or practice questions for them to take. Don't use it when they want you to ask questions one at a time here in the chat.",
-    input_schema: { type: "object", additionalProperties: false, required: ["num_questions", "question_type", "difficulty", "title"], properties: {
+    description: "Build a real practice quiz (CBT) in PassPal for the student, from the files they attached in this chat, or on any topic they name (no files needed: Kiki researches it first, using the web for current affairs). PassPal then shows a Start quiz button. Use it when they ask you to make or set a quiz, test, CBT or practice questions for them to take. Don't use it when they want you to ask questions one at a time here in the chat.",
+    input_schema: { type: "object", additionalProperties: false, required: ["topic", "num_questions", "question_type", "difficulty", "title"], properties: {
+      topic: { type: "string", description: "What the quiz is about when it is NOT from the attached files, in the student's words (e.g. \"Nigeria's current affairs\", \"shoe brands\"). Empty string when the quiz should come from the attached files." },
       num_questions: { type: "integer", description: "How many questions, 3 to 30. Use 10 if they didn't say." },
       question_type: { type: "string", enum: ["objective", "theory"], description: "objective = multiple choice A-D; theory = essay-style with a marking guide" },
       difficulty: { type: "string", enum: ["easy", "medium", "hard", "mixed"] },
@@ -29,8 +32,9 @@ const TOOLS: Anthropic.Tool[] = [
   },
   {
     name: "challenge_buddy", strict: true,
-    description: "Create a quiz battle (challenge) between the student and one of their study buddies, from the files attached in this chat (or this conversation). The buddy gets a notification and 12 hours to play. Use it when they want a quiz or challenge for them and a friend.",
-    input_schema: { type: "object", additionalProperties: false, required: ["buddy", "num_questions", "question_type", "title"], properties: {
+    description: "Create a quiz battle (challenge) between the student and one of their study buddies, from the files attached in this chat, or on any topic they name (no files needed). The buddy gets a notification and 12 hours to play. Use it when they want a quiz or challenge for them and a friend.",
+    input_schema: { type: "object", additionalProperties: false, required: ["buddy", "topic", "num_questions", "question_type", "title"], properties: {
+      topic: { type: "string", description: "What the challenge is about when it is NOT from the attached files, in the student's words. Empty string when it should come from the attached files." },
       buddy: { type: "string", description: "The buddy's name or username, as the student wrote it" },
       num_questions: { type: "integer", description: "How many questions, 3 to 100. Use 10 if they didn't say." },
       question_type: { type: "string", enum: ["objective", "fill"], description: "objective = multiple choice A-D; fill = fill in the gap" },
@@ -94,7 +98,7 @@ export async function POST(request: Request) {
   const system = `You are Kiki, PassPal's African grey parrot study buddy, helping a Nigerian university student.${label ? ` The student is studying ${label}; keep answers relevant to that course.` : ""}
 Explain clearly and simply, like a patient senior student. Use short paragraphs, **bold** for key terms and lists where they help. For small diagrams (automata, tables, worked steps) use a short code block.
 The student can attach PDFs and photos (lecture notes, past questions, handwritten work). Read them carefully and answer from them when they ask about them.
-If asked to quiz the student here in the chat, ask one question at a time and wait for their answer. If they want a quiz to take in PassPal (or say "make me a quiz", "set a CBT"), use make_quiz. If they want a quiz for them and a friend, use challenge_buddy; their study buddies are: ${buddies.length ? buddies.map((b) => `${b.name}${b.username ? ` (@${b.username})` : ""}`).join(", ") : "none yet (they can add buddies in Study buddies)"}. If they didn't say which buddy, ask. PassPal shows what a tool made, so don't list the questions yourself.
+If asked to quiz the student here in the chat, ask one question at a time and wait for their answer. If they want a quiz to take in PassPal (or say "make me a quiz", "set a CBT"), use make_quiz: from their files, or on any topic they name even with no files (put it in topic). If they want a quiz for them and a friend, use challenge_buddy; their study buddies are: ${buddies.length ? buddies.map((b) => `${b.name}${b.username ? ` (@${b.username})` : ""}`).join(", ") : "none yet (they can add buddies in Study buddies)"}. If they didn't say which buddy, ask. PassPal shows what a tool made, so don't list the questions yourself.
 Never invent facts; say so if you're unsure. Refer to other students by name; don't guess whether someone is "he" or "she".${style}`;
 
   let reply = "", card: ChatCard | null = null;
@@ -200,8 +204,14 @@ type ToolCtx = { ai: Anthropic; supabase: SupabaseClient; userId: string; course
 async function runTool(call: Anthropic.ToolUseBlock, c: ToolCtx): Promise<{ text: string; card?: ChatCard }> {
   const input = (call.input ?? {}) as Record<string, unknown>;
   const title = String(input.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "Kiki's quiz";
-  if (!hasMaterial(c.material) || (!c.material.files.length && c.material.text.length < 400)) {
-    return { text: "There's nothing for me to make questions from yet. Tap **+** to attach your PDF or a photo of your notes, then ask me again." };
+  const topic = String(input.topic ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  const n0 = Math.round(Number(input.num_questions)) || 10;
+  if (topic) {
+    // Any topic: a fact sheet first (with a web search for current affairs), then questions from it.
+    try { c.material = (await researchTopic(c.ai, topic, call.name === "challenge_buddy" ? Math.min(110, Math.max(30, n0 + 10)) : Math.min(60, Math.max(30, n0 * 2)))).material; }
+    catch (e) { if (declined(e)) return { text: NO_QUIZ_TEXT }; throw e; }
+  } else if (!hasMaterial(c.material) || (!c.material.files.length && c.material.text.length < 400)) {
+    return { text: "Tell me a topic (like \"Nigerian history\" or \"current affairs\"), or tap **+** to attach your notes, and I'll make the quiz." };
   }
 
   if (call.name === "make_quiz") {

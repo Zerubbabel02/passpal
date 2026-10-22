@@ -23,6 +23,8 @@ export default function NewChallenge() {
   const [me, setMe] = useState<{ id: string; name: string } | null>(null);
   const [online, setOnline] = useState(false);
   const [source, setSource] = useState<"quiz" | "ai">("quiz");
+  const [aiFrom, setAiFrom] = useState<"notes" | "topic">("notes"); // Kiki writes from your notes, or on any topic
+  const [topic, setTopic] = useState("");
   const [sets, setSets] = useState<SetRow[] | null>(null);
   const [setId, setSetId] = useState("");
   const [qtype, setQtype] = useState<"objective" | "fill">("objective");
@@ -62,14 +64,17 @@ export default function NewChallenge() {
   async function create(live: boolean) {
     if (!buddy || !me) return;
     if (source === "quiz" && !setId) { setErr("Pick one of your quizzes."); return; }
-    if (source === "ai" && src.text.trim().length < 40) { setErr("Choose some notes for Kiki first."); return; }
+    const byTopic = source === "ai" && aiFrom === "topic";
+    if (byTopic && topic.trim().length < 3) { setErr("Type what the challenge should be about."); return; }
+    if (source === "ai" && !byTopic && src.text.trim().length < 40) { setErr("Choose some notes for Kiki first, or pick Any topic."); return; }
     setBusy(live ? "live" : "later"); setErr("");
     const res = await fetch("/api/challenge/create", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ opponentId: buddy.id, source, setId, sourceText: src.text, courseId: src.courseId || null, qtype: source === "quiz" ? "objective" : qtype, n, live }) });
+      body: JSON.stringify({ opponentId: buddy.id, source, setId, sourceText: byTopic ? "" : src.text, topic: byTopic ? topic.trim() : "", courseId: byTopic ? null : src.courseId || null,
+        qtype: source === "quiz" ? "objective" : qtype, n, live }) });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) { setErr(d.error || "Couldn't create the challenge."); setBusy(""); return; }
     if (live) {
-      const title = source === "quiz" ? setTitle(sets!.find((s) => s.id === setId)!) : "Kiki's challenge";
+      const title = source === "quiz" ? setTitle(sets!.find((s) => s.id === setId)!) : byTopic ? topic.trim().slice(0, 80) : "Kiki's challenge";
       await sendInvite(sb, buddy.id, { challengeId: d.id, fromId: me.id, fromName: me.name, title });
       router.replace(`/challenge/${d.id}?live=1`);
     } else {
@@ -121,7 +126,14 @@ export default function NewChallenge() {
             </div>
           ) : (
             <>
-              {ready ? <SourcePicker src={src} setSrc={setSrc} accent="var(--grape)" /> : <div className="shim" style={{ height: 76, borderRadius: 22 }} />}
+              <div className="flex gap-2">
+                <button className={`chip${aiFrom === "notes" ? " on" : ""}`} onClick={() => setAiFrom("notes")}>From my notes</button>
+                <button className={`chip${aiFrom === "topic" ? " on" : ""}`} onClick={() => setAiFrom("topic")}>Any topic</button>
+              </div>
+              {aiFrom === "topic" ? (
+                <label><p className="xs mu b8" style={{ marginBottom: 6 }}>What should the challenge be about?</p>
+                  <input className="inp" maxLength={300} placeholder="e.g. Nigeria's current affairs, football, world capitals" value={topic} onChange={(e) => setTopic(e.target.value)} /></label>
+              ) : ready ? <SourcePicker src={src} setSrc={setSrc} accent="var(--grape)" /> : <div className="shim" style={{ height: 76, borderRadius: 22 }} />}
               <div>
                 <p className="xs mu b8" style={{ marginBottom: 6 }}>Question type</p>
                 <div className="seg">
@@ -137,7 +149,7 @@ export default function NewChallenge() {
             <div className="flex gap-2 flex-wrap">{COUNTS.map((k) => (
               <button key={k} className={`chip${n === k ? " on" : ""}`} disabled={source === "quiz" && k > most} style={{ opacity: source === "quiz" && k > most ? 0.4 : 1 }} onClick={() => setN(k)}>{k}</button>
             ))}</div>
-            <p className="xs mu b7" style={{ marginTop: 6 }}>{source === "quiz" ? `That quiz has ${most} questions.` : n >= 50 ? `Kiki writes ${n} questions in about half a minute. Make sure your notes cover enough topics.` : "Up to 100 questions."}</p>
+            <p className="xs mu b7" style={{ marginTop: 6 }}>{source === "quiz" ? `That quiz has ${most} questions.` : n >= 50 ? `Kiki writes ${n} questions in about half a minute${aiFrom === "topic" ? "" : ". Make sure your notes cover enough topics"}.` : "Up to 100 questions."}</p>
           </div>
 
           {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}

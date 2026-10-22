@@ -7,9 +7,11 @@ import { Kiki, KikiFace } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import Markdown from "@/components/Markdown";
 import ChatHistory from "@/components/ChatHistory";
+import KikiBackdrop from "@/components/KikiBackdrop";
 import { AttachChips, SentFiles, useAttachments } from "@/components/ChatAttach";
 import { pickGreeting, ymd, daysBetween, type Tone } from "@/lib/greetings";
 import type { ChatAttachment, ChatCard } from "@/lib/chat";
+import { mergeSpeech, punctuate } from "@/lib/speech";
 
 type Msg = { id: string; role: string; content: string; attachments?: ChatAttachment[] | null; card?: ChatCard | null; local?: Record<string, string> };
 type Course = { id: string; code: string; name: string };
@@ -46,8 +48,10 @@ export default function KikiTab() {
   const dock = useRef<HTMLDivElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const rec = useRef<SpeechRec | null>(null);
+  const bars = useRef<(HTMLElement | null)[]>([]);
+  const voice = useRef({ target: 0, shown: 0, raf: 0, stop: () => {} }); // how much voice is coming in (0 to 1)
   const files = useAttachments(uid);
-  useEffect(() => () => { rec.current?.abort(); rec.current = null; }, []);
+  useEffect(() => () => { rec.current?.abort(); rec.current = null; voice.current.stop(); }, []);
 
   // The bottom bar's height decides how much room the chat and the centred greeting get.
   useEffect(() => {
@@ -125,7 +129,7 @@ export default function KikiTab() {
     const t = text.trim();
     const atts = files.ready;
     if ((!t && !atts.length) || busy || files.busy) return;
-    if (rec.current) { rec.current.abort(); rec.current = null; setListening(false); }
+    if (rec.current) { rec.current.abort(); rec.current = null; setListening(false); voice.current.stop(); }
     setIdeasOpen(false);
     setInput(""); setErr(""); setNote(""); setBusy(true); setSlow(false);
     const local = Object.fromEntries(files.items.filter((i) => i.preview && i.att?.path).map((i) => [i.att!.path!, i.preview!]));
@@ -159,8 +163,40 @@ export default function KikiTab() {
     router.push(`/practice/generate?src=session${courseId ? `&course=${courseId}` : ""}`);
   }
 
-  // Voice: the words appear in the box as you speak; it stops by itself after about 2 seconds of quiet (or
-  // tap again to stop). Tap the mic again later to add more to what's already there. Nigerian English.
+  // The listening bars: still while you're quiet, moving while you speak. On phones the speech engine has the
+  // microphone (many Android phones can't share it), so the bars follow its "hearing words" signals; on
+  // computers they follow your actual voice volume.
+  async function startBars() {
+    const v = voice.current;
+    v.target = 0; v.shown = 0;
+    const phone = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+    let meter: (() => number) | null = null, release = () => {};
+    if (!phone && navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const ctx = new AudioContext(), an = ctx.createAnalyser();
+        an.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(an);
+        const buf = new Float32Array(an.fftSize);
+        meter = () => { an.getFloatTimeDomainData(buf); let s = 0; for (const x of buf) s += x * x; return Math.min(1, Math.max(0, (Math.sqrt(s / buf.length) - 0.015) * 9)); };
+        release = () => { stream.getTracks().forEach((t) => t.stop()); ctx.close().catch(() => {}); };
+      } catch { meter = null; }
+    }
+    if (!rec.current) { release(); return; } // listening already ended while the meter was starting
+    const frame = (t: number) => {
+      if (meter) v.target = meter(); else v.target *= 0.9; // signals from the speech engine fade unless more words come
+      v.shown += (v.target - v.shown) * (v.target > v.shown ? 0.5 : 0.18);
+      bars.current.forEach((b, i) => { if (b) b.style.transform = `scaleY(${(0.2 + v.shown * (0.3 + 0.5 * Math.abs(Math.sin(t / 130 + i * 1.7)))).toFixed(3)})`; });
+      v.raf = requestAnimationFrame(frame);
+    };
+    v.raf = requestAnimationFrame(frame);
+    v.stop = () => { cancelAnimationFrame(v.raf); release(); v.stop = () => {}; };
+  }
+  const heard = () => { voice.current.target = 1; }; // a burst of words just came in (phones)
+
+  // Voice: the words appear in the box as you speak, without repeats; it stops by itself after about 2 seconds of
+  // quiet (or tap again to stop) and then adds a full stop or question mark if the phone didn't. Tap the mic again
+  // later to add more to what's already there. Nigerian English; works in Chrome on Android and Safari on iPhone.
   function talk() {
     if (rec.current) { rec.current.stop(); return; }
     const W = window as unknown as { SpeechRecognition?: new () => SpeechRec; webkitSpeechRecognition?: new () => SpeechRec };
@@ -172,33 +208,31 @@ export default function KikiTab() {
     r.continuous = true;
     r.maxAlternatives = 1;
     const base = input.trim();
-    const android = /Android/i.test(navigator.userAgent);
-    let quiet = 0;
+    let quiet = 0, said = "";
     const wait = (ms: number) => { clearTimeout(quiet); quiet = window.setTimeout(() => { if (rec.current === r) r.stop(); }, ms); };
     r.onresult = (e) => {
       if (rec.current !== r) return;
-      let fin = "", now = "";
-      for (let i = 0; i < e.results.length; i++) {
-        const res = e.results[i], t = res[0].transcript.trim();
-        if (!t) continue;
-        // Android can repeat earlier words as an extra "final" with no confidence (some phones mark every result
-        // that way), and sometimes sends the whole sentence so far instead of the new words. Those are kept as
-        // words in progress rather than dropped, and joinWords keeps each word once.
-        if (res.isFinal && !(android && res[0].confidence === 0)) fin = joinWords(fin, t);
-        else now = joinWords(now, t);
-      }
-      const said = joinWords(fin, now);
+      // Every piece so far, in order; mergeSpeech drops the words phones send twice (lib/speech.ts).
+      said = mergeSpeech(Array.from({ length: e.results.length }, (_, i) => e.results[i][0].transcript));
       setInput(base && said ? `${base} ${said}` : base || said);
+      heard();
       wait(2000);
     };
+    r.onspeechstart = () => heard();
     r.onerror = (e) => {
       if (e.error === "not-allowed" || e.error === "service-not-allowed") setErr("Allow the microphone for PassPal to talk to Kiki.");
       else if (e.error === "network") setErr("Voice needs a connection.");
     };
-    r.onend = () => { clearTimeout(quiet); if (rec.current === r) { rec.current = null; setListening(false); } };
+    r.onend = () => {
+      clearTimeout(quiet);
+      voice.current.stop();
+      if (rec.current !== r) return; // sent or cancelled meanwhile
+      rec.current = null; setListening(false);
+      if (said) setInput(base ? `${base} ${punctuate(said)}` : punctuate(said));
+    };
     rec.current = r;
     setErr(""); setListening(true);
-    try { r.start(); wait(7000); } catch { rec.current = null; setListening(false); }
+    try { r.start(); wait(7000); startBars(); } catch { rec.current = null; setListening(false); }
   }
 
   const code = courses.find((c) => c.id === courseId)?.code;
@@ -217,7 +251,7 @@ export default function KikiTab() {
   return (
     <main style={{ position: "relative", minHeight: "100dvh", paddingBottom: `calc(${above} + 18px)`, isolation: "isolate", overflowX: "clip", ["--dockw" as string]: "820px" }}>
       <div className="kbg" /><div className="kglow" />
-      <svg className="stars" width="100%" height="520" aria-hidden>
+      <svg className="stars" width="100%" height="680" style={{ height: 680 }} aria-hidden>
         {STARS.map(([x, y, r], i) => <circle key={i} cx={`${x}%`} cy={`${y}%`} r={r} fill="#fff" opacity={0.5} />)}
       </svg>
 
@@ -242,7 +276,10 @@ export default function KikiTab() {
 
       {msgs.length === 0 ? (
         <div className="flex flex-col items-center justify-center" style={{ padding: "0 20px", minHeight: `calc(100dvh - 76px - ${above} - 24px)` }}>
-          <div className="bob"><Kiki mood="wave" size={kikiSize} /></div>
+          <div style={{ position: "relative" }}>
+            <KikiBackdrop size={kikiSize} />
+            <div className="bob"><Kiki mood="wave" size={kikiSize} /></div>
+          </div>
           <h1 className="f text-center fadein" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.12, marginTop: 6, maxWidth: 520 }}>{g.line}</h1>
           <p className="mu text-center fadein" style={{ fontSize: 15, fontWeight: 700, marginTop: 6 }}>{g.sub}</p>
           {err && <p className="xs text-center" style={{ color: "var(--tail)", marginTop: 12, fontWeight: 800 }}>{err}</p>}
@@ -313,7 +350,7 @@ export default function KikiTab() {
             {canTalk && (
               <button type="button" className={`av${listening ? " kmic-on" : ""}`} onClick={talk} aria-label={listening ? "Stop listening" : input.trim() ? "Speak to add more" : "Speak"} aria-pressed={listening}
                 style={{ width: 42, height: 42, color: listening ? "#fff" : "var(--muted)", background: listening ? "var(--tail)" : "transparent" }}>
-                {listening ? <span className="waves" aria-hidden><i /><i /><i /><i /><i /></span> : <Icon name="mic" size={20} />}
+                {listening ? <span className="waves" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} ref={(el) => { bars.current[i] = el; }} />)}</span> : <Icon name="mic" size={20} />}
               </button>
             )}
             <button className="av" disabled={!canSend} aria-label="Send"
@@ -324,7 +361,8 @@ export default function KikiTab() {
         </form>
       </div>
 
-      <ChatHistory open={history} current={chatId} onClose={() => setHistory(false)} onPick={(id) => { openChat(id); }} onNew={newChat} />
+      <ChatHistory open={history} current={chatId} onClose={() => setHistory(false)} onPick={(id) => { openChat(id); }} onNew={newChat}
+        onDeleted={(id) => { if (id === chatId) newChat(); }} />
     </main>
   );
 }
@@ -352,14 +390,5 @@ type SpeechRec = {
   lang: string; interimResults: boolean; continuous: boolean; maxAlternatives: number;
   start: () => void; stop: () => void; abort: () => void;
   onresult: (e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string; confidence: number } }> }) => void;
-  onerror: (e: { error: string }) => void; onend: () => void;
+  onerror: (e: { error: string }) => void; onend: () => void; onspeechstart: () => void;
 };
-// "what is" + "what is a stack" -> "what is a stack"; "what is" + "a stack" -> "what is a stack".
-function joinWords(a: string, b: string) {
-  if (!a) return b;
-  if (!b) return a;
-  const x = a.toLowerCase(), y = b.toLowerCase();
-  if (y.startsWith(x)) return b;
-  if (x.endsWith(y)) return a;
-  return `${a} ${b}`;
-}
