@@ -101,38 +101,54 @@ export async function saveQuiz(sb: SupabaseClient, userId: string, o: { courseId
 }
 
 // Questions for a buddy challenge (3 to 100). Big sets are written in batches of up to 20 at the same time, each
-// from a different part of the material, so 100 questions take about as long as 20 and don't repeat.
+// from a different part of the material, so 100 questions take about as long as 20 and don't repeat. Each batch
+// writes a few spare questions, so a batch that comes back short or repeats another batch's question never
+// leaves the set short; if it still is (a batch failed), one more batch fills the gap while there's time.
 const BATCH = 20;
+const spare = (size: number) => size + Math.max(2, Math.ceil(size * 0.15));
 export async function challengeQuestions(ai: Anthropic, material: Material, o: { n: number; qtype: "objective" | "fill" }): Promise<ChallengeQ[]> {
+  const started = Date.now();
   const n = Math.max(3, Math.min(100, Math.round(o.n) || 5));
   const k = Math.ceil(n / BATCH);
   const parts = splitText(material.text.slice(0, MAX_TEXT * 2), k);
   const sizes = Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
+  const write = async (count: number, focus: string, text: string) => {
+    const prompt = o.qtype === "fill"
+      ? `Write exactly ${count} fill-in-the-gap questions for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus}
+Each "sentence" is one clear sentence from the material with the key term replaced by "____" (exactly one gap). "answer" is the missing word or short phrase (1 to 3 words) that the material uses. "also_accept" lists other correct ways to write it (e.g. abbreviations, singular/plural) or is empty. "explanation" is one short sentence.
+${STANDALONE}`
+      : `Write exactly ${count} multiple-choice questions (options A to D, exactly one correct) for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus} Make wrong options plausible. "explanation" is one short sentence. topic_tag is a 2 to 4 word topic name.
+${STANDALONE}`;
+    const parsed = await run(ai, o.qtype === "fill" ? Fill : Objective, ask(material, prompt, text), Math.min(16000, 600 + count * 450));
+    return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, count);
+  };
   const batches = await Promise.all(sizes.map(async (size, i) => {
     const focus = k > 1 ? (parts.length === k
       ? `\nThis is part ${i + 1} of ${k} of the student's material, so cover the points in this part.`
       : `\nThe questions are being written in ${k} batches; this is batch ${i + 1}. Work through the material in order and take your questions from part ${i + 1} of ${k} of it, so batches don't overlap.`) : "";
-    const prompt = o.qtype === "fill"
-      ? `Write exactly ${size} fill-in-the-gap questions for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus}
-Each "sentence" is one clear sentence from the material with the key term replaced by "____" (exactly one gap). "answer" is the missing word or short phrase (1 to 3 words) that the material uses. "also_accept" lists other correct ways to write it (e.g. abbreviations, singular/plural) or is empty. "explanation" is one short sentence.
-${STANDALONE}`
-      : `Write exactly ${size} multiple-choice questions (options A to D, exactly one correct) for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus} Make wrong options plausible. "explanation" is one short sentence. topic_tag is a 2 to 4 word topic name.
-${STANDALONE}`;
     try {
-      const parsed = await run(ai, o.qtype === "fill" ? Fill : Objective, ask(material, prompt, parts.length === k ? parts[i] : material.text), Math.min(16000, 600 + size * 450));
-      return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, size);
+      return await write(spare(size), focus, parts.length === k ? parts[i] : material.text);
     } catch (e) {
       if (k === 1) throw e;
       console.error(`challenge batch ${i + 1}/${k} failed:`, e);
       return []; // one batch failing still leaves the others
     }
   }));
-  const seen = new Set<string>();
-  return batches.flat().map((q) => o.qtype === "fill"
+  const toQ = (q: Record<string, unknown>): ChallengeQ => o.qtype === "fill"
     ? { question_text: String(q.sentence), options: null, answer: String(q.answer).slice(0, 80), accept: ((q.also_accept as string[]) ?? []).slice(0, 5), explanation: String(q.explanation ?? "") }
-    : { question_text: String(q.question_text), options: q.options as Record<string, string>, answer: String(q.correct_answer), explanation: String(q.explanation ?? "") })
-    .filter((q) => { const key = q.question_text.toLowerCase().replace(/\W+/g, " ").trim(); return key && !seen.has(key) && (seen.add(key), true); })
-    .slice(0, n);
+    : { question_text: String(q.question_text), options: q.options as Record<string, string>, answer: String(q.correct_answer), explanation: String(q.explanation ?? "") };
+  const seen = new Set<string>();
+  const fresh = (q: ChallengeQ) => { const key = q.question_text.toLowerCase().replace(/\W+/g, " ").trim(); return !!key && !seen.has(key) && (seen.add(key), true); };
+  // Each batch's own share first (so every part of the material is covered), then the spares fill any gaps.
+  const out = [...batches.flatMap((b, i) => b.slice(0, sizes[i])), ...batches.flatMap((b, i) => b.slice(sizes[i]))].map(toQ).filter(fresh);
+  if (out.length < n && Date.now() - started < 60000) {
+    const gap = n - out.length, have = out.map((q) => `- ${q.question_text}`).join("\n").slice(0, 12000);
+    try {
+      const more = await write(spare(gap), `\nThese questions are already in the set, so write different ones:\n${have}`, material.text);
+      out.push(...more.map(toQ).filter(fresh));
+    } catch (e) { console.error("challenge top-up failed:", e); }
+  }
+  return out.slice(0, n);
 }
 
 // Splits text into k parts of similar length at paragraph (or line) breaks. Returns [] when the text is too

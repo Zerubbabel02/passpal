@@ -204,13 +204,16 @@ type ToolCtx = { ai: Anthropic; supabase: SupabaseClient; userId: string; course
 async function runTool(call: Anthropic.ToolUseBlock, c: ToolCtx): Promise<{ text: string; card?: ChatCard }> {
   const input = (call.input ?? {}) as Record<string, unknown>;
   const title = String(input.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "Kiki's quiz";
-  const topic = String(input.topic ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+  const noNotes = !hasMaterial(c.material) || (!c.material.files.length && c.material.text.length < 400);
+  // Kiki sometimes names the topic only in the title ("AFCON History Challenge"); with no notes, that's the topic.
+  const fromTitle = noNotes ? String(input.title ?? "").replace(/\b(challenge|quiz|showdown|battle|test)\b/gi, " ") : "";
+  const topic = (String(input.topic ?? "").trim() || fromTitle).replace(/\s+/g, " ").trim().slice(0, 300);
   const n0 = Math.round(Number(input.num_questions)) || 10;
   if (topic) {
     // Any topic: a fact sheet first (with a web search for current affairs), then questions from it.
     try { c.material = (await researchTopic(c.ai, topic, call.name === "challenge_buddy" ? Math.min(110, Math.max(30, n0 + 10)) : Math.min(60, Math.max(30, n0 * 2)))).material; }
     catch (e) { if (declined(e)) return { text: NO_QUIZ_TEXT }; throw e; }
-  } else if (!hasMaterial(c.material) || (!c.material.files.length && c.material.text.length < 400)) {
+  } else if (noNotes) {
     return { text: "Tell me a topic (like \"Nigerian history\" or \"current affairs\"), or tap **+** to attach your notes, and I'll make the quiz." };
   }
 
@@ -234,7 +237,7 @@ async function runTool(call: Anthropic.ToolUseBlock, c: ToolCtx): Promise<{ text
     if (questions.length < 3) return { text: "I couldn't make enough questions from that. Try attaching more of your notes." };
     const r = await sendChallenge(c.supabase, c.userId, { opponentId: b.buddy.id, qtype, courseId: c.courseId, title, questions });
     if ("error" in r) return { text: r.error };
-    return { text: `Challenge sent to ${b.buddy.name}: ${questions.length} questions${questions.length < n ? ` (all I could make from your files)` : ""}. Play your turn now; ${b.buddy.name} has 12 hours to play theirs.`,
+    return { text: `Challenge sent to ${b.buddy.name}: ${questions.length} questions${questions.length < n ? (topic ? " (all I could make on this topic)" : " (all I could make from your notes)") : ""}. Play your turn now; ${b.buddy.name} has 12 hours to play theirs.`,
       card: { type: "challenge", id: r.id, n: questions.length, title, buddy: b.buddy.name } };
   }
   return { text: "" };
