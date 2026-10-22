@@ -1,85 +1,79 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import Reader, { lastPage } from "@/components/Reader";
 import { openPdf } from "@/lib/pdf";
 
-// Shows an original file: a photo as it is, a PDF page by page (drawn on the phone with pdf.js, so it works
-// offline and on phones without a PDF viewer). "Save to phone" keeps a copy in Downloads.
-export default function FileView({ blob, mime, title }: { blob: Blob; mime: string; title: string }) {
+// An original file on an item page: the top of page 1 (or the photo) as a card. Tapping it opens the
+// full-screen reader. Drawn on the phone with pdf.js, so it works offline and on phones without a PDF viewer.
+// "Save to phone" keeps a copy in Downloads.
+export default function FileView({ blob, mime, title, readKey, quizHref, onKikiText, startOpen = false }: {
+  blob: Blob; mime: string; title: string; readKey: string;
+  quizHref?: string | null; onKikiText?: () => void; startOpen?: boolean;
+}) {
+  const isPdf = mime === "application/pdf";
   const [url, setUrl] = useState("");
+  const [open, setOpen] = useState(startOpen);
+  const [pages, setPages] = useState(0);
+  const [err, setErr] = useState("");
+  const thumb = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const u = URL.createObjectURL(blob);
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [blob]);
-  const ext = mime === "application/pdf" ? "pdf" : mime.split("/")[1] || "jpg";
+
+  // Draw the top of page 1 for the card.
+  useEffect(() => {
+    if (!isPdf) return;
+    let dead = false;
+    (async () => {
+      const d = await openPdf(blob);
+      try {
+        if (dead) return;
+        setPages(d.numPages);
+        const page = await d.getPage(1);
+        const el = thumb.current;
+        if (!el || dead) return;
+        const v1 = page.getViewport({ scale: 1 });
+        const v = page.getViewport({ scale: ((el.clientWidth || 340) / v1.width) * Math.min(window.devicePixelRatio || 1, 2) });
+        const c = document.createElement("canvas");
+        c.width = Math.floor(v.width); c.height = Math.floor(v.height);
+        await page.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport: v }).promise;
+        if (!dead) el.replaceChildren(c);
+      } finally { d.destroy(); }
+    })().catch((e) => { console.error("PDF preview failed:", e); setErr("Couldn't show this PDF here. Use Save to phone to open it in a PDF app."); });
+    return () => { dead = true; };
+  }, [blob, isPdf]);
+
+  const ext = isPdf ? "pdf" : mime.split("/")[1] || "jpg";
   const name = `${title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "PassPal"}.${ext}`;
+  const at = open ? 1 : lastPage(readKey);
   return (
     <div className="flex flex-col gap-2">
-      {mime === "application/pdf" ? <PdfPages blob={blob} /> : url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={title} style={{ width: "100%", borderRadius: 16, border: "2px solid var(--cb)", background: "#fff" }} />
+      {err ? <p className="sm mu b7">{err}</p> : (
+        <button className="card fvcard" onClick={() => setOpen(true)} aria-label={`Read ${title} full screen`}>
+          <span ref={thumb} className="fvthumb">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {!isPdf ? url && <img src={url} alt="" /> : <span className="shim" />}
+          </span>
+          <span className="flex items-center gap-3" style={{ padding: "12px 14px" }}>
+            <span className="ico-t" style={{ width: 40, height: 40, background: isPdf ? "var(--tail)" : "var(--sky)", color: "#fff" }}>
+              <Icon name={isPdf ? "book" : "image"} size={19} /></span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="sm b9 fx" style={{ display: "block" }}>{at > 1 ? `Continue reading · page ${at}` : "Read full screen"}</span>
+              <span className="xs mu b7">{isPdf ? (pages ? `${pages} page${pages === 1 ? "" : "s"} · pinch to zoom` : "Opening...") : "Photo · pinch to zoom"}</span>
+            </span>
+            <Icon name="expand" size={20} sw={2.6} className="fa" />
+          </span>
+        </button>
       )}
       {url && (
         <a href={url} download={name} className="chip" style={{ alignSelf: "flex-start" }}>
-          <Icon name="upload" size={15} sw={2.6} style={{ transform: "rotate(180deg)" }} />Save to phone
+          <Icon name="download" size={15} sw={2.6} />Save to phone
         </a>
       )}
-    </div>
-  );
-}
-
-function PdfPages({ blob }: { blob: Blob }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [pages, setPages] = useState(0);
-  const [shown, setShown] = useState(3);
-  const [err, setErr] = useState("");
-  const doc = useRef<Awaited<ReturnType<typeof openPdf>> | null>(null);
-  const drawn = useRef(0);
-
-  useEffect(() => {
-    let dead = false;
-    drawn.current = 0;
-    if (box.current) box.current.innerHTML = "";
-    openPdf(blob).then((d) => { if (dead) { d.destroy(); return; } doc.current = d; setPages(d.numPages); })
-      .catch((e) => { console.error("PDF open failed:", e); setErr("Couldn't open this PDF here. Use Save to phone to open it in a PDF app."); });
-    return () => { dead = true; doc.current?.destroy(); doc.current = null; };
-  }, [blob]);
-
-  // Draw pages one after another, as wide as the screen allows (sharp on high-resolution phones).
-  useEffect(() => {
-    let stop = false;
-    (async () => {
-      const d = doc.current, el = box.current;
-      if (!d || !el) return;
-      const width = el.clientWidth || 360, dpr = Math.min(window.devicePixelRatio || 1, 2);
-      for (let i = drawn.current + 1; i <= Math.min(shown, pages) && !stop; i++) {
-        const page = await d.getPage(i);
-        const v1 = page.getViewport({ scale: 1 });
-        const v = page.getViewport({ scale: (width / v1.width) * dpr });
-        const c = document.createElement("canvas");
-        c.width = Math.floor(v.width); c.height = Math.floor(v.height);
-        c.style.width = "100%"; c.style.display = "block"; c.style.borderRadius = "12px"; c.style.background = "#fff";
-        c.setAttribute("aria-label", `Page ${i}`);
-        await page.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport: v }).promise;
-        if (stop) return;
-        const wrap = document.createElement("div");
-        wrap.className = "pdfpage";
-        wrap.appendChild(c);
-        el.appendChild(wrap);
-        drawn.current = i;
-      }
-    })().catch(() => {});
-    return () => { stop = true; };
-  }, [pages, shown]);
-
-  if (err) return <p className="sm mu b7">{err}</p>;
-  return (
-    <div>
-      <div ref={box} className="flex flex-col gap-2" />
-      {!pages && <div className="shim" style={{ height: 420, borderRadius: 12 }} />}
-      {pages > 0 && <p className="xs mu b8" style={{ marginTop: 8 }}>{Math.min(shown, pages)} of {pages} page{pages === 1 ? "" : "s"}</p>}
-      {shown < pages && <button type="button" className="btn sec sm2" style={{ marginTop: 8 }} onClick={() => setShown((s) => s + 5)}>Show more pages</button>}
+      {open && <Reader blob={blob} mime={mime} title={title} saveName={name} memKey={readKey} quizHref={quizHref} onKikiText={onKikiText} onClose={() => setOpen(false)} />}
     </div>
   );
 }

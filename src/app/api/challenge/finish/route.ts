@@ -27,7 +27,7 @@ export async function POST(request: Request) {
   if (!s.me.done) return NextResponse.json(s);
   await recordPractice(user.id, {
     key: `challenge:${id}`, xp: (s.me.score ?? 0) * 4 + 10, seconds: Number(seconds) || 0, day, kind: "challenge",
-    text: `played a challenge with ${s.them.name} (${s.me.score}/${s.n})`, courseId: s.course_id ?? null,
+    text: `played a challenge with ${s.them.name} (${s.me.score}/${s.n})`, courseId: s.course_id ?? null, withUser: s.them.id,
   });
   // Read it again so the reply includes the XP that was actually paid ("earned").
   const final = ((await supabase.rpc("challenge_get", { p_id: id })).data ?? s) as State;

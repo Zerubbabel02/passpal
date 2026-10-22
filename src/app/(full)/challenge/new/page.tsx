@@ -10,10 +10,11 @@ import { sendInvite, watchOnline } from "@/lib/live";
 import { timeAgo } from "@/lib/library";
 
 type Buddy = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null };
-type SetRow = { id: string; created_at: string; num_questions: number; handouts: { title: string } | { title: string }[] | null; courses: { code: string } | { code: string }[] | null };
+type SetRow = { id: string; created_at: string; num_questions: number; title: string | null; handouts: { title: string } | { title: string }[] | null; courses: { code: string } | { code: string }[] | null };
+const COUNTS = [5, 10, 20, 30, 50, 100];
 const one = <T,>(x: T | T[] | null) => (Array.isArray(x) ? x[0] : x) ?? null;
 
-// Set up a challenge: pick the questions, then play live (if your buddy is online) or send it for later.
+// Set up a challenge: pick the questions (5 to 100), then play live (if your buddy is online) or send it for later.
 export default function NewChallenge() {
   const sb = createClient();
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function NewChallenge() {
       const [{ data: b }, { data: p }, { data: s }] = await Promise.all([
         sb.from("public_profiles").select("id,display_name,full_name,username,avatar_url").eq("id", id).maybeSingle(),
         sb.from("profiles").select("display_name,full_name").eq("id", user.id).maybeSingle(),
-        sb.from("cbt_sets").select("id,created_at,num_questions,handouts(title),courses(code)").eq("user_id", user.id).eq("question_type", "objective").order("created_at", { ascending: false }).limit(20),
+        sb.from("cbt_sets").select("id,created_at,num_questions,title,handouts(title),courses(code)").eq("user_id", user.id).eq("question_type", "objective").order("created_at", { ascending: false }).limit(20),
       ]);
       if (cancelled) return; // left the page while loading: don't start watching
       setBuddy(b as Buddy | null);
@@ -53,7 +54,10 @@ export default function NewChallenge() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = buddy?.display_name || (buddy?.full_name || "").split(" ")[0] || (buddy?.username ? "@" + buddy.username : "your buddy");
-  const setTitle = (s: SetRow) => one(s.handouts)?.title || `${one(s.courses)?.code ?? "Quiz"} quiz`;
+  const setTitle = (s: SetRow) => s.title || one(s.handouts)?.title || `${one(s.courses)?.code ?? "Quiz"} quiz`;
+  // From one of your quizzes, the challenge can only have as many questions as that quiz.
+  const most = source === "quiz" ? (sets?.find((s) => s.id === setId)?.num_questions ?? 0) : 100;
+  useEffect(() => { if (source === "quiz" && most >= 3 && n > most) setN(COUNTS.filter((k) => k <= most).pop() ?? most); }, [source, most]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function create(live: boolean) {
     if (!buddy || !me) return;
@@ -130,13 +134,16 @@ export default function NewChallenge() {
 
           <div>
             <p className="xs mu b8" style={{ marginBottom: 6 }}>How many questions</p>
-            <div className="flex gap-2">{[5, 10].map((k) => <button key={k} className={`chip${n === k ? " on" : ""}`} onClick={() => setN(k)}>{k} questions</button>)}</div>
+            <div className="flex gap-2 flex-wrap">{COUNTS.map((k) => (
+              <button key={k} className={`chip${n === k ? " on" : ""}`} disabled={source === "quiz" && k > most} style={{ opacity: source === "quiz" && k > most ? 0.4 : 1 }} onClick={() => setN(k)}>{k}</button>
+            ))}</div>
+            <p className="xs mu b7" style={{ marginTop: 6 }}>{source === "quiz" ? `That quiz has ${most} questions.` : n >= 50 ? `Kiki writes ${n} questions in about half a minute. Make sure your notes cover enough topics.` : "Up to 100 questions."}</p>
           </div>
 
           {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
           <div className="flex flex-col gap-2" style={{ marginTop: 4 }}>
             {online && <button className="btn grape" disabled={!!busy} onClick={() => create(true)}><Icon name="bolt" size={19} />{busy === "live" ? "Starting..." : "Play live now"}</button>}
-            <button className={`btn${online ? " sec" : ""}`} disabled={!!busy} onClick={() => create(false)}>{busy === "later" ? "Creating..." : online ? `Send it: ${name} plays later` : "Send challenge and play my turn"}</button>
+            <button className={`btn${online ? " sec" : ""}`} disabled={!!busy} onClick={() => create(false)}>{busy === "later" ? (source === "ai" && n >= 30 ? `Kiki is writing ${n} questions...` : "Creating...") : online ? `Send it: ${name} plays later` : "Send challenge and play my turn"}</button>
           </div>
           <p className="xs mu text-center">Right answers earn 4 XP each. The winner gets +20 bonus XP (up to 3 wins a day per buddy).</p>
         </>

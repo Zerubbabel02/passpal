@@ -22,7 +22,7 @@ export async function clearLocalData() {
   try {
     await clearOffline();
     for (const k of Object.keys(localStorage)) {
-      if (k.startsWith("pp-quiz-") || k.startsWith("pp-essay-") || ["pp-saved", "pp-resume", "pp-chat-since", "pp-pk-tip"].includes(k)) localStorage.removeItem(k);
+      if (k.startsWith("pp-quiz-") || k.startsWith("pp-essay-") || ["pp-saved", "pp-resume", "pp-chat-since", "pp-chat", "pp-pk-tip"].includes(k)) localStorage.removeItem(k);
     }
     sessionStorage.clear();
   } catch {}

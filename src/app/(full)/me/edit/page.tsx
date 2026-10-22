@@ -7,11 +7,15 @@ import { Avatar } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { PageHead } from "@/components/Sheet";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
+import { ContactFields } from "@/components/Contacts";
+import { EMPTY_FORM, fromForm, loadContacts, saveContacts, toForm, type ContactForm } from "@/lib/contacts";
 
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
 
-// Edit profile (blueprint p.21): photo, names, username, school, department and level.
-// /me/edit?pick=school opens the school list straight away (from the "Pick your school" card on Home).
+// Edit profile (blueprint p.21): photo, names, username, school, department and level, and private contact
+// details (shared only in accepted tutor sessions).
+// /me/edit?pick=school opens the school list straight away (from the "Pick your school" card on Home);
+// /me/edit#contacts jumps to the contact details.
 export default function EditProfile() {
   const sb = createClient();
   const router = useRouter();
@@ -23,6 +27,8 @@ export default function EditProfile() {
   const [dep, setDep] = useState<PickedDept | null>(null);
   const [pickNow, setPickNow] = useState(false);
   const [avatar, setAvatar] = useState<string | null>(null);
+  const [ct, setCt] = useState<ContactForm>(EMPTY_FORM);
+  const [ctState, setCtState] = useState<"loading" | "ready" | "failed">("loading");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState("");
@@ -31,6 +37,10 @@ export default function EditProfile() {
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
+      loadContacts(sb, user.id).then((c) => {
+        setCt(toForm(c)); setCtState("ready");
+        if (location.hash === "#contacts") setTimeout(() => document.getElementById("contacts")?.scrollIntoView({ block: "start" }), 50);
+      }).catch(() => setCtState("failed"));
       const { data: p } = await sb.from("profiles").select("full_name,display_name,username,level,avatar_url,schools!profiles_school_id_fkey(id,short,name),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
       if (p) {
         setF({ full_name: p.full_name || "", display_name: p.display_name || "", username: p.username || "", level: p.level || "" });
@@ -64,13 +74,17 @@ export default function EditProfile() {
     const username = f.username.trim().toLowerCase();
     if (!/^[a-z0-9_]{3,20}$/.test(username)) { setErr("Usernames are 3 to 20 letters, numbers or _ (no spaces)."); return; }
     if (!sch || !dep) { setErr("Pick your school and department from the lists."); return; }
+    const c = ctState === "ready" ? fromForm(ct) : null;
+    if (c && "error" in c) { setErr(c.error); return; }
     setBusy(true); setErr("");
     const { error } = await sb.from("profiles").update({
       full_name: f.full_name.trim() || null, display_name: f.display_name.trim() || null, username,
       level: f.level || null, school_id: sch?.id ?? null, school: sch?.short ?? null, department_id: dep?.id ?? null, department: dep?.name ?? null,
     }).eq("id", uid);
+    if (error) { setBusy(false); setErr(/duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message); return; }
+    const cErr = c ? await saveContacts(sb, uid, c.ok) : "";
     setBusy(false);
-    if (error) { setErr(/duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message); return; }
+    if (cErr) { setErr(cErr); return; }
     router.push("/me");
     router.refresh();
   }
@@ -103,7 +117,12 @@ export default function EditProfile() {
       <SchoolFields school={sch} dept={dep} onSchool={pickSchool} onDept={setDep} openFirst={pickNow} />
       <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
         <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${f.level === l ? " on" : ""}`} onClick={() => setF({ ...f, level: l })}>{l}</button>)}</div></div>
-      {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
+      <div id="contacts" className="card flat" style={{ padding: 16, marginTop: 6, scrollMarginTop: 16 }}>
+        {ctState === "ready" ? <ContactFields value={ct} onChange={setCt} />
+          : ctState === "loading" ? <div className="shim" style={{ height: 120, borderRadius: 14 }} />
+          : <><p className="h3">Contact details</p><p className="xs mu b7" style={{ marginTop: 4 }}>Couldn&apos;t load your contact details. Check your connection and open this page again. Saving now keeps them as they are.</p></>}
+      </div>
+      {err &&<p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
       <button className="btn" style={{ marginTop: 8 }} disabled={busy} onClick={save}>{busy ? "Saving..." : "Save changes"}</button>
     </main>
   );

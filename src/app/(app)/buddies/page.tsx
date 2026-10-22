@@ -10,13 +10,15 @@ import { watchOnline } from "@/lib/live";
 
 type Pf = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null; streak_count: number | null; last_practiced_date: string | null };
 type F = { id: string; requester: string; addressee: string; status: string };
-type Ev = { id: string; user_id: string; kind: string | null; text: string | null; created_at: string };
+type Ev = { id: string; user_id: string; kind: string | null; text: string | null; created_at: string; with_user: string | null };
+const FIRST = 3; // each list shows this many until "See all"
 type Ch = { id: string; i_am: string; other_id: string; other_name: string; other_avatar: string | null; status: string; title: string | null; n: number;
   my_done: boolean; their_done: boolean; my_score: number | null; their_score: number | null; winner: string | null; created_at: string; expires_at: string };
 const COLS = ["var(--sky)", "var(--grape)", "var(--tail)", "var(--p)", "var(--gold-d)"];
 const left = (iso: string) => { const h = (new Date(iso).getTime() - Date.now()) / 3600000; return h < 1 ? `${Math.max(1, Math.round(h * 60))}m left` : `${Math.floor(h)}h left`; };
 
 // Study buddies: add by username, see each other's streaks, keep a shared streak, cheer achievements.
+// "This week" shows buddies' activity; a challenge result only shows to the two people who played it (016).
 export default function Buddies() {
   const sb = createClient();
   const [me, setMe] = useState("");
@@ -33,6 +35,8 @@ export default function Buddies() {
   const [copied, setCopied] = useState(false);
   const [online, setOnline] = useState<Set<string>>(new Set());
   const [challenges, setChallenges] = useState<Ch[] | null>(null);
+  const [allCh, setAllCh] = useState(false);
+  const [allFeed, setAllFeed] = useState(false);
 
   async function load() {
     const { data: { user } } = await sb.auth.getUser();
@@ -55,7 +59,7 @@ export default function Buddies() {
     const [{ data: ps }, { data: days }, { data: evs }, { data: mine }] = await Promise.all([
       ids.length ? sb.from("public_profiles").select("id,display_name,full_name,username,avatar_url,streak_count,last_practiced_date").in("id", ids) : Promise.resolve({ data: [] }),
       sb.from("practice_days").select("user_id,day").in("user_id", [user.id, ...friends]).gte("day", since),
-      friends.length ? sb.from("buddy_events").select("id,user_id,kind,text,created_at").in("user_id", friends).gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
+      friends.length ? sb.from("buddy_events").select("id,user_id,kind,text,created_at,with_user").in("user_id", friends).gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
       sb.from("buddy_events").select("id").eq("user_id", user.id).gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()),
     ]);
     setPf(Object.fromEntries(((ps ?? []) as Pf[]).map((p) => [p.id, p])));
@@ -135,6 +139,9 @@ export default function Buddies() {
   const friends = (fs ?? []).filter((f) => f.status === "accepted");
   const t = ymd(new Date()), y = ymd(new Date(Date.now() - 86400000));
   const streakOf = (id: string) => { const p = pf[id]; return p?.streak_count && (p.last_practiced_date === t || p.last_practiced_date === y) ? p.streak_count : 0; };
+  // Challenges waiting for your turn come first.
+  const chSorted = (challenges ?? []).slice().sort((a, b) => Number(b.status === "open" && !b.my_done) - Number(a.status === "open" && !a.my_done));
+  const evText = (ev: Ev) => (ev.kind === "challenge" && ev.with_user === me ? (ev.text ?? "").replace(/^played a challenge with .+? \(/, "played a challenge with you (") : ev.text);
 
   return (
     <main className="pg flex flex-col gap-4" style={{ ["--pgw" as string]: "820px" }}>
@@ -223,7 +230,7 @@ export default function Buddies() {
         <div>
           <h2 className="h2" style={{ marginBottom: 10 }}>Challenges</h2>
           <div className="flex flex-col gap-2">
-            {challenges.slice(0, 8).map((c) => {
+            {chSorted.slice(0, allCh ? 50 : FIRST).map((c) => {
               const yourTurn = c.status === "open" && !c.my_done;
               const won = c.status === "done" && c.winner === me, lost = c.status === "done" && c.winner && c.winner !== me;
               const label = yourTurn ? (c.i_am === "opponent" ? `${c.other_name} challenged you · ${left(c.expires_at)}` : `Finish your turn · ${left(c.expires_at)}`)
@@ -244,6 +251,11 @@ export default function Buddies() {
               );
             })}
           </div>
+          {challenges.length > FIRST && (
+            <button className="chip" style={{ margin: "10px auto 0", display: "flex" }} onClick={() => setAllCh((v) => !v)}>
+              {allCh ? "Show less" : `See all ${challenges.length} challenges`}<Icon name={allCh ? "chevu" : "chevd"} size={14} sw={3} />
+            </button>
+          )}
         </div>
       )}
 
@@ -258,18 +270,23 @@ export default function Buddies() {
           <h2 className="h2" style={{ marginBottom: 10 }}>This week</h2>
           {feed.length === 0 && <p className="mu sm">No buddy activity yet this week.</p>}
           <div className="flex flex-col gap-2">
-            {feed.map((ev) => (
+            {feed.slice(0, allFeed ? feed.length : FIRST).map((ev) => (
               <div key={ev.id} className="card flex items-center gap-3" style={{ padding: "10px 12px", borderBottomWidth: 3 }}>
                 <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 12, background: ev.kind === "streak" ? "var(--gold)" : ev.kind === "essay" || ev.kind === "challenge" ? "var(--grape)" : ev.kind === "chat" ? "var(--sky)" : "var(--p)", color: "#fff" }}>
                   <Icon name={ev.kind === "streak" ? "flame" : ev.kind === "essay" ? "pencil" : ev.kind === "challenge" ? "bolt" : ev.kind === "chat" ? "spark" : "target"} size={17} />
                 </span>
-                <div style={{ flex: 1, minWidth: 0 }}><p className="sm"><b>{nm(ev.user_id)}</b> {ev.text}</p><p className="xs fa b8">{timeAgo(ev.created_at)}</p></div>
+                <div style={{ flex: 1, minWidth: 0 }}><p className="sm"><b>{nm(ev.user_id)}</b> {evText(ev)}</p><p className="xs fa b8">{timeAgo(ev.created_at)}</p></div>
                 <button className={`chip${cheered.has(ev.id) ? " on" : ""}`} style={{ height: 32 }} disabled={cheered.has(ev.id)} onClick={() => cheer(ev)}>
                   <Icon name="heart" size={14} sw={2.6} />{cheered.has(ev.id) ? "Cheered" : "Cheer"}
                 </button>
               </div>
             ))}
           </div>
+          {feed.length > FIRST && (
+            <button className="chip" style={{ margin: "10px auto 0", display: "flex" }} onClick={() => setAllFeed((v) => !v)}>
+              {allFeed ? "Show less" : `See more (${feed.length - FIRST})`}<Icon name={allFeed ? "chevu" : "chevd"} size={14} sw={3} />
+            </button>
+          )}
         </div>
       )}
     </main>

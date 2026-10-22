@@ -17,10 +17,11 @@ export function cleanDay(d?: string) {
 // `key` names the activity ("quiz:<attempt id>", "chat:<day>"...): each key counts once, however often it's sent.
 // Everything here is written with the server's key: students can't write their own XP, streak, practice days or
 // buddy-feed posts (migration 008). XP goes through grant_xp (capped at 150 per activity and 800 a day).
-// Callers must have checked that the activity really happened for `userId`.
+// Callers must have checked that the activity really happened for `userId`. `withUser` (challenges) names the other
+// player: only those two see a challenge in "This week" (migration 016).
 export async function recordPractice(
   userId: string,
-  o: { key: string; xp: number; seconds: number; day?: string; text: string; kind: string; courseId?: string | null },
+  o: { key: string; xp: number; seconds: number; day?: string; text: string; kind: string; courseId?: string | null; withUser?: string | null },
 ) {
   const db = adminClient();
   if (!db) { console.error("SUPABASE_SERVICE_ROLE_KEY is not set, so practice can't be recorded."); return null; }
@@ -46,7 +47,7 @@ export async function recordPractice(
   // XP isn't written here: grant_xp already added it, and writing a total back could undo a +20 win bonus.
   await db.from("profiles").update({ streak_count: streak, streak_best: best, last_practiced_date: day }).eq("id", userId);
 
-  const events = [{ user_id: userId, kind: o.kind, text: o.text }];
+  const events: { user_id: string; kind: string; text: string; with_user?: string | null }[] = [{ user_id: userId, kind: o.kind, text: o.text, with_user: o.withUser ?? null }];
   if (streak !== p.streak_count && [3, 7, 14, 30, 50, 100].includes(streak)) {
     events.push({ user_id: userId, kind: "streak", text: `hit a ${streak} day streak` });
   }

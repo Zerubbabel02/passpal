@@ -39,8 +39,13 @@ export default function Offline() {
         <span className="tag"><Icon name="wifi" size={11} />Offline</span>
       </div>
       <h1 className="h1" style={{ fontSize: 26 }}>{open.title}</h1>
-      {open.blob && open.mime && <FileView blob={open.blob} mime={open.mime} title={open.title} />}
-      {open.text && <div className="card" style={{ padding: 16 }}><p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, wordBreak: "break-word" }}>{open.text}</p></div>}
+      {open.blob && open.mime && <FileView blob={open.blob} mime={open.mime} title={open.title} readKey={`${open.k}:${open.id}`} />}
+      {open.text && (open.blob ? (
+        <details className="card" style={{ padding: 16 }}>
+          <summary className="xs b9" style={{ cursor: "pointer", color: "var(--p)" }}>See what Kiki read</summary>
+          <p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, wordBreak: "break-word", marginTop: 10 }}>{open.text}</p>
+        </details>
+      ) : <div className="card" style={{ padding: 16 }}><p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, wordBreak: "break-word" }}>{open.text}</p></div>)}
       <p className="xs mu b7">Quizzes need a connection. Reading works offline.</p>
     </main>
   );

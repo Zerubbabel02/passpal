@@ -3,10 +3,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PageHead } from "@/components/Sheet";
+import { ContactFields } from "@/components/Contacts";
+import { EMPTY_FORM, fromForm, hasContact, loadContacts, saveContacts, toForm, type ContactForm } from "@/lib/contacts";
 
 type Course = { id: string; code: string };
 
 // Become a tutor (or edit your tutor profile). New tutors show as "Pending review" until the owner verifies them.
+// Tutors give at least one way to reach them (the same contact details as in Edit profile); students see them
+// only once the tutor accepts their request.
 export default function Apply() {
   const sb = createClient();
   const router = useRouter();
@@ -16,6 +20,8 @@ export default function Apply() {
   const [subjects, setSubjects] = useState("");
   const [rate, setRate] = useState(1500);
   const [existing, setExisting] = useState(false);
+  const [ct, setCt] = useState<ContactForm>(EMPTY_FORM);
+  const [ctState, setCtState] = useState<"loading" | "ready" | "failed">("loading");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -23,6 +29,7 @@ export default function Apply() {
     sb.rpc("school_courses").select("id, code").then(({ data }) => data && setCourses(data as Course[]));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
+      loadContacts(sb, user.id).then((c) => { setCt(toForm(c)); setCtState("ready"); }).catch(() => setCtState("failed"));
       const [{ data: t }, { data: tc }] = await Promise.all([
         sb.from("tutors").select("bio,subjects,hourly_rate").eq("id", user.id).maybeSingle(),
         sb.from("tutor_courses").select("course_id").eq("tutor_id", user.id),
@@ -36,9 +43,15 @@ export default function Apply() {
 
   async function go() {
     if (!bio.trim() || !sel.size) { setErr("Add a short bio and pick at least one course."); return; }
+    if (ctState !== "ready") { setErr("Your contact details haven't loaded yet. Check your connection and open this page again."); return; }
+    const c = fromForm(ct);
+    if ("error" in c) { setErr(c.error); return; }
+    if (!hasContact(c.ok)) { setErr("Add at least one way for students to reach you, like your WhatsApp number."); return; }
     setBusy(true); setErr("");
     const { data: { user } } = await sb.auth.getUser();
     if (!user) { router.replace("/login"); return; }
+    const cErr = await saveContacts(sb, user.id, c.ok);
+    if (cErr) { setErr(cErr); setBusy(false); return; }
     const { error } = await sb.from("tutors").upsert({ id: user.id, bio: bio.trim(), subjects: subjects.trim() || null, hourly_rate: rate });
     if (error) { setErr(error.message); setBusy(false); return; }
     await sb.from("tutor_courses").delete().eq("tutor_id", user.id);
@@ -67,7 +80,14 @@ export default function Apply() {
         <input className="inp" placeholder="Exam technique, Python" value={subjects} onChange={(e) => setSubjects(e.target.value)} /></label>
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Rate per hour: <span className="fx">{rate ? `₦${rate.toLocaleString()}` : "Free"}</span></p>
         <input type="range" min={0} max={10000} step={500} value={rate} onChange={(e) => setRate(Number(e.target.value))} style={{ width: "100%", accentColor: "var(--p)" }} /></label>
-      {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
+      <div className="card flat" style={{ padding: 16 }}>
+        {ctState === "ready" ? (
+          <ContactFields value={ct} onChange={setCt} title="How students reach you"
+            note="Add at least one. Students see these only after you accept their session request. They're the same details as in Edit profile." />
+        ) : ctState === "loading" ? <div className="shim" style={{ height: 120, borderRadius: 14 }} />
+          : <><p className="h3">How students reach you</p><p className="xs mu b7" style={{ marginTop: 4 }}>Couldn&apos;t load your contact details. Check your connection and open this page again.</p></>}
+      </div>
+      {err &&<p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
       <button className="btn" disabled={busy} onClick={go}>{busy ? "Saving..." : existing ? "Save changes" : "Submit"}</button>
       {existing && <button className="btn sec" style={{ color: "var(--tail)" }} onClick={leave}>Stop tutoring</button>}
     </main>

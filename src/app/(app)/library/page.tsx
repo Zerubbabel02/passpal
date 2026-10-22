@@ -14,7 +14,10 @@ import { listOffline, offlineKeys, putOffline } from "@/lib/offline";
 type Row = {
   id: string; k?: "h" | "p"; title: string; type: string; code: string | null; at: string; fileMime: string | null;
   from?: string | null; shareId?: string; year?: string | null; session?: string | null; role?: string | null; hidden?: boolean;
+  fileId?: string | null; froms?: string[]; alsoFrom?: string[];
 };
+// "Anto", "Anto and Favour", "Anto and 2 others".
+const names = (l: string[]) => (l.length <= 1 ? l[0] ?? "a buddy" : l.length === 2 ? `${l[0]} and ${l[1]}` : `${l[0]} and ${l.length - 1} others`);
 type Me = { id: string; school: string | null; schoolShort: string | null; dept: string | null; deptName: string | null; level: string | null };
 type Role = { role: string; department_id: string; level: string };
 // Supabase returns a joined row as an object or a one-item list, depending on the relationship.
@@ -23,6 +26,8 @@ const LEVELS = ["100", "200", "300", "400", "500", "600"];
 
 // Library: My library (private: what you uploaded or saved, plus what buddies shared with you) and the
 // School library (official handouts and past questions for your class, added only by class reps and admins).
+// The same file shows once in My library: shares of a file you already have fold into your own copy ("Also
+// shared by Anto"), and the same file from several buddies is one card ("Shared by Anto and Favour").
 // My library works offline: your own items are saved on the phone automatically.
 export default function Library() {
   const sb = createClient();
@@ -151,18 +156,30 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
     (async () => {
       const [{ data: h, error }, { data: s }] = await Promise.all([
         sb.from("handouts").select("id,title,item_type,created_at,file_id,courses(code),files(mime)").eq("user_id", me.id).order("created_at", { ascending: false }).limit(200),
-        sb.from("handout_shares").select("id,created_at,from_user,handouts(id,title,item_type,created_at,courses(code),files(mime))").eq("to_user", me.id).order("created_at", { ascending: false }).limit(100),
+        sb.from("handout_shares").select("id,created_at,from_user,handouts(id,title,item_type,created_at,file_id,courses(code),files(mime))").eq("to_user", me.id).order("created_at", { ascending: false }).limit(100),
       ]);
       if (error) throw error;
-      const rows = (h ?? []).map((x) => ({ id: x.id, title: x.title, type: x.item_type, code: one<{ code: string }>(x.courses)?.code ?? null, at: x.created_at,
+      const rows: Row[] = (h ?? []).map((x) => ({ id: x.id, title: x.title, type: x.item_type, code: one<{ code: string }>(x.courses)?.code ?? null, at: x.created_at,
         fileMime: one<{ mime: string }>(x.files)?.mime ?? null, fileId: x.file_id as string | null }));
       setOwn(rows);
       const senders = [...new Set((s ?? []).map((x) => x.from_user))];
       const { data: ps } = senders.length ? await sb.from("public_profiles").select("id,display_name,full_name").in("id", senders) : { data: [] };
       const nm = (id: string) => { const p = (ps ?? []).find((x) => x.id === id); return p?.display_name || (p?.full_name || "").split(" ")[0] || "A buddy"; };
-      setShared((s ?? []).map((x) => { const hh = one<Record<string, unknown>>(x.handouts); return hh ? {
-        id: String(hh.id), title: String(hh.title), type: String(hh.item_type), code: one<{ code: string }>(hh.courses)?.code ?? null, at: x.created_at,
-        fileMime: one<{ mime: string }>(hh.files)?.mime ?? null, from: nm(x.from_user), shareId: x.id } : null; }).filter(Boolean) as Row[]);
+      // One card per file: newest share first, everyone who sent it listed.
+      const groups = new Map<string, Row>();
+      for (const x of s ?? []) {
+        const hh = one<Record<string, unknown>>(x.handouts);
+        if (!hh) continue;
+        const fileId = (hh.file_id as string | null) ?? null, key = fileId ?? String(hh.id), who = nm(x.from_user);
+        const g = groups.get(key);
+        if (g) { if (!g.froms!.includes(who)) g.froms!.push(who); continue; }
+        groups.set(key, { id: String(hh.id), title: String(hh.title), type: String(hh.item_type), code: one<{ code: string }>(hh.courses)?.code ?? null, at: x.created_at,
+          fileMime: one<{ mime: string }>(hh.files)?.mime ?? null, from: who, froms: [who], shareId: x.id, fileId });
+      }
+      const ownFiles = new Map(rows.filter((r) => r.fileId).map((r) => [r.fileId!, r]));
+      for (const g of groups.values()) { const mineToo = g.fileId ? ownFiles.get(g.fileId) : undefined; if (mineToo) mineToo.alsoFrom = [...(mineToo.alsoFrom ?? []), ...g.froms!]; }
+      setOwn([...rows]);
+      setShared([...groups.values()].map((g) => ({ ...g, from: names(g.froms!) })));
       if (!syncing) syncing = syncOwn(rows).finally(() => { syncing = null; });
     })().catch(() => { setOffline(true); fromLocal(); });
   }, [me, offline]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -187,7 +204,10 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
   }
 
   const needle = q.trim().toLowerCase();
-  const rows = filter === "shared" ? shared : filter === "offline" ? [...(own ?? []), ...shared, ...schoolSaved].filter((r) => saved.has(`${r.k ?? "h"}:${r.id}`)) : [...shared.slice(0, 3), ...(own ?? [])];
+  // "All": your own items (with any buddies who sent the same file), then up to 3 shared files you don't have.
+  const ownFileIds = new Set((own ?? []).flatMap((r) => (r.fileId ? [r.fileId] : [])));
+  const sharedNew = shared.filter((r) => !r.fileId || !ownFileIds.has(r.fileId));
+  const rows = filter === "shared" ? shared : filter === "offline" ? [...(own ?? []), ...shared, ...schoolSaved].filter((r) => saved.has(`${r.k ?? "h"}:${r.id}`)) : [...sharedNew.slice(0, 3), ...(own ?? [])];
   const shown = rows.filter((r) => match(r, needle));
   const seenIds = new Set<string>();
   const unique = shown.filter((r) => (seenIds.has(r.id) ? false : (seenIds.add(r.id), true)));
@@ -209,10 +229,11 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
               cta={!offline && <Link href="/library/new" className="btn" style={{ width: "auto", padding: "0 22px" }}>Add your first item</Link>} />)}
         {unique.map((r) => (
           <ItemCard key={`${r.k ?? "h"}${r.id}`} r={r} href={`/library/item/${r.id}?k=${r.k ?? "h"}`} saved={saved.has(`${r.k ?? "h"}:${r.id}`)}
-            extra={r.from ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--sky-d)" }}><Icon name="users" size={12} sw={2.6} />Shared by {r.from}</p> : undefined} />
+            extra={r.from ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--sky-d)" }}><Icon name="users" size={12} sw={2.6} />Shared by {r.from}{r.fileId && ownFileIds.has(r.fileId) ? " · you have it too" : ""}</p>
+              : r.alsoFrom?.length ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--sky-d)" }}><Icon name="users" size={12} sw={2.6} />Also shared by {names([...new Set(r.alsoFrom)])}</p> : undefined} />
         ))}
       </Grid>
-      {filter === "all" && shared.length > 3 && (
+      {filter === "all" && sharedNew.length > 3 && (
         <button className="chip" style={{ margin: "14px auto 0", display: "flex" }} onClick={() => setFilter("shared")}>See all {shared.length} shared with you</button>
       )}
     </>

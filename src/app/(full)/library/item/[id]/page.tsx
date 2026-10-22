@@ -12,8 +12,9 @@ import { downloadFile } from "@/lib/files";
 import { getOffline, mb, putOffline, removeOffline } from "@/lib/offline";
 
 // One library item. k=h: an item in My library (your own, or one a buddy shared with you). k=p: a School
-// library item. Make a quiz or essay from it in one tap; see the original PDF or photo; it opens offline once
-// saved on the phone (your own items always are).
+// library item. Make a quiz or essay from it in one tap; read the original PDF or photo full screen; it opens
+// offline once saved on the phone (your own items always are). The text Kiki took from the file sits behind
+// "See what Kiki read", where the owner can fix it.
 type Item = {
   title: string; text: string; type: string; code: string | null; courseId: string | null; at: string | null;
   fileId: string | null; mime: string | null; size: number | null;
@@ -35,7 +36,8 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const [onPhone, setOnPhone] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
-  const [sheet, setSheet] = useState<"" | "share" | "delete" | "hide" | "remove">("");
+  const [sheet, setSheet] = useState<"" | "share" | "delete" | "hide" | "remove" | "text">("");
+  const [openNow, setOpenNow] = useState(false);
   const [mod, setMod] = useState({ rep: false, admin: false });
   const [notes, setNotes] = useState("");
 
@@ -111,7 +113,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   async function showOriginal() {
     if (!it?.fileId) return;
     setBusy("Opening...");
-    try { setBlob(await downloadFile(it.fileId)); } catch (e) { setMsg((e as Error).message); }
+    try { const b = await downloadFile(it.fileId); setOpenNow(true); setBlob(b); } catch (e) { setMsg((e as Error).message); }
     setBusy("");
   }
   async function saveToMine() {
@@ -145,14 +147,17 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
     setIt((x) => (x ? { ...x, status: j.status, hiddenReason: reason || null } : x));
     setMsg(action === "hide" ? "Hidden. Students in this class can't see it now." : action === "restore" ? "Restored for the class." : "Removed.");
   }
-  async function addNotes() {
-    const text = notes.trim();
-    if (text.length < 20) { setMsg("Write a little more so Kiki has something to quiz you on."); return; }
+  // Your own item's text (what Kiki quizzes you on): typed notes, or a fix to what Kiki read from the file.
+  async function saveText(raw: string) {
+    const text = raw.trim();
+    if (text.length < 20) return "Write a little more so Kiki has something to quiz you on.";
     const { error } = await sb.from("handouts").update({ extracted_text: text, status: "ready" }).eq("id", id);
-    if (error) { setMsg("Couldn't save your notes. Try again."); return; }
+    if (error) return "Couldn't save it. Check your connection and try again.";
     setIt((x) => (x ? { ...x, text } : x));
     if (onPhone) getOffline("h", id).then((l) => l && putOffline({ ...l, text }));
+    return "";
   }
+  async function addNotes() { const e = await saveText(notes); if (e) setMsg(e); }
 
   const back = k === "p" ? "/library?tab=school" : "/library";
   if (missing) return (
@@ -206,24 +211,34 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       )}
 
       {/* The original file */}
-      {it.fileId && it.mime && (blob ? <FileView blob={blob} mime={it.mime} title={it.title} /> : offline ? (
+      {it.fileId && it.mime && (blob ? (
+        <FileView blob={blob} mime={it.mime} title={it.title} readKey={`${k}:${id}`} startOpen={openNow}
+          quizHref={words > 0 && !offline ? `/practice/generate?${q}` : null} onKikiText={words > 0 ? () => setSheet("text") : undefined} />
+      ) : offline ? (
         <p className="xs mu b7">The original isn&apos;t saved offline. Open it again when you&apos;re online.</p>
       ) : (
         <button className="card flex items-center gap-3" style={{ padding: 14, width: "100%" }} onClick={showOriginal} disabled={!!busy}>
           <span className="ico-t" style={{ width: 42, height: 42, background: it.mime === "application/pdf" ? "var(--tail)" : "var(--sky)", color: "#fff" }}>
             <Icon name={it.mime === "application/pdf" ? "book" : "image"} size={20} /></span>
-          <span style={{ flex: 1, textAlign: "left" }}><span className="sm b8 fx" style={{ display: "block" }}>See the original {it.mime === "application/pdf" ? "PDF" : "photo"}</span>
+          <span style={{ flex: 1, textAlign: "left" }}><span className="sm b8 fx" style={{ display: "block" }}>Read the original {it.mime === "application/pdf" ? "PDF" : "photo"}</span>
             <span className="xs mu b7">{it.size ? mb(it.size) : ""}</span></span>
           <Icon name="chev" size={18} sw={3} className="fa" />
         </button>
       ))}
 
-      {words > 0 && (
-        <details className="card" style={{ padding: 16, borderRadius: 22 }} open={!it.fileId}>
-          <summary className="h3" style={{ cursor: "pointer" }}>{it.fileId ? "The text Kiki uses" : it.own ? "Your notes" : "Text"}</summary>
+      {words > 0 && (it.fileId ? (
+        <button className="flex items-center gap-2 xs b9" style={{ color: "var(--p)", alignSelf: "flex-start", padding: "2px 0" }} onClick={() => setSheet("text")}>
+          <Icon name="eye" size={16} sw={2.6} />See what Kiki read{it.own && !offline ? " (and fix it)" : ""}
+        </button>
+      ) : (
+        <div className="card" style={{ padding: 16, borderRadius: 22 }}>
+          <div className="flex items-center justify-between gap-2">
+            <p className="h3">{it.own ? "Your notes" : "Text"}</p>
+            {it.own && !offline && <button className="chip" style={{ height: 32 }} onClick={() => setSheet("text")}><Icon name="pencil" size={14} sw={2.6} />Edit</button>}
+          </div>
           <p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, wordBreak: "break-word", marginTop: 10 }}>{it.text}</p>
-        </details>
-      )}
+        </div>
+      ))}
 
       {busy && <p className="xs mu b8">{busy}</p>}
       {msg && <p className="xs b8" style={{ color: "var(--p)" }}>{msg}</p>}
@@ -258,7 +273,56 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       <ReasonSheet open={sheet === "remove"} title="Remove for good?" body="It leaves the School library for everyone. Copies students saved stay with them."
         cta="Remove" onClose={() => setSheet("")} onDone={(r) => moderate("remove", r)} />
       {it.own && <ShareSheet open={sheet === "share"} handoutId={id} title={it.title} onClose={() => setSheet("")} />}
+      <KikiTextSheet open={sheet === "text"} text={it.text} fromFile={!!it.fileId} canEdit={it.own && !offline && k === "h"} onClose={() => setSheet("")} onSave={saveText} />
     </main>
+  );
+}
+
+// "What Kiki read": the text Kiki took from the file (or your notes), which quizzes and essays are made from.
+// The owner can fix words or formulas that came out wrong.
+function KikiTextSheet({ open, text, fromFile, canEdit, onClose, onSave }: {
+  open: boolean; text: string; fromFile: boolean; canEdit: boolean; onClose: () => void; onSave: (t: string) => Promise<string>;
+}) {
+  const [edit, setEdit] = useState(false);
+  const [v, setV] = useState(text);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<[string, boolean]>(["", false]);
+  useEffect(() => { if (open) { setV(text); setEdit(!fromFile && canEdit); setMsg(["", false]); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function save() {
+    setBusy(true);
+    const e = await onSave(v);
+    setBusy(false);
+    if (e) { setMsg([e, true]); return; }
+    if (fromFile) { setEdit(false); setMsg(["Saved. New quizzes use the fixed text.", false]); } else onClose();
+  }
+  return (
+    <BottomSheet open={open} onClose={onClose} style={{ maxHeight: "min(94dvh, 860px)" }}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="h2">{fromFile ? "What Kiki read" : "Your notes"}</p>
+        {canEdit && !edit && <button className="chip" style={{ height: 34 }} onClick={() => { setEdit(true); setMsg(["", false]); }}><Icon name="pencil" size={14} sw={2.6} />Fix the text</button>}
+      </div>
+      <p className="xs mu b7" style={{ margin: "6px 0 12px", lineHeight: 1.45 }}>
+        {fromFile ? "Kiki took this text from the file. Your quizzes and essay questions are made from it." : "Kiki makes your quizzes and essay questions from these notes."}
+        {fromFile && (canEdit ? " If a word or formula came out wrong, fix it here." : " Only the person who added it can change it.")}
+      </p>
+      {edit ? (
+        <>
+          <textarea className="inp" style={{ minHeight: "46dvh", lineHeight: 1.5, fontSize: 15 }} value={v} onChange={(e) => setV(e.target.value)} aria-label="Text" />
+          {msg[0] && <p className="xs b8" style={{ marginTop: 8, color: msg[1] ? "var(--tail)" : "var(--p)" }}>{msg[0]}</p>}
+          <div className="flex gap-2" style={{ marginTop: 12 }}>
+            <button className="btn sec" onClick={() => (fromFile ? (setEdit(false), setV(text)) : onClose())}>Cancel</button>
+            <button className="btn" disabled={busy || v.trim() === text.trim()} onClick={save}>{busy ? "Saving..." : "Save"}</button>
+          </div>
+        </>
+      ) : (
+        <>
+          {msg[0] && <p className="xs b8" style={{ marginBottom: 8, color: msg[1] ? "var(--tail)" : "var(--p)" }}>{msg[0]}</p>}
+          <div className="card flat" style={{ padding: 14, maxHeight: "62dvh", overflowY: "auto" }}>
+            <p className="sm" style={{ whiteSpace: "pre-wrap", lineHeight: 1.55, wordBreak: "break-word" }}>{text}</p>
+          </div>
+        </>
+      )}
+    </BottomSheet>
   );
 }
 

@@ -77,22 +77,24 @@ export default function LiveInvites({ userId }: { userId: string }) {
     return () => sw.removeEventListener("message", onMsg);
   }, [show, router]);
 
-  // "I'm online" for buddies' phones (at most every 10 minutes), and keep this device's notifications
-  // pointed at whoever is signed in.
+  // "I'm here" to the server, when PassPal opens and every 10 minutes while it's on screen: it remembers when
+  // the student was last active, and tells buddies' phones when they come back after an hour or more away.
+  // Also keeps this device's notifications pointed at whoever is signed in.
   useEffect(() => {
     syncPush();
     const ping = () => {
       if (document.visibilityState !== "visible") return;
       try {
         const k = `pp-online-${userId}`, last = Number(localStorage.getItem(k) || 0);
-        if (Date.now() - last < 10 * 60000) return;
+        if (Date.now() - last < 9 * 60000) return;
         localStorage.setItem(k, String(Date.now()));
       } catch {}
       fetch("/api/presence", { method: "POST" }).catch(() => {});
     };
     ping();
+    const t = setInterval(ping, 10 * 60000);
     document.addEventListener("visibilitychange", ping);
-    return () => document.removeEventListener("visibilitychange", ping);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", ping); };
   }, [userId]);
 
   // Ringing: vibrate and trill every few seconds; give up after RING_SECONDS (the challenge stays in Buddies).

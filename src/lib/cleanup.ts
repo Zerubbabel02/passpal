@@ -3,9 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // Daily storage clean-up (called by the daily cron, /api/cron/reminders), so storage never fills up with files
 // nobody can use:
 //  - uploads that were started but never finished (no files row) after 3 hours;
-//  - class rep proof files that no application uses, after a day (an application takes the files with it).
+//  - class rep proof files that no application uses, after a day (an application takes the files with it);
+//  - photos and scanned PDFs sent to Kiki, after 30 days (the chat then says the file is no longer there), and
+//    ones attached but never sent, after a day.
 export async function cleanupStorage(db: SupabaseClient) {
-  let uploads = 0, proofs = 0;
+  let uploads = 0, proofs = 0, chat = 0;
   const old = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
   const { data: stale } = await db.from("pending_uploads").select("path").lt("created_at", old).limit(500);
   const paths = (stale ?? []).map((r) => r.path as string);
@@ -27,5 +29,23 @@ export async function cleanupStorage(db: SupabaseClient) {
     const drop = (files ?? []).filter((x) => x.created_at && Date.parse(x.created_at) < dayAgo && !wanted.has(`${f.name}/${x.name}`)).map((x) => `${f.name}/${x.name}`);
     if (drop.length) { await db.storage.from("proofs").remove(drop); proofs += drop.length; }
   }
-  return { uploads, proofs };
+  const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString();
+  const { data: oldChat } = await db.from("chat_files").select("path").lt("created_at", monthAgo).limit(1000);
+  const oldPaths = (oldChat ?? []).map((r) => r.path as string);
+  if (oldPaths.length) {
+    await db.storage.from("chat").remove(oldPaths);
+    await db.from("chat_files").delete().in("path", oldPaths);
+    chat += oldPaths.length;
+  }
+  const { data: chatFolders } = await db.storage.from("chat").list("", { limit: 1000 });
+  for (const f of chatFolders ?? []) {
+    const { data: files } = await db.storage.from("chat").list(f.name, { limit: 1000 });
+    const stale = (files ?? []).filter((x) => x.created_at && Date.parse(x.created_at) < dayAgo).map((x) => `${f.name}/${x.name}`);
+    if (!stale.length) continue;
+    const { data: sent } = await db.from("chat_files").select("path").in("path", stale);
+    const keep = new Set((sent ?? []).map((r) => r.path as string));
+    const drop = stale.filter((p) => !keep.has(p));
+    if (drop.length) { await db.storage.from("chat").remove(drop); chat += drop.length; }
+  }
+  return { uploads, proofs, chat };
 }

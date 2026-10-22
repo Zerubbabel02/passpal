@@ -5,12 +5,16 @@ import { createClient } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
+import { ContactButtons } from "@/components/Contacts";
+import { hasContact, loadContacts, normPhone, prettyPhone, saveWhatsApp, type Contacts } from "@/lib/contacts";
 
 type Course = { id: string; code: string };
 type Tutor = { bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null };
 type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null; department: string | null; level: string | null } | null;
 
-// Tutor profile (blueprint p.19). Requesting opens a sheet that asks for a course, a time and a message.
+// Tutor profile (blueprint p.19). Requesting opens a sheet that asks for a course, a time and a message, and
+// for the student's WhatsApp number if their profile has none (the tutor sees it only after accepting).
+// Once the tutor has accepted a request, their contact buttons show here too.
 export default function TutorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const sb = createClient();
@@ -26,12 +30,17 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
+  const [mine, setMine] = useState<Contacts | null | undefined>(undefined); // undefined: not loaded (yet)
+  const [theirs, setTheirs] = useState<Contacts | null>(null);
+  const [wa, setWa] = useState("");
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get("request")) setOpen(true);
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       setMe(user?.id || "");
+      if (user) loadContacts(sb, user.id).then(setMine).catch(() => {});
+      if (user && user.id !== id) loadContacts(sb, id).then(setTheirs).catch(() => {}); // only there after an accepted request
       const [{ data: tt }, { data: p }, { data: tc }] = await Promise.all([
         sb.from("tutors").select("bio,hourly_rate,subjects,verification_status").eq("id", id).maybeSingle(),
         sb.from("public_profiles").select("display_name,full_name,avatar_url,department,level").eq("id", id).maybeSingle(),
@@ -48,7 +57,17 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
 
   async function request() {
     if (!msg.trim()) { setErr("Tell the tutor what you need help with."); return; }
+    const n = mine?.whatsapp ? null : normPhone(wa);
+    if (n === undefined) { setErr("That WhatsApp number doesn't look right. Type it like 0803 123 4567."); return; }
+    if (!n && !hasContact(mine)) { setErr("Add your WhatsApp number so the tutor can reach you once they accept."); return; }
     setBusy(true); setErr("");
+    if (n) {
+      const alsoPhone = mine !== undefined && !mine?.phone; // only fill the call number when we know there's none
+      const e = await saveWhatsApp(sb, me, n, alsoPhone);
+      if (e) { setBusy(false); setErr(e); return; }
+      if (mine !== undefined) setMine({ ...(mine ?? { phone: null, telegram: null, instagram: null, other_url: null }), whatsapp: n, phone: mine?.phone ?? (alsoPhone ? n : null) });
+      setWa("");
+    }
     const whenTxt = when ? new Date(when).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
     const { error } = await sb.from("bookings").insert({
       student_id: me, tutor_id: id, course_id: cid || null, amount: t?.hourly_rate ?? null,
@@ -96,12 +115,19 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
         </div>
         <div className="card flat flex gap-3" style={{ marginTop: 18, padding: 14, borderColor: "var(--gold)", background: "color-mix(in srgb, var(--gold) 12%, var(--card))" }}>
           <Icon name="shield" size={22} style={{ color: "var(--gold-d)" }} />
-          <p className="xs b8" style={{ lineHeight: 1.45 }}>Payments aren&apos;t handled in PassPal yet. Agree the fee with your tutor and pay them directly, ideally after the session.</p>
+          <p className="xs b8" style={{ lineHeight: 1.45 }}>When {name} accepts your request, you&apos;ll both see each other&apos;s WhatsApp and contacts. Payments aren&apos;t handled in PassPal yet: agree the fee together and pay directly, ideally after the session.</p>
         </div>
+        {theirs && hasContact(theirs) && (
+          <div className="card" style={{ marginTop: 18, padding: 16 }}>
+            <p className="h3">Contact {name}</p>
+            <p className="xs mu b7" style={{ margin: "4px 0 12px" }}>{name} accepted your session request.</p>
+            <ContactButtons c={theirs} waText="Hi! I'm messaging from PassPal about our tutoring session." />
+          </div>
+        )}
         {done && (
           <div className="card pop flex items-center gap-3" style={{ marginTop: 18, padding: 14, background: "var(--pt)", borderColor: "var(--p)" }}>
             <Kiki mood="cheer" size={70} />
-            <div><p className="h3">Request sent!</p><p className="xs mu b7">{name} will accept or decline in <Link href="/tutors/sessions" style={{ color: "var(--p)" }}>My sessions</Link>.</p></div>
+            <div><p className="h3">Request sent!</p><p className="xs mu b7">{name} will accept or decline. Once they accept, you&apos;ll both see each other&apos;s contacts in <Link href="/tutors/sessions" style={{ color: "var(--p)" }}>My sessions</Link>.</p></div>
           </div>
         )}
       </div>
@@ -127,6 +153,13 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
               <input className="inp" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ fontSize: 14 }} /></label>
           </div>
           <textarea className="inp" style={{ minHeight: 100 }} placeholder="What do you need help with?" value={msg} onChange={(e) => setMsg(e.target.value)} />
+          {mine?.whatsapp ? (
+            <p className="xs mu b7"><Icon name="lock" size={12} sw={2.6} style={{ display: "inline-block", verticalAlign: -1 }} /> If {name} accepts, they&apos;ll see your WhatsApp ({prettyPhone(mine.whatsapp)}). <Link href="/me/edit#contacts" style={{ color: "var(--p)" }}>Change</Link></p>
+          ) : (
+            <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Your WhatsApp number{hasContact(mine) ? " (optional)" : ""}</p>
+              <input className="inp" inputMode="tel" autoComplete="tel" placeholder="0803 123 4567" value={wa} onChange={(e) => setWa(e.target.value)} />
+              <p className="xs mu b7" style={{ marginTop: 6 }}><Icon name="lock" size={12} sw={2.6} style={{ display: "inline-block", verticalAlign: -1 }} /> {name} sees it only if they accept. It&apos;s saved to your profile&apos;s contact details.</p></label>
+          )}
           {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
           <button className="btn" disabled={busy} onClick={request}>{busy ? "Sending..." : "Send request"}</button>
         </div>
