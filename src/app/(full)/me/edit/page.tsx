@@ -11,8 +11,10 @@ import { ContactFields } from "@/components/Contacts";
 import { EMPTY_FORM, fromForm, loadContacts, saveContacts, toForm, type ContactForm } from "@/lib/contacts";
 
 const LEVELS = ["100", "200", "300", "400", "500", "600"];
+const BIO_MAX = 120;
 
-// Edit profile (blueprint p.21): photo, names, username, school, department and level, and private contact
+// Edit profile (blueprint p.21): photo, names, username, a short bio (shown on your buddy card), school,
+// department and level, and private contact
 // details (shared only in accepted tutor sessions).
 // /me/edit?pick=school opens the school list straight away (from the "Pick your school" card on Home);
 // /me/edit#contacts jumps to the contact details.
@@ -22,7 +24,7 @@ export default function EditProfile() {
   const cam = useRef<HTMLInputElement>(null);
   const gal = useRef<HTMLInputElement>(null);
   const [uid, setUid] = useState("");
-  const [f, setF] = useState({ full_name: "", display_name: "", username: "", level: "" });
+  const [f, setF] = useState({ full_name: "", display_name: "", username: "", level: "", bio: "" });
   const [sch, setSch] = useState<PickedSchool | null>(null);
   const [dep, setDep] = useState<PickedDept | null>(null);
   const [pickNow, setPickNow] = useState(false);
@@ -41,9 +43,9 @@ export default function EditProfile() {
         setCt(toForm(c)); setCtState("ready");
         if (location.hash === "#contacts") setTimeout(() => document.getElementById("contacts")?.scrollIntoView({ block: "start" }), 50);
       }).catch(() => setCtState("failed"));
-      const { data: p } = await sb.from("profiles").select("full_name,display_name,username,level,avatar_url,schools!profiles_school_id_fkey(id,short,name),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
+      const { data: p } = await sb.from("profiles").select("full_name,display_name,username,level,bio,avatar_url,schools!profiles_school_id_fkey(id,short,name),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
       if (p) {
-        setF({ full_name: p.full_name || "", display_name: p.display_name || "", username: p.username || "", level: p.level || "" });
+        setF({ full_name: p.full_name || "", display_name: p.display_name || "", username: p.username || "", level: p.level || "", bio: p.bio || "" });
         setAvatar(p.avatar_url);
         const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
         const s = one(p.schools as PickedSchool | PickedSchool[] | null), d = one(p.departments as PickedDept | PickedDept[] | null);
@@ -78,7 +80,7 @@ export default function EditProfile() {
     if (c && "error" in c) { setErr(c.error); return; }
     setBusy(true); setErr("");
     const { error } = await sb.from("profiles").update({
-      full_name: f.full_name.trim() || null, display_name: f.display_name.trim() || null, username,
+      full_name: f.full_name.trim() || null, display_name: f.display_name.trim() || null, username, bio: f.bio.trim().slice(0, BIO_MAX) || null,
       level: f.level || null, school_id: sch?.id ?? null, school: sch?.short ?? null, department_id: dep?.id ?? null, department: dep?.name ?? null,
     }).eq("id", uid);
     if (error) { setBusy(false); setErr(/duplicate|unique/i.test(error.message) ? "That username is taken. Try another." : error.message); return; }
@@ -114,6 +116,9 @@ export default function EditProfile() {
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Username (buddies find you with this)</p>
         <div className="relative"><span className="mu b8" style={{ position: "absolute", left: 14, top: 15 }}>@</span>
           <input className="inp" style={{ paddingLeft: 32 }} autoCapitalize="none" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value.toLowerCase().replace(/\s/g, "") })} /></div></label>
+      <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Bio (buddies see this on your card)</p>
+        <textarea className="inp" rows={2} maxLength={BIO_MAX} style={{ resize: "none", lineHeight: 1.35 }} placeholder="e.g. 300L Computer Science. CS 324 is my enemy." value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value.replace(/[\r\n]+/g, " ") })} />
+        <p className="xs fa b7" style={{ textAlign: "right", marginTop: 4 }}>{f.bio.length}/{BIO_MAX}</p></label>
       <SchoolFields school={sch} dept={dep} onSchool={pickSchool} onDept={setDep} openFirst={pickNow} />
       <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
         <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${f.level === l ? " on" : ""}`} onClick={() => setF({ ...f, level: l })}>{l}</button>)}</div></div>

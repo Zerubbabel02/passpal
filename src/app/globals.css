@@ -262,6 +262,12 @@ html[data-theme=dark] .vlabel { color: #4DAEFF; }
 .pick-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 2px; text-align: left;
   border-bottom: 2px solid color-mix(in srgb, var(--cb) 70%, transparent); }
 .pick-row:active { background: var(--track); }
+/* Study buddies: people found as you type, in a drop-down under the search (rows like the school list). */
+.ppl-drop { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 30; padding: 2px 14px; border-bottom-width: 3px;
+  box-shadow: 0 16px 34px rgba(5, 12, 18, .16); }
+.ppl-row { min-height: 56px; padding: 8px 2px; }
+.ppl-row:last-child { border-bottom: 0; }
+.ppl-row:disabled { opacity: .6; }
 .pick-ask { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 14px; padding: 14px; border-radius: 16px; border: 2px dashed var(--cb);
   color: var(--p); text-align: left; font-weight: 700; }
 .pick-ask span { color: var(--text); } .pick-ask b { color: var(--p); }

@@ -2,13 +2,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { Avatar, Kiki } from "@/components/Kiki";
+import { Avatar } from "@/components/Kiki";
 import { Flame, Icon } from "@/components/Icon";
 import { ymd } from "@/lib/greetings";
 import { timeAgo } from "@/lib/library";
 import { watchOnline } from "@/lib/live";
+import { BottomSheet } from "@/components/Sheet";
 
-type Pf = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null; streak_count: number | null; last_practiced_date: string | null };
+type Pf = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null; streak_count: number | null; last_practiced_date: string | null;
+  bio: string | null; school_short: string | null; level: string | null };
+// A person found by name or username (search_people, 017): only what helps you pick the right one.
+type Person = { id: string; name: string; username: string; avatar_url: string | null; school: string | null; level: string | null };
+const first = (name: string) => (name.startsWith("@") ? name : name.split(" ")[0]);
+const ELLIPSIS: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
 type F = { id: string; requester: string; addressee: string; status: string };
 type Ev = { id: string; user_id: string; kind: string | null; text: string | null; created_at: string; with_user: string | null };
 const FIRST = 3; // each list shows this many until "See all"
@@ -17,8 +23,10 @@ type Ch = { id: string; i_am: string; other_id: string; other_name: string; othe
 const COLS = ["var(--sky)", "var(--grape)", "var(--tail)", "var(--p)", "var(--gold-d)"];
 const left = (iso: string) => { const h = (new Date(iso).getTime() - Date.now()) / 3600000; return h < 1 ? `${Math.max(1, Math.round(h * 60))}m left` : `${Math.floor(h)}h left`; };
 
-// Study buddies: add by username, see each other's streaks, keep a shared streak, cheer achievements.
-// "This week" shows buddies' activity; a challenge result only shows to the two people who played it (016).
+// Study buddies: find a friend by name or username (a drop-down from the 3rd letter), see each other's streaks,
+// keep a shared streak, cheer achievements. Tap a buddy for their profile card (picture, bio, streaks) with
+// Challenge and Unfriend (asks first; they aren't told). "This week" shows buddies' activity; a challenge result
+// only shows to the two people who played it (016).
 export default function Buddies() {
   const sb = createClient();
   const [me, setMe] = useState("");
@@ -37,6 +45,11 @@ export default function Buddies() {
   const [challenges, setChallenges] = useState<Ch[] | null>(null);
   const [allCh, setAllCh] = useState(false);
   const [allFeed, setAllFeed] = useState(false);
+  const [sug, setSug] = useState<Person[]>([]);
+  const [pick, setPick] = useState<Person | null>(null);
+  const [card, setCard] = useState<string | null>(null); // the buddy whose profile card is open
+  const [ask, setAsk] = useState(false); // "Unfriend ...?" showing
+  const [removing, setRemoving] = useState(false);
 
   async function load() {
     const { data: { user } } = await sb.auth.getUser();
@@ -57,7 +70,7 @@ export default function Buddies() {
     const weekAgo = new Date(Date.now() - 7 * 86400000).toISOString();
 
     const [{ data: ps }, { data: days }, { data: evs }, { data: mine }] = await Promise.all([
-      ids.length ? sb.from("public_profiles").select("id,display_name,full_name,username,avatar_url,streak_count,last_practiced_date").in("id", ids) : Promise.resolve({ data: [] }),
+      ids.length ? sb.from("public_profiles").select("id,display_name,full_name,username,avatar_url,streak_count,last_practiced_date,bio,school_short,level").in("id", ids) : Promise.resolve({ data: [] }),
       sb.from("practice_days").select("user_id,day").in("user_id", [user.id, ...friends]).gte("day", since),
       friends.length ? sb.from("buddy_events").select("id,user_id,kind,text,created_at,with_user").in("user_id", friends).gte("created_at", weekAgo).order("created_at", { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
       sb.from("buddy_events").select("id").eq("user_id", user.id).gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()),
@@ -103,20 +116,49 @@ export default function Buddies() {
     return watchOnline(sb, friendIds.split(","), setOnline);
   }, [friendIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // As you type (from the 3rd letter): up to 5 people by username or name, from any school.
+  useEffect(() => {
+    const s = q.trim().replace(/^@/, "");
+    if (pick || s.length < 3) { setSug([]); return; }
+    let live = true;
+    const t = setTimeout(async () => {
+      const { data } = await sb.rpc("search_people", { q: s });
+      if (live) setSug((data as Person[] | null) ?? []);
+    }, 220);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, pick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const linkWith = (id: string) => (fs ?? []).find((f) => f.requester === id || f.addressee === id);
+  async function request(id: string, label: string) {
+    if (id === me) return setMsg({ ok: false, text: "That's you! Share your username with a friend instead." });
+    if (linkWith(id)) return setMsg({ ok: false, text: "You're already connected, or a request is waiting." });
+    const { error } = await sb.from("friendships").insert({ requester: me, addressee: id });
+    if (error) return setMsg({ ok: false, text: error.message });
+    setQ(""); setPick(null); setSug([]);
+    setMsg({ ok: true, text: `Request sent to ${label}. They'll see it in Study buddies.` });
+    load();
+  }
   async function add(e: React.FormEvent) {
     e.preventDefault();
+    setMsg(null);
+    if (pick) return request(pick.id, first(pick.name));
+    // Typed a whole username without picking from the list: look it up exactly.
     const u = q.trim().replace(/^@/, "").toLowerCase();
     if (!u) return;
-    setMsg(null);
     const { data } = await sb.rpc("find_profile", { u });
     const found = (Array.isArray(data) ? data[0] : data) as { id: string; display_name: string | null; full_name: string | null } | undefined;
-    if (!found) return setMsg({ ok: false, text: `No one has the username @${u}. Check the spelling with your friend.` });
-    if (found.id === me) return setMsg({ ok: false, text: "That's you! Share your username with a friend instead." });
-    if (fs?.some((f) => f.requester === found.id || f.addressee === found.id)) return setMsg({ ok: false, text: "You're already connected, or a request is waiting." });
-    const { error } = await sb.from("friendships").insert({ requester: me, addressee: found.id });
-    if (error) return setMsg({ ok: false, text: error.message });
-    setQ("");
-    setMsg({ ok: true, text: `Request sent to ${found.display_name || (found.full_name || "").split(" ")[0] || "@" + u}.` });
+    if (!found) return setMsg({ ok: false, text: sug.length ? "Tap the right person in the list." : `No one has the username @${u}. Check the spelling with your friend.` });
+    request(found.id, found.display_name || (found.full_name || "").split(" ")[0] || "@" + u);
+  }
+  async function unfriend() {
+    const f = card ? (fs ?? []).find((x) => x.status === "accepted" && (x.requester === card || x.addressee === card)) : null;
+    if (!f || !card) return;
+    setRemoving(true);
+    const { error } = await sb.from("friendships").delete().eq("id", f.id);
+    setRemoving(false);
+    if (error) return setMsg({ ok: false, text: "Couldn't unfriend just now. Check your connection and try again." });
+    setMsg({ ok: true, text: `You and ${nm(card)} are no longer study buddies.` });
+    setCard(null); setAsk(false);
     load();
   }
   async function respond(f: F, accept: boolean) {
@@ -150,21 +192,59 @@ export default function Buddies() {
         <h1 className="h1" style={{ fontSize: 26 }}>Study buddies</h1>
       </div>
 
-      <div className="card flex items-center gap-3" style={{ padding: 14, background: "color-mix(in srgb, var(--grape) 10%, var(--card))", borderColor: "color-mix(in srgb, var(--grape) 40%, var(--cb))" }}>
-        <Kiki mood="cheer" size={64} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p className="xs mu b8">Friends add you with</p>
-          <p className="f" style={{ fontSize: 20, fontWeight: 700, overflowWrap: "anywhere" }}>{myUser ? `@${myUser}` : "..."}</p>
-          {received > 0 && <p className="xs b8" style={{ color: "var(--grape)" }}>You got {received} cheer{received === 1 ? "" : "s"} this month</p>}
-        </div>
-        <button className="chip" onClick={copyName}>{copied ? "Copied" : "Copy"}</button>
+      <div className="card flat flex items-center gap-2" style={{ padding: "7px 8px 7px 14px", borderRadius: 16 }}>
+        <p className="xs mu b8" style={{ flex: "none" }}>Your username</p>
+        <p className="sm b9" style={{ flex: 1, minWidth: 0, color: "var(--grape)", ...ELLIPSIS }}>{myUser ? `@${myUser}` : "..."}</p>
+        {received > 0 && <span className="xs b8 flex items-center" title={`You got ${received} cheer${received === 1 ? "" : "s"} this month`} style={{ color: "var(--grape)", gap: 3, flex: "none" }}><Icon name="heart" size={13} sw={2.6} />{received}</span>}
+        <button className="chip" style={{ height: 30, fontSize: 12.5, flex: "none" }} onClick={copyName}>{copied ? "Copied" : "Copy"}</button>
       </div>
 
-      <form onSubmit={add} className="flex gap-2">
-        <input className="inp" placeholder="Add a buddy by username" autoCapitalize="none" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" style={{ width: 90, height: 52 }} disabled={!q.trim()}>Add</button>
-      </form>
+      <div style={{ position: "relative" }}>
+        <form onSubmit={add} className="flex gap-2">
+          <div className="relative" style={{ flex: 1 }}>
+            <Icon name="search" size={18} className="fa" style={{ position: "absolute", left: 14, top: 17 }} />
+            <input className="inp" style={{ paddingLeft: 40 }} placeholder="Find a buddy by name or username" autoCapitalize="none" autoComplete="off"
+              aria-autocomplete="list" aria-expanded={sug.length > 0} value={q}
+              onChange={(e) => { setQ(e.target.value); setPick(null); setMsg(null); }} onKeyDown={(e) => { if (e.key === "Escape") setSug([]); }} />
+          </div>
+          {!pick && <button className="btn" style={{ width: 84, height: 52 }} disabled={!q.trim()}>Add</button>}
+        </form>
+        {sug.length > 0 && !pick && (
+          <div className="card ppl-drop" role="listbox" aria-label="People">
+            {sug.map((p, i) => {
+              const l = linkWith(p.id);
+              return (
+                <button key={p.id} type="button" role="option" aria-selected={false} className="pick-row ppl-row" disabled={!!l} onClick={() => { setPick(p); setSug([]); }}>
+                  <Avatar url={p.avatar_url} name={p.name} size={38} bg={COLS[i % COLS.length]} />
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span className="b8" style={{ display: "block", fontSize: 14.5, ...ELLIPSIS }}>{p.name}</span>
+                    <span className="xs mu b7" style={{ display: "block", ...ELLIPSIS }}>@{p.username}{p.school ? ` · ${p.school}` : ""}{p.level ? ` · ${p.level}L` : ""}</span>
+                  </span>
+                  {l && <span className="tag" style={{ flex: "none" }}>{l.status === "accepted" ? "Buddy" : "Requested"}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      {pick && (
+        <div className="card flex items-center gap-3 pop" style={{ padding: 12, borderColor: "var(--p)", marginTop: -6 }}>
+          <Avatar url={pick.avatar_url} name={pick.name} size={46} bg="var(--sky)" />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p className="h3" style={{ fontSize: 16, ...ELLIPSIS }}>{pick.name}</p>
+            <p className="xs mu b8" style={ELLIPSIS}>@{pick.username}{pick.school ? ` · ${pick.school}` : ""}{pick.level ? ` · ${pick.level}L` : ""}</p>
+          </div>
+          <button type="button" className="ib" style={{ width: 34, height: 34, flex: "none" }} aria-label="Not this person" onClick={() => { setPick(null); setQ(""); }}><Icon name="close" size={15} sw={3} /></button>
+          <button type="button" className="btn sm2" style={{ width: "auto", padding: "0 16px", flex: "none" }} onClick={() => request(pick.id, first(pick.name))}><Icon name="plus" size={16} sw={3} />Add</button>
+        </div>
+      )}
       {msg && <p className="xs b8" style={{ color: msg.ok ? "var(--p)" : "var(--tail)", marginTop: -8 }}>{msg.text}</p>}
+
+      <Link href="/leaderboard?tab=buddies" className="card flex items-center gap-3" style={{ padding: "11px 14px", background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 20%, var(--card)), var(--card) 70%)" }}>
+        <div className="ico-t" style={{ background: "var(--gold)", color: "var(--ink-on-gold)" }}><Icon name="trophy" size={21} /></div>
+        <div style={{ flex: 1 }}><p className="h3" style={{ fontSize: 16 }}>Leaderboard</p><p className="xs mu">See who earned the most XP this week</p></div>
+        <Icon name="chev" size={18} sw={3} className="fa" />
+      </Link>
 
       {incoming.length > 0 && (
         <div>
@@ -195,23 +275,24 @@ export default function Buddies() {
           {friends.map((f, i) => {
             const id = other(f);
             return (
-              <div key={f.id} className="card" style={{ padding: 12 }}>
-                <div className="flex items-center gap-3">
-                  <div style={{ position: "relative" }}>
-                    <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={44} bg={COLS[i % COLS.length]} />
-                    {online.has(id) && <span title="Online now" style={{ position: "absolute", right: -1, bottom: -1, width: 14, height: 14, borderRadius: 7, border: "2.5px solid var(--card)", background: "var(--ok)" }} />}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p className="h3" style={{ fontSize: 16 }}>{nm(id)}{online.has(id) && <span className="xs b8" style={{ color: "var(--ok)" }}> · online</span>}</p>
-                    <div className="flex gap-2 flex-wrap" style={{ marginTop: 4 }}>
-                      {today.has(id) ? <span className="tag g">Practised today</span> : <span className="tag">Not yet today</span>}
-                      {(shared[id] ?? 0) > 0 && <span className="tag v">{shared[id]} day buddy streak</span>}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 f" style={{ fontSize: 18, fontWeight: 700 }}><Flame size={20} muted={!streakOf(id)} />{streakOf(id)}</div>
+              // Tap the row for their profile card; the Challenge button goes straight to a challenge.
+              <div key={f.id} className="card flex items-center gap-3" role="button" tabIndex={0} aria-label={`${nm(id)}: open profile`} style={{ padding: 10, cursor: "pointer" }}
+                onClick={() => { setCard(id); setAsk(false); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCard(id); setAsk(false); } }}>
+                <div style={{ position: "relative", flex: "none" }}>
+                  <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={40} bg={COLS[i % COLS.length]} />
+                  {online.has(id) && <span title="Online now" style={{ position: "absolute", right: -1, bottom: -1, width: 13, height: 13, borderRadius: 7, border: "2.5px solid var(--card)", background: "var(--ok)" }} />}
                 </div>
-                <Link href={`/challenge/new?buddy=${id}`} className="btn grape sm2" style={{ marginTop: 10 }}>
-                  <Icon name="bolt" size={17} />{online.has(id) ? "Challenge live" : "Challenge"}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <p className="h3" style={{ fontSize: 15.5, ...ELLIPSIS }}>{nm(id)}{online.has(id) && <span className="xs b8" style={{ color: "var(--ok)" }}> · online</span>}</p>
+                  <div className="flex gap-1 flex-wrap items-center" style={{ marginTop: 3 }}>
+                    {today.has(id) ? <span className="tag g">Practised today</span> : <span className="tag">Not yet today</span>}
+                    {(shared[id] ?? 0) > 0 && <span className="tag v">{shared[id]} day buddy streak</span>}
+                    <span className="xs b8 flex items-center" style={{ gap: 2, marginLeft: 2 }} title={`${streakOf(id)} day streak`}><Flame size={15} muted={!streakOf(id)} />{streakOf(id)}</span>
+                  </div>
+                </div>
+                <Link href={`/challenge/new?buddy=${id}`} className="btn grape sm2" onClick={(e) => e.stopPropagation()}
+                  style={{ width: "auto", height: 34, padding: "0 12px", fontSize: 13.5, borderRadius: 12, gap: 5, flex: "none" }}>
+                  <Icon name="bolt" size={15} />Challenge
                 </Link>
               </div>
             );
@@ -259,12 +340,6 @@ export default function Buddies() {
         </div>
       )}
 
-      <Link href="/leaderboard?tab=buddies" className="card flex items-center gap-3" style={{ padding: "12px 14px", background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 20%, var(--card)), var(--card) 70%)" }}>
-        <div className="ico-t" style={{ background: "var(--gold)", color: "var(--ink-on-gold)" }}><Icon name="trophy" size={21} /></div>
-        <div style={{ flex: 1 }}><p className="h3" style={{ fontSize: 16 }}>Leaderboard</p><p className="xs mu">See who earned the most XP this week</p></div>
-        <Icon name="chev" size={18} sw={3} className="fa" />
-      </Link>
-
       {friends.length > 0 && (
         <div>
           <h2 className="h2" style={{ marginBottom: 10 }}>This week</h2>
@@ -289,6 +364,49 @@ export default function Buddies() {
           )}
         </div>
       )}
+
+      <BottomSheet open={!!card} onClose={() => { setCard(null); setAsk(false); }}>
+        {card && (() => {
+          const p = pf[card], name = nm(card), full = p?.full_name || name;
+          return (
+            <div className="flex flex-col items-center text-center" style={{ gap: 8 }}>
+              <div style={{ position: "relative" }}>
+                <Avatar url={p?.avatar_url} name={full} size={92} bg="linear-gradient(135deg, var(--grape), var(--sky))" />
+                {online.has(card) && <span title="Online now" style={{ position: "absolute", right: 3, bottom: 3, width: 20, height: 20, borderRadius: 10, border: "3px solid var(--card)", background: "var(--ok)" }} />}
+              </div>
+              <div>
+                <p className="h2">{full}</p>
+                <p className="xs mu b8" style={{ marginTop: 2 }}>@{p?.username}{p?.school_short ? ` · ${p.school_short}` : ""}{p?.level ? ` · ${p.level}L` : ""}{online.has(card) ? " · online" : ""}</p>
+              </div>
+              {p?.bio ? <p className="sm" style={{ maxWidth: 360, lineHeight: 1.45 }}>{p.bio}</p> : <p className="xs fa b7">No bio yet</p>}
+              <div className="flex gap-2 flex-wrap justify-center">
+                <span className="tag y flex items-center" style={{ gap: 3 }}><Flame size={13} muted={!streakOf(card)} />{streakOf(card)} day streak</span>
+                {(shared[card] ?? 0) > 0 && <span className="tag v">{shared[card]} day buddy streak</span>}
+                {today.has(card) && <span className="tag g">Practised today</span>}
+              </div>
+              {!ask ? (
+                <div className="flex flex-col gap-2" style={{ width: "100%", marginTop: 6 }}>
+                  <Link href={`/challenge/new?buddy=${card}`} className="btn grape"><Icon name="bolt" size={18} />Challenge {name}</Link>
+                  <button className="chip" style={{ alignSelf: "center", height: 36, color: "var(--tail)", borderColor: "color-mix(in srgb, var(--tail) 45%, var(--cb))" }} onClick={() => setAsk(true)}>
+                    <Icon name="close" size={14} sw={3} />Unfriend
+                  </button>
+                </div>
+              ) : (
+                <div className="card flat" style={{ width: "100%", padding: 14, marginTop: 6, textAlign: "left" }}>
+                  <p className="b9">Unfriend {name}?</p>
+                  <p className="xs mu b7" style={{ marginTop: 4 }}>Your shared streak ends and you&apos;ll stop seeing each other&apos;s activity. {name} won&apos;t be told.</p>
+                  <div className="flex gap-2" style={{ marginTop: 12 }}>
+                    <button className="chip" style={{ flex: 1, height: 40 }} disabled={removing} onClick={() => setAsk(false)}>Keep</button>
+                    <button className="chip" style={{ flex: 1, height: 40, color: "#fff", background: "var(--tail)", borderColor: "var(--tail)" }} disabled={removing} onClick={unfriend}>
+                      {removing ? "Removing..." : "Yes, unfriend"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </BottomSheet>
     </main>
   );
 }
