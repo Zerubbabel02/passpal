@@ -57,7 +57,7 @@ export default function NewSchoolItem() {
     setErr(""); setDupId("");
     try {
       let fileId: string | null = null;
-      if (picked) { setBusy("Uploading..."); fileId = await uploadFile(sb, picked.blob, picked.mime, picked.pages); }
+      if (picked?.blob && picked.mime) { setBusy("Uploading..."); fileId = await uploadFile(sb, picked.blob, picked.mime, picked.pages); }
       setBusy("Adding to the library...");
       const r = await fetch("/api/school-library/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         fileId, title: title.trim(), item_type: kind, course_id: cid || null, year: kind === "past_question" ? year : "", session, content,

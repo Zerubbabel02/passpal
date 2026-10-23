@@ -27,11 +27,11 @@ Made in Nigeria for Nigerian university students.</p>
 
 ## What PassPal does
 
-**Kiki, your study buddy.** Ask Kiki anything about your course and get clear, simple explanations. Attach up to five PDFs or photos of your notes (even handwritten ones) and say what you want: "explain chapter 2", "make me a 20-question quiz", "set a quiz for me and Anto". Talk instead of typing with the mic. Your chats are saved, so you can come back to them.
+**Kiki, your study buddy.** Ask Kiki anything about your course and get clear, simple explanations. Attach up to five files of any kind (PDF, Word, PowerPoint, Excel, text) or photos of your notes (even handwritten ones), and Kiki reads all of it: the words, and the diagrams, structures, charts and pictures too. Then say what you want: "explain chapter 2", "make me a 20-question quiz", "set a quiz for me and Anto". Talk instead of typing with the mic. Your chats are saved, so you can come back to them.
 
 **Quizzes in seconds.** Make a CBT-style quiz (multiple choice) or theory questions from your own notes, so every question stays on your syllabus. Or type **any topic**, like "Nigeria's current affairs", "AFCON history" or "the human heart", and Kiki researches it first (checking the web for current affairs) and sets the questions. Essay answers are marked against a marking guide, with feedback.
 
-**A library that works offline.** Keep your handouts, past questions and notes in one place, with the original PDF or photo. Read PDFs full screen: pinch to zoom, night mode, and it opens where you stopped. Your own files stay on your phone, so they open with no data. Share a handout with chosen friends; the same file only ever shows once.
+**A library that works offline.** Keep your handouts, past questions and notes in one place, with the original PDF, Office file or photo. Read PDFs full screen: pinch to zoom, night mode, and it opens where you stopped. Your own files stay on your phone, so they open with no data. Share a handout with chosen friends; the same file only ever shows once.
 
 **A School library for your class.** Official handouts and past questions for your school, department and level, added only by verified class reps.
 

@@ -4,8 +4,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // nobody can use:
 //  - uploads that were started but never finished (no files row) after 3 hours;
 //  - class rep proof files that no application uses, after a day (an application takes the files with it);
-//  - photos and scanned PDFs sent to Kiki, after 30 days (the chat then says the file is no longer there), and
-//    ones attached but never sent, after a day.
+//  - photos and file pictures sent to Kiki, after 30 days (the chat then says the file is no longer there), and
+//    ones attached but never sent (or only read for a quiz or the library), after a day.
 export async function cleanupStorage(db: SupabaseClient) {
   let uploads = 0, proofs = 0, chat = 0;
   const old = new Date(Date.now() - 3 * 3600 * 1000).toISOString();
@@ -29,23 +29,31 @@ export async function cleanupStorage(db: SupabaseClient) {
     const drop = (files ?? []).filter((x) => x.created_at && Date.parse(x.created_at) < dayAgo && !wanted.has(`${f.name}/${x.name}`)).map((x) => `${f.name}/${x.name}`);
     if (drop.length) { await db.storage.from("proofs").remove(drop); proofs += drop.length; }
   }
+  // Files can bring many pictures each, so this works through them in batches (200 at a time keeps each
+  // request small).
   const monthAgo = new Date(Date.now() - 30 * 86400000).toISOString();
-  const { data: oldChat } = await db.from("chat_files").select("path").lt("created_at", monthAgo).limit(1000);
-  const oldPaths = (oldChat ?? []).map((r) => r.path as string);
-  if (oldPaths.length) {
+  for (let round = 0; round < 50; round++) {
+    const { data: oldChat } = await db.from("chat_files").select("path").lt("created_at", monthAgo).limit(200);
+    const oldPaths = (oldChat ?? []).map((r) => r.path as string);
+    if (!oldPaths.length) break;
     await db.storage.from("chat").remove(oldPaths);
     await db.from("chat_files").delete().in("path", oldPaths);
     chat += oldPaths.length;
   }
   const { data: chatFolders } = await db.storage.from("chat").list("", { limit: 1000 });
   for (const f of chatFolders ?? []) {
-    const { data: files } = await db.storage.from("chat").list(f.name, { limit: 1000 });
-    const stale = (files ?? []).filter((x) => x.created_at && Date.parse(x.created_at) < dayAgo).map((x) => `${f.name}/${x.name}`);
-    if (!stale.length) continue;
-    const { data: sent } = await db.from("chat_files").select("path").in("path", stale);
-    const keep = new Set((sent ?? []).map((r) => r.path as string));
-    const drop = stale.filter((p) => !keep.has(p));
-    if (drop.length) { await db.storage.from("chat").remove(drop); chat += drop.length; }
+    for (let offset = 0; offset < 20000; offset += 1000) {
+      const { data: files } = await db.storage.from("chat").list(f.name, { limit: 1000, offset });
+      const stale = (files ?? []).filter((x) => x.created_at && Date.parse(x.created_at) < dayAgo).map((x) => `${f.name}/${x.name}`);
+      for (let k = 0; k < stale.length; k += 200) {
+        const part = stale.slice(k, k + 200);
+        const { data: sent } = await db.from("chat_files").select("path").in("path", part);
+        const keep = new Set((sent ?? []).map((r) => r.path as string));
+        const drop = part.filter((p) => !keep.has(p));
+        if (drop.length) { await db.storage.from("chat").remove(drop); chat += drop.length; }
+      }
+      if ((files ?? []).length < 1000) break;
+    }
   }
   return { uploads, proofs, chat };
 }

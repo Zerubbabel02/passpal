@@ -5,6 +5,7 @@ import { Icon } from "@/components/Icon";
 import FileView from "@/components/FileView";
 import { TYPE } from "@/lib/library";
 import { listOffline, type OfflineItem } from "@/lib/offline";
+import { fileLabel } from "@/lib/fileRules";
 import { clearLocalData } from "@/lib/signout";
 
 // Shown by the service worker when there's no connection. If the student was opening the Library (or an item
@@ -78,10 +79,10 @@ export default function Offline() {
           {saved?.length === 0 && <p className="mu sm text-center" style={{ marginTop: 10 }}>Nothing saved yet. Your own uploads are saved here automatically when you&apos;re online.</p>}
           {shown.map((s) => (
             <button key={s.key} className="card flex items-center gap-3" style={{ padding: "12px 14px" }} onClick={() => setOpen(s)}>
-              <Icon name={s.mime && s.mime !== "application/pdf" ? "image" : "book"} size={20} style={{ color: "var(--grape)" }} />
+              <Icon name={s.mime?.startsWith("image/") ? "image" : "book"} size={20} style={{ color: "var(--grape)" }} />
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span className="sm b8 fx" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.title}</span>
-                <span className="xs mu b7">{[s.code, s.mime === "application/pdf" ? "PDF" : s.mime ? "Photo" : "Notes", s.from ? `from ${s.from}` : s.k === "p" ? "School library" : ""].filter(Boolean).join(" · ")}</span>
+                <span className="xs mu b7">{[s.code, fileLabel(s.mime), s.from ? `from ${s.from}` : s.k === "p" ? "School library" : ""].filter(Boolean).join(" · ")}</span>
               </span>
               <Icon name="chev" size={18} sw={3} className="fa" />
             </button>

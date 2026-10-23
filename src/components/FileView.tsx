@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import Reader, { lastPage } from "@/components/Reader";
 import { openPdf } from "@/lib/pdf";
+import { FILE_TYPES, fileLabel } from "@/lib/fileRules";
 
 // An original file on an item page: the top of page 1 (or the photo) as a card. Tapping it opens the
 // full-screen reader. Drawn on the phone with pdf.js, so it works offline and on phones without a PDF viewer.
@@ -46,9 +47,23 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
     return () => { dead = true; };
   }, [blob, isPdf]);
 
-  const ext = isPdf ? "pdf" : mime.split("/")[1] || "jpg";
+  const ext = isPdf ? "pdf" : FILE_TYPES[mime] || mime.split("/")[1] || "jpg";
   const name = `${title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "PassPal"}.${ext}`;
   const at = open ? 1 : lastPage(readKey);
+  // Word, PowerPoint, Excel and other office files: no reader here, so a card to save it and open it in an
+  // office app (what Kiki read from it is on the item page).
+  if (!isPdf && !mime.startsWith("image/")) return (
+    <div className="flex flex-col gap-2">
+      <div className="card flex items-center gap-3" style={{ padding: 14 }}>
+        <span className="ico-t" style={{ width: 42, height: 42, background: "var(--grape)", color: "#fff" }}><Icon name="book" size={20} /></span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="sm b9 fx" style={{ display: "block" }}>The original {fileLabel(mime)}</span>
+          <span className="xs mu b7">Save it to open it in your phone&apos;s office app</span>
+        </span>
+      </div>
+      {url && <a href={url} download={name} className="chip" style={{ alignSelf: "flex-start" }}><Icon name="download" size={15} sw={2.6} />Save to phone</a>}
+    </div>
+  );
   return (
     <div className="flex flex-col gap-2">
       {err ? <p className="sm mu b7">{err}</p> : (

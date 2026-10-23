@@ -2,13 +2,15 @@
 import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { readyFile } from "@/lib/files";
-import { pdfText } from "@/lib/pdf";
 import { mb } from "@/lib/offline";
+import { createClient } from "@/lib/supabase/client";
+import { DOC_MIMES, MAX_FILE, fileLabel, hasMacros } from "@/lib/fileRules";
+import { ACCEPT, fmtOf, imageMime } from "@/lib/read/kinds";
 
-// The file part of adding to a library: pick a PDF or photo (or take one), and its text is read for Kiki.
-// Typed PDFs are read right here on the phone. Photos and scanned PDFs need Kiki's reading (/api/extract),
-// which works once the AI key is set; until then the original is still kept, just without text.
-export type Picked = { blob: Blob; mime: string; name: string; pages?: number; text: string; textFrom: "pdf" | "kiki" | "none" };
+// The file part of adding to a library: pick any file (PDF, Word, PowerPoint, Excel, text) or a photo (or take
+// one). It's read on the phone and Kiki describes its pictures, so the text Kiki quizzes from has everything,
+// diagrams included. The original is kept too (photos made smaller), unless it's over 15 MB or can carry macros.
+export type Picked = { blob: Blob | null; mime: string | null; name: string; pages?: number; text: string; textFrom: "pdf" | "kiki" | "none"; note?: string };
 
 export default function Uploader({ value, onChange }: { value: Picked | null; onChange: (p: Picked | null) => void }) {
   const file = useRef<HTMLInputElement>(null);
@@ -21,27 +23,27 @@ export default function Uploader({ value, onChange }: { value: Picked | null; on
     setErr("");
     try {
       setBusy("Getting it ready...");
-      const { blob, mime } = await readyFile(f);
-      let text = "", pages: number | undefined, from: Picked["textFrom"] = "none";
-      if (mime === "application/pdf") {
-        setBusy("Reading the PDF...");
-        // A locked PDF can't be used at all. Any other reading problem (an old phone browser, a weak connection
-        // loading the reader): keep the file anyway and let Kiki read it instead.
-        try { const r = await pdfText(blob); text = r.text; pages = r.pages; } catch (e) {
-          if ((e as { name?: string })?.name === "PasswordException") throw new Error("That PDF is locked with a password. Save an unlocked copy and try again.");
-          console.error("PDF read failed:", e);
-        }
-        if (text.replace(/\s/g, "").length > 40) from = "pdf"; else text = "";
-      }
-      if (from === "none" && blob.size <= 4_000_000) {
-        setBusy("Kiki is reading it...");
-        const fd = new FormData();
-        fd.append("file", blob, f.name);
-        const res = await fetch("/api/extract", { method: "POST", body: fd }).catch(() => null);
-        const data = res ? await res.json().catch(() => ({})) : {};
-        if (res?.ok && data.text) { text = data.text; from = "kiki"; }
-      }
-      onChange({ blob, mime, name: f.name, pages, text, textFrom: from });
+      const sb = createClient();
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) throw new Error("Sign in again, then try.");
+      // Read it into memory straight away: some phones stop letting the page read a picked file later.
+      const buf = await f.arrayBuffer();
+      const head = new Uint8Array(buf, 0, Math.min(8192, buf.byteLength));
+      const fmt = fmtOf(f.name, f.type, head);
+      if (!fmt) throw new Error("Kiki can't read this kind of file yet. Try a PDF, Word, PowerPoint, Excel or text file, or a photo.");
+      const picked = new File([buf], f.name, { type: f.type || (fmt === "image" ? imageMime(head) : "") });
+      let blob: Blob | null = null, mime: string | null = null, note = "";
+      if (fmt === "pdf" || fmt === "image") {
+        try { ({ blob, mime } = await readyFile(picked)); } catch (e) { if (fmt === "image") throw e; note = "The original is over 15 MB, so only what Kiki read is kept."; }
+      } else if (hasMacros(f.name)) note = "Files with macros aren't kept, so only what Kiki read is kept.";
+      else if (buf.byteLength > MAX_FILE) note = "The original is over 15 MB, so only what Kiki read is kept.";
+      else { mime = DOC_MIMES[fmt] ?? null; blob = mime ? new Blob([buf], { type: mime }) : null; }
+
+      const { readForText } = await import("@/lib/read/forText");
+      const { got, text, described } = await readForText(picked, sb, user.id, setBusy);
+      if (got.pics.length && !described) note = [note, "Kiki couldn't look at the pictures right now, so only the words were kept."].filter(Boolean).join(" ");
+      const words = text.replace(/\[Picture \d+\]/g, "").trim();
+      onChange({ blob, mime, name: f.name, pages: fmt === "pdf" ? got.count : undefined, text: words ? text : "", textFrom: !words ? "none" : got.pics.length && described ? "kiki" : "pdf", note: note || undefined });
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -51,28 +53,30 @@ export default function Uploader({ value, onChange }: { value: Picked | null; on
   }
 
   const words = value?.text.trim() ? value.text.trim().split(/\s+/).length : 0;
+  const label = value ? fileLabel(value.mime ?? DOC_MIMES[value.name.split(".").pop()?.toLowerCase() ?? ""] ?? "application/octet-stream") : "";
   return (
     <div>
-      <input ref={file} type="file" accept="application/pdf,image/*" hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <input ref={file} type="file" accept={ACCEPT} hidden onChange={(e) => pick(e.target.files?.[0])} />
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} />
       {value ? (
         <div className="card flat flex items-center gap-3" style={{ padding: 12 }}>
-          <span className="ico-t" style={{ width: 44, height: 44, background: value.mime === "application/pdf" ? "var(--tail)" : "var(--sky)", color: "#fff" }}>
-            <Icon name={value.mime === "application/pdf" ? "book" : "image"} size={20} />
+          <span className="ico-t" style={{ width: 44, height: 44, background: label === "PDF" ? "var(--tail)" : label === "Photo" ? "var(--sky)" : "var(--grape)", color: "#fff" }}>
+            <Icon name={label === "Photo" ? "image" : "book"} size={20} />
           </span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="sm b8 fx" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.name}</span>
-            <span className="xs mu b7">{mb(value.blob.size)}{value.pages ? ` · ${value.pages} page${value.pages === 1 ? "" : "s"}` : ""}</span>
+            <span className="xs mu b7">{[label, value.blob ? mb(value.blob.size) : "", value.pages ? `${value.pages} page${value.pages === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</span>
             <span className="xs b8" style={{ display: "block", marginTop: 2, color: words ? "var(--p)" : "var(--gold-d)" }}>
               {words ? `Text found: ${words.toLocaleString()} words` : "No text found yet. Add notes below so Kiki can quiz you."}
             </span>
+            {value.note && <span className="xs mu b7" style={{ display: "block", marginTop: 2 }}>{value.note}</span>}
           </span>
           <button type="button" className="fa" style={{ padding: 6 }} onClick={() => onChange(null)} aria-label="Remove this file"><Icon name="close" size={20} sw={3} /></button>
         </div>
       ) : (
         <div className="flex gap-2 flex-wrap">
           <button type="button" className="chip" disabled={!!busy} onClick={() => file.current?.click()} style={{ height: 42, borderColor: "var(--grape)", color: "var(--grape)" }}>
-            <Icon name="upload" size={17} sw={2.6} />Upload a PDF or photo
+            <Icon name="upload" size={17} sw={2.6} />Upload a file or photo
           </button>
           <button type="button" className="chip" disabled={!!busy} onClick={() => cam.current?.click()} style={{ height: 42, borderColor: "var(--grape)", color: "var(--grape)" }}>
             <Icon name="camera" size={17} sw={2.6} />Snap a page
@@ -81,7 +85,7 @@ export default function Uploader({ value, onChange }: { value: Picked | null; on
       )}
       {busy && <p className="xs mu b8" style={{ marginTop: 8 }}>{busy}</p>}
       {err && <p className="xs b8" style={{ color: "var(--tail)", marginTop: 8 }}>{err}</p>}
-      <p className="xs mu b7" style={{ marginTop: 8 }}>Up to 15 MB. Photos are made smaller before uploading, to save your data.</p>
+      <p className="xs mu b7" style={{ marginTop: 8 }}>PDF, Word, PowerPoint, Excel, text or a photo. Originals up to 15 MB are kept; photos are made smaller to save your data.</p>
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { TYPE, VERIFIED, recentSessions } from "@/lib/library";
 import { loadDepartments, type Department } from "@/lib/schools";
 import type { TeamMember } from "@/lib/classRep";
 import { downloadFile } from "@/lib/files";
+import { FILE_TYPES } from "@/lib/fileRules";
 import { listOffline, offlineKeys, putOffline } from "@/lib/offline";
 
 type Row = {
@@ -92,12 +93,13 @@ let syncing: Promise<void> | null = null;
 
 function ItemCard({ r, href, saved, extra }: { r: Row; href: string; saved: boolean; extra?: React.ReactNode }) {
   const [label, tc, col] = TYPE[r.type] ?? TYPE.handout;
-  const pdf = r.fileMime === "application/pdf", photo = !!r.fileMime && !pdf;
+  const pdf = r.fileMime === "application/pdf", photo = !!r.fileMime?.startsWith("image/");
+  const tag = pdf ? "PDF" : r.fileMime && !photo ? (FILE_TYPES[r.fileMime] ?? "").slice(0, 3).toUpperCase() : "";
   return (
     <Link href={href} className="card flex items-center gap-3" style={{ padding: 12, minWidth: 0, opacity: r.hidden ? 0.65 : 1 }}>
       <span className="ico-t" style={{ width: 46, height: 46, background: `color-mix(in srgb, ${col} 16%, var(--card))`, color: col, boxShadow: "none", position: "relative" }}>
         <Icon name={photo ? "image" : "book"} size={21} />
-        {pdf && <span className="libpdf">PDF</span>}
+        {tag && <span className="libpdf">{tag}</span>}
       </span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p className="h3" style={{ fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</p>

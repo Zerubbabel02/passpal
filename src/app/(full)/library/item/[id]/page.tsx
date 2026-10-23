@@ -9,6 +9,7 @@ import { BottomSheet, PageHead } from "@/components/Sheet";
 import FileView from "@/components/FileView";
 import { SUPPORT_EMAIL, TYPE, VERIFIED, timeAgo } from "@/lib/library";
 import { downloadFile } from "@/lib/files";
+import { fileLabel } from "@/lib/fileRules";
 import { getOffline, mb, putOffline, removeOffline } from "@/lib/offline";
 
 // One library item. k=h: an item in My library (your own, or one a buddy shared with you). k=p: a School
@@ -218,9 +219,9 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
         <p className="xs mu b7">The original isn&apos;t saved offline. Open it again when you&apos;re online.</p>
       ) : (
         <button className="card flex items-center gap-3" style={{ padding: 14, width: "100%" }} onClick={showOriginal} disabled={!!busy}>
-          <span className="ico-t" style={{ width: 42, height: 42, background: it.mime === "application/pdf" ? "var(--tail)" : "var(--sky)", color: "#fff" }}>
-            <Icon name={it.mime === "application/pdf" ? "book" : "image"} size={20} /></span>
-          <span style={{ flex: 1, textAlign: "left" }}><span className="sm b8 fx" style={{ display: "block" }}>Read the original {it.mime === "application/pdf" ? "PDF" : "photo"}</span>
+          <span className="ico-t" style={{ width: 42, height: 42, background: it.mime === "application/pdf" ? "var(--tail)" : it.mime.startsWith("image/") ? "var(--sky)" : "var(--grape)", color: "#fff" }}>
+            <Icon name={it.mime.startsWith("image/") ? "image" : "book"} size={20} /></span>
+          <span style={{ flex: 1, textAlign: "left" }}><span className="sm b8 fx" style={{ display: "block" }}>{it.mime === "application/pdf" || it.mime.startsWith("image/") ? "Read" : "Get"} the original {fileLabel(it.mime).replace(/^Photo$/, "photo")}</span>
             <span className="xs mu b7">{it.size ? mb(it.size) : ""}</span></span>
           <Icon name="chev" size={18} sw={3} className="fa" />
         </button>

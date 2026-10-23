@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const b = await request.json().catch(() => ({}));
   const sha = String(b.sha256 || "").toLowerCase(), size = Number(b.size), mime = String(b.mime || "");
   if (!isSha256(sha)) return fail("Couldn't read that file. Try again.");
-  if (!FILE_TYPES[mime]) return fail("Upload a PDF or a photo (JPG, PNG or WebP).");
+  if (!FILE_TYPES[mime]) return fail("That kind of file can't be kept in the library. Try a PDF, an Office file or a photo.");
   if (!(size > 0) || size > MAX_FILE) return fail(TOO_BIG);
 
   const { data: found } = await db.from("files").select("id").eq("sha256", sha).maybeSingle();

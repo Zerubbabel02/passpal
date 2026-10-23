@@ -91,7 +91,7 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
       <BottomSheet open={open} onClose={() => setOpen(false)} style={{ maxHeight: "86dvh", overflowY: "auto" }}>
         <p className="h2">Choose your notes</p>
         <div className="flex gap-2 flex-wrap" style={{ marginTop: 12 }}>
-          <FilePick label="Upload PDF or photo" onText={(t) => { setSrc({ title: "Uploaded notes", text: t, courseId: src.courseId, handoutId: null, sub: "Upload" }); setOpen(false); }} />
+          <FilePick label="Upload a file or photo" onText={(t) => { setSrc({ title: "Uploaded notes", text: t, courseId: src.courseId, handoutId: null, sub: "Upload" }); setOpen(false); }} />
           <FilePick label="Snap a page" icon="camera" accept="image/*" capture onText={(t) => { setSrc({ title: "Photo of notes", text: t, courseId: src.courseId, handoutId: null, sub: "Photo" }); setOpen(false); }} />
         </div>
         <p className="xs mu b8" style={{ margin: "14px 0 6px" }}>Or paste text</p>

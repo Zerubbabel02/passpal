@@ -11,6 +11,7 @@ import KikiBackdrop from "@/components/KikiBackdrop";
 import { AttachChips, SentFiles, useAttachments } from "@/components/ChatAttach";
 import { pickGreeting, ymd, daysBetween, type Tone } from "@/lib/greetings";
 import type { ChatAttachment, ChatCard } from "@/lib/chat";
+import { ACCEPT } from "@/lib/read/kinds";
 import { mergeSpeech, punctuate } from "@/lib/speech";
 
 type Msg = { id: string; role: string; content: string; attachments?: ChatAttachment[] | null; card?: ChatCard | null; local?: Record<string, string> };
@@ -129,17 +130,19 @@ export default function KikiTab() {
     const t = text.trim();
     const atts = files.ready;
     if ((!t && !atts.length) || busy || files.busy) return;
+    const body = JSON.stringify({ chatId, message: t, courseId: courseId || null, attachments: atts, tone, day: ymd(new Date()) });
+    // The server takes about 4 MB per message: several very long files have to go one or two at a time.
+    if (new Blob([body]).size > 4_000_000) { setErr("These files have too much text to send together. Send them one or two at a time."); return; }
     if (rec.current) { rec.current.abort(); rec.current = null; setListening(false); voice.current.stop(); }
     setIdeasOpen(false);
     setInput(""); setErr(""); setNote(""); setBusy(true); setSlow(false);
     const local = Object.fromEntries(files.items.filter((i) => i.preview && i.att?.path).map((i) => [i.att!.path!, i.preview!]));
-    const shown = atts.map(({ name, kind, mime, pages, path }) => ({ name, kind, mime, pages, path }));
+    const shown = atts.map(({ name, kind, mime, type, unit, pages, path, pics }) => ({ name, kind, mime, type, unit, pages, path, pics }));
     setMsgs((m) => [...m, { id: "l" + Date.now(), role: "user", content: t, attachments: shown.length ? shown : null, local }]);
     files.clear();
     const slowT = setTimeout(() => setSlow(true), 7000);
     try {
-      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chatId, message: t, courseId: courseId || null, attachments: atts, tone, day: ymd(new Date()) }) });
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || "Something went wrong.");
       if (d.chatId && d.chatId !== chatId) { setChatId(d.chatId); try { localStorage.setItem(CHAT_KEY, d.chatId); } catch {} }
@@ -338,8 +341,8 @@ export default function KikiTab() {
         <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="card" style={{ padding: 6, borderRadius: 26, borderBottomWidth: 4 }}>
           <AttachChips items={files.items} onRemove={files.remove} />
           <div className="flex items-end gap-2">
-            <input ref={picker} type="file" accept="application/pdf,image/*" multiple hidden onChange={(e) => { if (e.target.files) files.add(e.target.files); e.target.value = ""; }} />
-            <button type="button" className="av" aria-label="Attach PDFs or photos" disabled={files.full} onClick={() => picker.current?.click()}
+            <input ref={picker} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { if (e.target.files) files.add(e.target.files); e.target.value = ""; }} />
+            <button type="button" className="av" aria-label="Attach files or photos" disabled={files.full} onClick={() => picker.current?.click()}
               style={{ width: 42, height: 42, background: "var(--track)", color: "var(--muted)", opacity: files.full ? 0.5 : 1 }}>
               <Icon name="plus" size={20} sw={2.8} />
             </button>

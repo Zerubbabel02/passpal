@@ -48,7 +48,7 @@ export default function NewItem() {
     if (!user) { router.replace("/login"); return; }
     try {
       let fileId: string | null = null;
-      if (picked) { setBusy("Uploading..."); fileId = await uploadFile(sb, picked.blob, picked.mime, picked.pages); }
+      if (picked?.blob && picked.mime) { setBusy("Uploading..."); fileId = await uploadFile(sb, picked.blob, picked.mime, picked.pages); }
       setBusy("Saving...");
       const { data, error } = await sb.from("handouts").insert({
         user_id: user.id, course_id: cid || null, title: title.trim(), item_type: kind, file_id: fileId,
@@ -56,7 +56,7 @@ export default function NewItem() {
       }).select("id").single();
       if (error) throw new Error("Couldn't save it. Try again.");
       await putOffline({ id: data.id, k: "h", title: title.trim(), text, code: courses.find((c) => c.id === cid)?.code ?? null, type: kind,
-        own: true, fileId, mime: picked?.mime ?? null, blob: picked?.blob ?? null });
+        own: true, fileId, mime: fileId ? picked?.mime ?? null : null, blob: fileId ? picked?.blob ?? null : null });
       router.replace(`/library/item/${data.id}?k=h`);
     } catch (e) {
       setErr((e as Error).message);

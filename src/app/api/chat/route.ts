@@ -6,7 +6,7 @@ import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { cleanDay, recordPractice } from "@/lib/practice";
 import { NO_QUIZ_TEXT, challengeQuestions, declined, hasMaterial, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
-import { cleanAttachments, type ChatAttachment, type ChatCard, type FileText } from "@/lib/chat";
+import { cleanAttachments, fileWord, type ChatAttachment, type ChatCard, type FileText } from "@/lib/chat";
 
 // Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), and big challenges are
 // written in parallel batches.
@@ -15,8 +15,10 @@ export const maxDuration = 120;
 type Row = { role: string; content: string; attachments: ChatAttachment[] | null; files_text: FileText[] | null; card: ChatCard | null };
 type Buddy = { id: string; name: string; username: string | null; full: string | null };
 const HISTORY = 24;            // messages of this chat Kiki sees
-const MAX_SEEN_FILES = 8;      // photos/scanned PDFs re-sent with each turn (newest first)
-const MAX_SEEN_BYTES = 20 * 1024 * 1024;
+// Files Kiki looks at again with each turn: always the latest message's files, then older ones newest first
+// while they fit (about 90,000 of Kiki's tokens, which keeps most chats under the 100,000-token price step).
+const FILE_TOKENS = 90_000;
+const MAX_SEEN_BYTES = 22 * 1024 * 1024; // pictures sent at once (they grow by a third as base64; the API takes 32 MB)
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -83,21 +85,22 @@ export async function POST(request: Request) {
   const { error: insErr } = await supabase.from("chat_messages").insert({ user_id: user.id, chat_id: chatId, role: "user", content: text,
     attachments: mine.attachments, files_text: mine.files_text, course_id: chat.course_id });
   if (insErr) return fail("Couldn't send that. Try again.", 500);
-  const paths = attachments.flatMap((a) => (a.path ? [a.path] : []));
+  const paths = attachments.flatMap((a) => [...(a.path ? [a.path] : []), ...(a.pics ?? []).map((p) => p.path)]);
   if (paths.length) await supabase.from("chat_files").upsert(paths.map((path) => ({ path, user_id: user.id })));
   rows.push(mine);
 
   // Files Kiki looks at again this turn (newest first, within limits); older ones become a note.
-  const files = await loadFiles(supabase, rows);
-  const messages = toMessages(rows, files);
-  const material = materialOf(rows, files);
+  const shown = filesShown(rows);
+  const files = await loadFiles(supabase, rows, shown);
+  const messages = toMessages(rows, files, shown);
+  const material = materialOf(rows, files, shown);
 
   const style = tone === "naija"
     ? " You may sprinkle light, friendly Nigerian pidgin (like 'oya', 'no wahala'), but keep explanations in clear English."
     : tone === "focused" ? " Be brief and to the point. No small talk." : " Be warm and encouraging.";
   const system = `You are Kiki, PassPal's African grey parrot study buddy, helping a Nigerian university student.${label ? ` The student is studying ${label}; keep answers relevant to that course.` : ""}
 Explain clearly and simply, like a patient senior student. Use short paragraphs, **bold** for key terms and lists where they help. For small diagrams (automata, tables, worked steps) use a short code block.
-The student can attach PDFs and photos (lecture notes, past questions, handwritten work). Read them carefully and answer from them when they ask about them.
+The student can attach files (PDF, Word, PowerPoint, Excel, text) and photos: lecture notes, slides, past questions, handwritten work. A file's words come to you as a document, where [Picture N] marks where each picture sits; its pictures follow, each labelled with where it is (page, slide or sheet). Diagrams, chemical structures, charts and tables in the pictures matter as much as the words, so look at them carefully and use them. The student doesn't see the picture numbers: mention a picture by what it shows or where it is ("the flow diagram on slide 3"), never as "Picture 2". Answer from the files when the student asks about them.
 If asked to quiz the student here in the chat, ask one question at a time and wait for their answer. If they want a quiz to take in PassPal (or say "make me a quiz", "set a CBT"), use make_quiz: from their files, or on any topic they name even with no files (put it in topic). If they want a quiz for them and a friend, use challenge_buddy; their study buddies are: ${buddies.length ? buddies.map((b) => `${b.name}${b.username ? ` (@${b.username})` : ""}`).join(", ") : "none yet (they can add buddies in Study buddies)"}. If they didn't say which buddy, ask. PassPal shows what a tool made, so don't list the questions yourself.
 Never invent facts; say so if you're unsure. Refer to other students by name; don't guess whether someone is "he" or "she".${style}`;
 
@@ -144,41 +147,95 @@ async function myBuddies(sb: SupabaseClient, uid: string): Promise<Buddy[]> {
     .map((p) => ({ id: p.id, name: p.display_name || (p.full_name || "").split(" ")[0] || (p.username ? `@${p.username}` : "Buddy"), username: p.username, full: p.full_name }));
 }
 
-// Photos and scanned PDFs from this chat, newest first, as Claude content blocks keyed by storage path.
-async function loadFiles(sb: SupabaseClient, rows: Row[]) {
+// Kiki's tokens for a picture (one per 28x28 square) and, roughly, for text.
+const picTokens = (w: number, h: number) => Math.ceil(w / 28) * Math.ceil(h / 28);
+const textTokens = (s: string) => Math.ceil(s.length / 3);
+
+// Which messages' files Kiki sees this turn: the latest message with files always (so follow-up questions about
+// it work), then older ones, newest first, while they fit in FILE_TOKENS.
+function filesShown(rows: Row[]) {
+  const shown = new Set<number>();
+  let used = 0, latest = true;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const r = rows[i];
+    if (r.role === "assistant" || (!r.attachments?.length && !r.files_text?.length)) continue;
+    const cost = (r.files_text ?? []).reduce((s, t) => s + textTokens(t.text), 0)
+      + (r.attachments ?? []).reduce((s, a) => s + (a.path ? 1600 : 0) + (a.pics ?? []).reduce((p, x) => p + picTokens(x.w, x.h), 0), 0);
+    if (latest || used + cost <= FILE_TOKENS) { shown.add(i); used += cost; }
+    latest = false;
+  }
+  return shown;
+}
+
+// Photos, pictures from files and (in older chats) whole scanned PDFs, as Claude content blocks keyed by
+// storage path: the latest files first, while they fit in one request.
+async function loadFiles(sb: SupabaseClient, rows: Row[], shown: Set<number>) {
+  type Want = { path: string; kind: "image" | "pdf"; mime: string; name: string };
+  const want: Want[] = [];
+  for (const i of [...shown].sort((a, b) => b - a)) {
+    for (const a of rows[i].attachments ?? []) {
+      if (a.path) want.push({ path: a.path, kind: a.kind === "image" ? "image" : "pdf", mime: a.mime, name: a.name });
+      for (const p of a.pics ?? []) want.push({ path: p.path, kind: "image", mime: "image/jpeg", name: a.name });
+    }
+  }
+  const got = new Map<string, Buffer>();
+  for (let k = 0; k < want.length; k += 8) {
+    const batch = want.slice(k, k + 8);
+    const bufs = await Promise.all(batch.map(async (w) => {
+      const { data } = await sb.storage.from("chat").download(w.path);
+      return data ? Buffer.from(await data.arrayBuffer()) : null;
+    }));
+    batch.forEach((w, j) => { if (bufs[j]) got.set(w.path, bufs[j]!); });
+  }
   const out = new Map<string, Anthropic.ContentBlockParam>();
   let bytes = 0;
-  const wanted = rows.slice().reverse().flatMap((r) => r.attachments ?? []).filter((a) => a.path);
-  for (const a of wanted) {
-    if (out.size >= MAX_SEEN_FILES || bytes >= MAX_SEEN_BYTES) break;
-    const { data } = await sb.storage.from("chat").download(a.path!);
-    if (!data) continue;
-    const buf = Buffer.from(await data.arrayBuffer());
-    if (bytes + buf.length > MAX_SEEN_BYTES) continue;
+  for (const w of want) {
+    const buf = got.get(w.path);
+    if (!buf || bytes + buf.length > MAX_SEEN_BYTES) continue;
     bytes += buf.length;
-    out.set(a.path!, a.kind === "image"
-      ? { type: "image", source: { type: "base64", media_type: a.mime as "image/jpeg" | "image/png" | "image/webp", data: buf.toString("base64") } }
-      : { type: "document", title: a.name, source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } });
+    out.set(w.path, w.kind === "image"
+      ? { type: "image", source: { type: "base64", media_type: w.mime as "image/jpeg" | "image/png" | "image/webp", data: buf.toString("base64") } }
+      : { type: "document", title: w.name, source: { type: "base64", media_type: "application/pdf", data: buf.toString("base64") } });
   }
   return out;
 }
 
-// The chat as Claude messages: each student turn = its files (or a note when no longer attached) + its words.
+// One message's files for Kiki: each file's words (a document) and its pictures in order, each with its label.
+function fileParts(r: Row, files: Map<string, Anthropic.ContentBlockParam>) {
+  const docs: FileText[] = [], blocks: Anthropic.ContentBlockParam[] = [], missing: string[] = [];
+  const used = new Set<FileText>();
+  (r.attachments ?? []).forEach((a, i) => {
+    // Older messages stored a typed PDF's words without saying which file they belong to: match by name.
+    const t = (r.files_text ?? []).find((x) => x.at === i) ?? (a.kind === "pdf" && !a.path && !a.pics ? (r.files_text ?? []).find((x) => x.at === undefined && x.name === a.name && !used.has(x)) : undefined);
+    if (t) { used.add(t); docs.push(t); }
+    if (a.path) { const b = files.get(a.path); if (b) blocks.push(b); else missing.push(`${fileWord(a)} "${a.name}"`); }
+    const pics = a.pics ?? [], have = pics.filter((p) => files.has(p.path));
+    if (have.length) {
+      blocks.push({ type: "text", text: `The pictures in "${a.name}" (in its text, [Picture N] shows where each one sits):` });
+      for (const p of have) blocks.push({ type: "text", text: `${p.label || "Picture"}:` }, files.get(p.path)!);
+    }
+    if (have.length < pics.length) blocks.push({ type: "text", text: `[${pics.length - have.length} of the ${pics.length} pictures in "${a.name}" aren't shown to you right now.]` });
+  });
+  for (const t of r.files_text ?? []) if (!used.has(t)) docs.push(t);
+  return { docs, blocks, missing };
+}
+
+// The chat as Claude messages: each student turn = its files (or a note when no longer shown) + its words.
 // Starts with a student turn; turns from the same side are merged.
-function toMessages(rows: Row[], files: Map<string, Anthropic.ContentBlockParam>): Anthropic.MessageParam[] {
+function toMessages(rows: Row[], files: Map<string, Anthropic.ContentBlockParam>, shown: Set<number>): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
-  for (const r of rows) {
+  rows.forEach((r, i) => {
     const role = r.role === "assistant" ? "assistant" : "user";
     let blocks: Anthropic.ContentBlockParam[];
     if (role === "user") {
       blocks = [];
-      for (const t of r.files_text ?? []) blocks.push({ type: "document", title: t.name, source: { type: "text", media_type: "text/plain", data: t.text } });
-      const missing: string[] = [];
-      for (const a of r.attachments ?? []) {
-        if (!a.path) continue;
-        const b = files.get(a.path);
-        if (b) blocks.push(b); else missing.push(`${a.kind === "image" ? "photo" : "PDF"} "${a.name}"`);
-      }
+      let missing: string[] = [];
+      if (shown.has(i)) {
+        const f = fileParts(r, files);
+        for (const t of f.docs) blocks.push({ type: "document", title: t.name, source: { type: "text", media_type: "text/plain", data: t.text } });
+        blocks.push(...f.blocks);
+        missing = f.missing;
+      } else missing = (r.attachments ?? []).map((a) => `${fileWord(a)} "${a.name}"`);
       const words = r.content.trim() || "(I've attached these files.)";
       blocks.push({ type: "text", text: missing.length ? `[Earlier in this chat I attached ${missing.join(", ")}; it's no longer shown to you.]\n\n${words}` : words });
     } else {
@@ -188,15 +245,21 @@ function toMessages(rows: Row[], files: Map<string, Anthropic.ContentBlockParam>
     const prev = out[out.length - 1];
     if (prev && prev.role === role) (prev.content as Anthropic.ContentBlockParam[]).push(...blocks);
     else if (out.length || role === "user") out.push({ role, content: blocks });
-  }
+  });
   return out;
 }
 
-// What a quiz or challenge is made from: the chat's files, or (with none) the conversation itself.
-function materialOf(rows: Row[], files: Map<string, Anthropic.ContentBlockParam>): Material {
-  const texts = rows.flatMap((r) => r.files_text ?? []).map((t) => `=== ${t.name} ===\n${t.text}`);
-  const blocks = [...files.values()];
-  if (texts.length || blocks.length) return { text: texts.join("\n\n"), files: blocks };
+// What a quiz or challenge is made from: the files Kiki can see (words and pictures), or (with none) the
+// conversation itself.
+function materialOf(rows: Row[], files: Map<string, Anthropic.ContentBlockParam>, shown: Set<number>): Material {
+  const texts: string[] = [], blocks: Anthropic.ContentBlockParam[] = [];
+  rows.forEach((r, i) => {
+    if (!shown.has(i)) return;
+    const f = fileParts(r, files);
+    texts.push(...f.docs.map((t) => `=== ${t.name} ===\n${t.text}`));
+    blocks.push(...f.blocks);
+  });
+  if (texts.length || blocks.some((b) => b.type !== "text")) return { text: texts.join("\n\n"), files: blocks };
   return { text: rows.map((r) => r.content).join("\n\n"), files: [] };
 }
 
