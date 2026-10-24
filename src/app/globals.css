@@ -94,7 +94,7 @@ button.card, a.card { transition: transform 80ms; text-align: left; }
 button.card:active, a.card:active { transform: translateY(2px); }
 
 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; height: 54px; border-radius: 18px; padding: 0 18px;
-  font-family: Fredoka; font-weight: 600; font-size: 17px; background: var(--p); color: var(--onp); box-shadow: 0 5px 0 var(--pd);
+  font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 600; font-size: 17px; background: var(--p); color: var(--onp); box-shadow: 0 5px 0 var(--pd);
   border: 0; width: 100%; cursor: pointer; transition: transform 80ms, box-shadow 80ms; margin-bottom: 5px; text-align: center; }
 .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--pd); }
 .btn:disabled { background: var(--track); color: var(--faint); box-shadow: 0 5px 0 var(--cb); cursor: default; transform: none; }
@@ -563,5 +563,73 @@ html[data-theme=dark] .kdeco-haze, html[data-theme=dark] .kdeco-leaf, html[data-
 html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=reduce] *:after { animation: none !important; transition: none !important; }
 
 .noscroll { scrollbar-width: none; } .noscroll::-webkit-scrollbar { display: none; }
+
+/* ---------- Landing page (the front page for visitors who aren't signed in) ----------
+   Phones: one column, the two buttons in the first screen. Laptops: text beside pictures, rows alternating. */
+.ld { min-height: 100dvh; overflow-x: clip; }
+.ld-wrap { width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 var(--padx); }
+.ld-hero { padding: calc(env(safe-area-inset-top, 0px) + 20px) 0 48px;
+  background: radial-gradient(120% 90% at 85% 10%, color-mix(in srgb, var(--p) 20%, var(--bg)) 0%, var(--bg) 62%); }
+.ld-hero-in { display: grid; gap: 36px; align-items: center; }
+.ld-brand { display: flex; align-items: center; gap: 10px; font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 700; font-size: 26px; margin: 0 0 28px; }
+.ld-title { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 700; font-size: 44px; line-height: 1.04; letter-spacing: -.5px; margin: 0; text-wrap: balance; }
+.ld-title span { color: var(--p); }
+.ld-lede { color: var(--muted); font-size: 18px; font-weight: 700; line-height: 1.5; margin: 18px 0 0; max-width: 34rem; }
+.ld-ctas { display: grid; gap: 12px; margin-top: 26px; max-width: 26rem; }
+.ld-inst { margin-top: 8px; max-width: 26rem; }
+.ld-hero-art { position: relative; display: flex; justify-content: center; }
+.ld-shot { display: block; width: 100%; height: auto; border-radius: 30px; border: 6px solid #1B2733; background: #1B2733;
+  box-shadow: 0 24px 60px rgba(13, 21, 27, .22); }
+.ld-kiki { position: absolute; width: 120px; left: max(0px, calc(50% - 230px)); bottom: -18px; filter: drop-shadow(0 10px 18px rgba(0,0,0,.18)); }
+/* The welcome slides playing on the phone's screen, with the app's welcome background. */
+.ld-phone { width: min(300px, 76vw); max-width: 100%; aspect-ratio: 9 / 17; display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 30px; border: 6px solid #1B2733; padding: 12px 0 26px; box-shadow: 0 24px 60px rgba(13, 21, 27, .22);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--p) 16%, var(--bg)) 0%, color-mix(in srgb, var(--sky) 12%, var(--bg)) 60%, var(--bg) 100%); }
+.ld-phone-top { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 2px 0 4px;
+  font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 700; font-size: 19px; }
+.ld-phone .wl-bars, .ld-phone .wl-slide { padding-left: 18px; padding-right: 18px; }
+.ld-phone .wl-txt h2 { font-size: 22px; } .ld-phone .wl-txt p { font-size: 14px; }
+.ld-sec { padding: 56px 0; }
+.ld-eyebrow { font-size: 13px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--p); margin: 0 0 10px; }
+.ld-h2 { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 700; font-size: 32px; line-height: 1.1; margin: 0; text-wrap: balance; }
+.ld-p { color: var(--muted); font-size: 17px; font-weight: 700; line-height: 1.55; margin: 14px 0 0; max-width: 36rem; }
+.ld-problem { background: var(--card); border-top: 2px solid var(--cb); border-bottom: 2px solid var(--cb); }
+.ld-big { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 700; font-size: 64px; line-height: 1; color: var(--p); margin: 0; }
+.ld-problem-in { display: grid; gap: 22px; }
+.ld-film { margin-top: 24px; aspect-ratio: 16 / 9; width: 100%; max-width: 100%; border-radius: 22px; overflow: hidden; background: #0D151B;
+  border: 2px solid var(--cb); border-bottom-width: 5px; }
+.ld-film iframe { width: 100%; height: 100%; border: 0; display: block; }
+.ld-film-link { display: inline-block; margin-top: 12px; color: var(--p); font-weight: 800; }
+.ld-rows { display: grid; gap: 64px; }
+.ld-row { display: grid; gap: 28px; align-items: center; }
+.ld-pics { display: flex; gap: 16px; justify-content: center; align-items: flex-end; }
+.ld-pics .ld-shot { width: min(240px, 44vw); }
+.ld-pics .ld-shot.card-shot { border-width: 3px; border-radius: 22px; width: min(260px, 70vw); }
+.ld-cards { display: grid; gap: 16px; margin-top: 28px; }
+.ld-card { padding: 22px; }
+.ld-card .ld-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--pt); color: var(--p); margin-bottom: 12px; }
+.ld-card h3 { font-family: Fredoka, Nunito, system-ui, sans-serif; font-weight: 600; font-size: 20px; margin: 0; }
+.ld-card p { color: var(--muted); font-size: 15.5px; line-height: 1.5; margin: 8px 0 0; }
+.ld-final { text-align: center; padding: 64px 0 72px; background: radial-gradient(90% 120% at 50% 100%, color-mix(in srgb, var(--p) 18%, var(--bg)) 0%, var(--bg) 70%); }
+.ld-final .ld-ctas { margin: 26px auto 0; }
+.ld-foot { border-top: 2px solid var(--cb); padding: 28px 0 calc(env(safe-area-inset-bottom, 0px) + 28px); color: var(--muted); font-size: 14.5px; }
+.ld-foot-in { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; justify-content: space-between; }
+.ld-foot a { color: var(--p); font-weight: 800; }
+@media (min-width: 768px) {
+  .ld-title { font-size: 60px; }
+  .ld-h2 { font-size: 40px; }
+  .ld-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ld-problem-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: 48px; }
+  .ld-big { font-size: 96px; }
+}
+@media (min-width: 1024px) {
+  .ld-hero { padding-top: 56px; padding-bottom: 72px; }
+  .ld-hero-in { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 56px; }
+  .ld-title { font-size: 62px; }
+  .ld-ctas { grid-template-columns: 1fr 1fr; max-width: 34rem; }
+  .ld-sec { padding: 80px 0; }
+  .ld-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; }
+  .ld-row:nth-child(even) .ld-pics { order: -1; }
+}
 
 } /* end @layer components */
