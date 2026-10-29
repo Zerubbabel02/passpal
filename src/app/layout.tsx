@@ -2,9 +2,17 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import RegisterSW from "@/components/RegisterSW";
 
+// The preview card WhatsApp, Telegram, X and LinkedIn show when someone shares a PassPal link.
+const shareTitle = "PassPal - Study smarter, pass your exams";
+const shareText = "The AI study partner for Nigerian university students: your class's handouts and past questions, Kiki the AI tutor, and verified tutors.";
+const shareImage = { url: "/og.jpg", width: 1200, height: 630, alt: "PassPal: Study smarter. Pass your exams." };
+
 export const metadata: Metadata = {
+  metadataBase: new URL("https://passpal.ng"),
   title: "PassPal - Study smarter, pass your exams",
   description: "Quizzes from your notes, essay marking, past questions, study buddies and tutors. With Kiki the parrot.",
+  openGraph: { type: "website", siteName: "PassPal", url: "/", locale: "en_NG", title: shareTitle, description: shareText, images: [shareImage] },
+  twitter: { card: "summary_large_image", title: shareTitle, description: shareText, images: [shareImage] },
   manifest: "/manifest.json",
   icons: { icon: "/favicon.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, statusBarStyle: "default", title: "PassPal" },
