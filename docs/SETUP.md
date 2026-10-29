@@ -4,9 +4,9 @@ For whoever runs or develops PassPal. (The project overview is in the [README](.
 
 ## Where things stand
 
-- **Live:** https://passpal-app.vercel.app (Vercel project `passpal-v2`; passpal-v2.vercel.app redirects there). The old v1 is offline and archived in a private repository.
+- **Live:** https://passpal.ng (Vercel project `passpal-v2`; www.passpal.ng and passpal-v2.vercel.app redirect there; the older https://passpal-app.vercel.app still works). The old v1 is offline and archived in a private repository.
 - **Database:** every file in `supabase/migrations/` (001 to 016) is applied, plus `supabase/seed/schools.sql`. Each file is safe to re-run.
-- **Sign-in:** Google, passkeys (fingerprint/face, only on passpal-app.vercel.app), email link, and an 8-digit email code. "Keep me signed in on this device" is on by default (off = signed out after 2 hours without use).
+- **Sign-in:** Google, passkeys (fingerprint/face, only on passpal.ng), email link, and an 8-digit email code. "Keep me signed in on this device" is on by default (off = signed out after 2 hours without use).
 - **Notifications:** students turn them on under Profile → Settings → Notifications. On iPhone they only work in the installed app.
 - **Admin screen:** Profile → Settings → Admin (admins only): class rep applications, hidden items, school and department requests, tutors to verify.
 - **Install as an app:** Android: Chrome's **Install** (not "Create shortcut"). iPhone: Safari → Share → Add to Home Screen.

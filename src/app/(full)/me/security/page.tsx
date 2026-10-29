@@ -118,7 +118,7 @@ export default function Security() {
         ) : !enabled ? (
           <p className="sm mu">Passkeys aren&apos;t available right now. Check your connection and reopen this page.</p>
         ) : !here ? (
-          <p className="sm mu">Open PassPal at <b className="fx">{PASSKEY_HOST}</b> to add or use passkeys.</p>
+          <p className="sm mu">Open PassPal at <a className="fx" style={{ fontWeight: 700, textDecoration: "underline" }} href={`https://${PASSKEY_HOST}/me/security`}>{PASSKEY_HOST}</a> to add or use passkeys.</p>
         ) : (
           <div className="flex flex-col gap-2">
             {list === null && <div className="shim" style={{ height: 64, borderRadius: 18 }} />}

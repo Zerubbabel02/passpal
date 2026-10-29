@@ -24,7 +24,7 @@ function configured() {
   if (ready !== null) return ready;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
   ready = !!(pub && priv);
-  if (ready) webpush.setVapidDetails("https://passpal-app.vercel.app", pub!, priv!);
+  if (ready) webpush.setVapidDetails("https://passpal.ng", pub!, priv!);
   else console.error("VAPID keys are not set, so no phone notifications are sent.");
   return ready;
 }

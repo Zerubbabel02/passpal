@@ -8,7 +8,7 @@
 Quizzes from your own notes or any topic, a library that works offline, and friends to keep you going.<br>
 Made in Nigeria for Nigerian university students.</p>
 
-<p align="center"><a href="https://passpal-app.vercel.app"><b>Open PassPal → passpal-app.vercel.app</b></a></p>
+<p align="center"><a href="https://passpal.ng"><b>Open PassPal → passpal.ng</b></a></p>
 
 <table>
   <tr>

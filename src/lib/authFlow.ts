@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 // Passkeys are tied to one web address (the "relying party"). Only offer them there.
-export const PASSKEY_HOST = process.env.NEXT_PUBLIC_PASSKEY_HOST || "passpal-app.vercel.app";
+export const PASSKEY_HOST = process.env.NEXT_PUBLIC_PASSKEY_HOST || "passpal.ng";
 
 export function passkeysHere() {
   return typeof window !== "undefined" && !!window.PublicKeyCredential && location.hostname === PASSKEY_HOST;
