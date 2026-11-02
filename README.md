@@ -37,7 +37,7 @@ Made in Nigeria for Nigerian university students.</p>
 
 **Study with friends.** Add study buddies, keep a shared streak, and cheer each other on. Challenge a buddy to a quiz battle (5 to 100 questions), live if they're online or take-turns within 12 hours. Weekly leaderboards for your class, your courses and your buddies.
 
-**Tutors.** Find a student tutor for a course and request a session. When the tutor accepts, you both see each other's WhatsApp and contact details.
+**Tutors.** Find a student tutor for a course and request a session. You talk in PassPal's chat, the tutor sends an offer with the date, time and price, and you rate the session afterwards.
 
 **Made for phones.** Install it like an app straight from the browser (no app store), with notifications for challenges and reminders. Light and dark mode, five colour themes, and it works on phones, tablets and laptops.
 

@@ -30,7 +30,7 @@ export default function Terms() {
       <P>Don&apos;t upload anything offensive, illegal or someone else&apos;s private information, don&apos;t harass other students, and don&apos;t try to break or misuse the app. We may remove content or accounts that do.</P>
 
       <H>Tutors</H>
-      <P>Tutors are students, not PassPal staff. PassPal doesn&apos;t handle payments yet: agree fees directly and use good judgement when meeting anyone.</P>
+      <P>Tutors are students, not PassPal staff. You and a tutor talk in PassPal&apos;s chat. Sharing phone numbers or links there isn&apos;t allowed, and only sessions agreed in PassPal count towards ratings. Payment in PassPal is coming soon. Use good judgement when meeting anyone, and meet in a public place.</P>
 
       <H>Your account</H>
       <P>Keep your email and devices secure. You can stop using PassPal at any time and ask us to delete your account.</P>

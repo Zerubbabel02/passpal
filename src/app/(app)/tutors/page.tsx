@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { modeTags } from "@/lib/tutorMode";
+import type { TutorStats } from "@/lib/sessions";
 
 type T = { id: string; bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null; teach_mode: string | null };
 type Place = { id: string; school_id: string | null; school_short: string | null; state: string | null };
@@ -27,13 +28,14 @@ export default function Tutors() {
   const [where, setWhere] = useState<Where>("school");
   const [places, setPlaces] = useState<Record<string, Place>>({});
   const [mySchool, setMySchool] = useState<{ id: string; short: string; state: string | null } | null>(null);
+  const [stats, setStats] = useState<Record<string, TutorStats>>({});
 
   useEffect(() => {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       setMe(user?.id || "");
       const [{ data }, { data: pcs }, { count }, { data: pl }, { data: myP }] = await Promise.all([
-        sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,teach_mode").or("verification_status.is.null,verification_status.neq.rejected").order("created_at", { ascending: false }),
+        sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,teach_mode").or("verification_status.is.null,verification_status.neq.rejected").is("left_at", null).order("created_at", { ascending: false }),
         user ? sb.from("profile_courses").select("courses(id,code)").eq("profile_id", user.id) : Promise.resolve({ data: [] }),
         sb.from("bookings").select("id", { count: "exact", head: true }),
         sb.rpc("tutor_places"),
@@ -51,10 +53,15 @@ export default function Tutors() {
       setCourses(((pcs ?? []) as { courses: Course | Course[] }[]).map((r) => (Array.isArray(r.courses) ? r.courses[0] : r.courses)).filter(Boolean));
       const ids = list.map((t) => t.id);
       if (!ids.length) return;
-      const [{ data: ps }, { data: cs }] = await Promise.all([
+      const [{ data: ps }, { data: cs }, { data: st }] = await Promise.all([
         sb.from("public_profiles").select("id,display_name,full_name,avatar_url").in("id", ids),
         sb.from("tutor_courses").select("tutor_id,courses(id,code)").in("tutor_id", ids),
+        sb.rpc("tutor_stats", { p_ids: ids }),
       ]);
+      const sm = Object.fromEntries(((st ?? []) as TutorStats[]).map((x) => [x.tutor_id, x]));
+      setStats(sm);
+      // Verified first, then the adjusted score, so one 5-star rating can't outrank a long record.
+      setTs([...list].sort((a, b) => Number(b.verification_status === "verified") - Number(a.verification_status === "verified") || (sm[b.id]?.score ?? 0) - (sm[a.id]?.score ?? 0)));
       setPf(Object.fromEntries(((ps ?? []) as Pf[]).map((p) => [p.id, p])));
       const m: Record<string, Course[]> = {};
       ((cs ?? []) as { tutor_id: string; courses: Course | Course[] }[]).forEach((r) => {
@@ -162,6 +169,7 @@ export default function Tutors() {
                   {verified && <Verified size={19} label="Verified tutor" />}
                 </div>
                 <div className="tcard-tags">
+                  {stats[t.id]?.average != null ? <span className="tag y">★ {Number(stats[t.id].average).toFixed(1)} ({stats[t.id].ratings})</span> : <span className="tag v">New tutor</span>}
                   {!verified && <span className="tag y">Pending</span>}
                   {places[t.id]?.school_short && <span className="tag">{places[t.id].school_short}</span>}
                   {modeTags(t.teach_mode).map((m) => <span key={m} className="tag g">{m}</span>)}

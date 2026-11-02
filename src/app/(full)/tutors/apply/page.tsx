@@ -3,16 +3,14 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { PageHead } from "@/components/Sheet";
-import { ContactFields } from "@/components/Contacts";
-import { EMPTY_FORM, fromForm, hasContact, loadContacts, saveContacts, toForm, type ContactForm } from "@/lib/contacts";
 import { classCourses } from "@/lib/classCourses";
 import { TEACH_MODES } from "@/lib/tutorMode";
+import { hasContactInfo } from "@/lib/sessions";
 
 type Course = { id: string; code: string };
 
 // Become a tutor (or edit your tutor profile). New tutors show as "Pending review" until the owner verifies them.
-// Tutors give at least one way to reach them (the same contact details as in Edit profile); students see them
-// only once the tutor accepts their request.
+// Students reach tutors only through PassPal's chat, so a bio can't carry a number or a link.
 export default function Apply() {
   const sb = createClient();
   const router = useRouter();
@@ -25,8 +23,6 @@ export default function Apply() {
   const [subjects, setSubjects] = useState("");
   const [rate, setRate] = useState(1500);
   const [existing, setExisting] = useState(false);
-  const [ct, setCt] = useState<ContactForm>(EMPTY_FORM);
-  const [ctState, setCtState] = useState<"loading" | "ready" | "failed">("loading");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -35,12 +31,11 @@ export default function Apply() {
     classCourses(sb).then((r) => setDeptIds(new Set(r.map((c) => c.id))));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
-      loadContacts(sb, user.id).then((c) => { setCt(toForm(c)); setCtState("ready"); }).catch(() => setCtState("failed"));
       const [{ data: t }, { data: tc }] = await Promise.all([
-        sb.from("tutors").select("bio,subjects,hourly_rate,teach_mode").eq("id", user.id).maybeSingle(),
+        sb.from("tutors").select("bio,subjects,hourly_rate,teach_mode,left_at").eq("id", user.id).maybeSingle(),
         sb.from("tutor_courses").select("course_id").eq("tutor_id", user.id),
       ]);
-      if (t) { setExisting(true); setBio(t.bio || ""); setSubjects(t.subjects || ""); setRate(t.hourly_rate ?? 1500); setMode(t.teach_mode || "in_person"); }
+      if (t) { setExisting(!t.left_at); setBio(t.bio || ""); setSubjects(t.subjects || ""); setRate(t.hourly_rate ?? 1500); setMode(t.teach_mode || "in_person"); }
       if (tc) setSel(new Set((tc as { course_id: string }[]).map((r) => r.course_id)));
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -49,16 +44,11 @@ export default function Apply() {
 
   async function go() {
     if (!bio.trim() || !sel.size) { setErr("Add a short bio and pick at least one course."); return; }
-    if (ctState !== "ready") { setErr("Your contact details haven't loaded yet. Check your connection and open this page again."); return; }
-    const c = fromForm(ct);
-    if ("error" in c) { setErr(c.error); return; }
-    if (!hasContact(c.ok)) { setErr("Add at least one way for students to reach you, like your WhatsApp number."); return; }
+    if (hasContactInfo(`${bio} ${subjects}`)) { setErr("Take out phone numbers, links and usernames. Students reach you through PassPal's chat."); return; }
     setBusy(true); setErr("");
     const { data: { user } } = await sb.auth.getUser();
     if (!user) { router.replace("/login"); return; }
-    const cErr = await saveContacts(sb, user.id, c.ok);
-    if (cErr) { setErr(cErr); setBusy(false); return; }
-    const { error } = await sb.from("tutors").upsert({ id: user.id, bio: bio.trim(), subjects: subjects.trim() || null, hourly_rate: rate, teach_mode: mode });
+    const { error } = await sb.from("tutors").upsert({ id: user.id, bio: bio.trim(), subjects: subjects.trim() || null, hourly_rate: rate, teach_mode: mode, left_at: null });
     if (error) { setErr(error.message); setBusy(false); return; }
     await sb.from("tutor_courses").delete().eq("tutor_id", user.id);
     await sb.from("tutor_courses").insert(Array.from(sel).map((course_id) => ({ tutor_id: user.id, course_id })));
@@ -72,7 +62,7 @@ export default function Apply() {
   async function leave() {
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
-    await sb.from("tutors").delete().eq("id", user.id);
+    await sb.from("tutors").update({ left_at: new Date().toISOString() }).eq("id", user.id); // keeps sessions, chats and ratings
     router.push("/tutors");
     router.refresh();
   }
@@ -92,13 +82,6 @@ export default function Apply() {
         <input className="inp" placeholder="Exam technique, Python" value={subjects} onChange={(e) => setSubjects(e.target.value)} /></label>
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Rate per hour: <span className="fx">{rate ? `₦${rate.toLocaleString()}` : "Free"}</span></p>
         <input type="range" min={0} max={10000} step={500} value={rate} onChange={(e) => setRate(Number(e.target.value))} style={{ width: "100%", accentColor: "var(--p)" }} /></label>
-      <div className="card flat" style={{ padding: 16 }}>
-        {ctState === "ready" ? (
-          <ContactFields value={ct} onChange={setCt} title="How students reach you"
-            note="Add at least one. Students see these only after you accept their session request. They're the same details as in Edit profile." />
-        ) : ctState === "loading" ? <div className="shim" style={{ height: 120, borderRadius: 14 }} />
-          : <><p className="h3">How students reach you</p><p className="xs mu b7" style={{ marginTop: 4 }}>Couldn&apos;t load your contact details. Check your connection and open this page again.</p></>}
-      </div>
       {err &&<p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
       <button className="btn" disabled={busy} onClick={go}>{busy ? "Saving..." : existing ? "Save changes" : "Submit"}</button>
       {existing && <button className="btn sec" style={{ color: "var(--tail)" }} onClick={leave}>Stop tutoring</button>}

@@ -30,8 +30,8 @@ const ROWS = [
   {
     eyebrow: "Tutors",
     title: "Still stuck? Find a verified tutor for your course",
-    text: "Pick a tutor for your course and tell them what you need help with. Once they accept, you chat on WhatsApp.",
-    pics: [{ src: "/landing/tutor-contact.jpg", alt: "A verified tutor’s profile with WhatsApp and call buttons after the request was accepted", w: 720, h: 1561 }],
+    text: "Pick a tutor for your course and tell them what you need help with. You agree the time and price in PassPal's chat, then meet in person or online.",
+    pics: [{ src: "/landing/tutor-chat.jpg", alt: "A chat with a tutor in PassPal, with a session offer showing the date, time and price", w: 720, h: 1560 }],
   },
   {
     eyebrow: "Home and quiz battles",

@@ -5,7 +5,7 @@ import { pushTo } from "@/lib/push";
 import { levelLabel } from "@/lib/levels";
 
 // Everything the admin screen (/admin) changes: class rep applications, class roles, school and department
-// requests, and tutor checks. Admins only (the owner for now).
+// requests, tutor checks, chat reports and rating comments. Admins only (the owner for now).
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
   if (!user) return NOT_SIGNED_IN();
@@ -69,6 +69,19 @@ export async function POST(request: Request) {
     case "tutor": {
       const { error } = await db.from("tutors").update({ verification_status: approve ? "verified" : "rejected" }).eq("id", id);
       return error ? fail("Couldn't save that. Try again.", 502) : NextResponse.json({ ok: true });
+    }
+    case "report": {
+      const { data: r } = await db.from("booking_reports").select("id,booking_id,kind").eq("id", id).eq("status", "open").maybeSingle();
+      if (!r) return fail("That report was already handled.", 409);
+      const atFault = b.decision === "tutor_fault";
+      await db.from("booking_reports").update({ status: "closed", outcome: atFault ? "tutor_fault" : "no_fault", closed_at: now, closed_by: user.id }).eq("id", id);
+      // A session problem held its chat open and its result back. Closing it settles the session.
+      if (r.kind === "problem" && r.booking_id) await db.from("bookings").update({ chat_locked_at: now, ...(atFault ? { against_tutor: true } : { confirmed_at: now }) }).eq("id", r.booking_id);
+      return NextResponse.json({ ok: true });
+    }
+    case "comment": {
+      const { error } = await db.from("tutor_ratings").update({ comment_removed_at: now }).eq("id", id);
+      return error ? fail("Couldn't remove it. Try again.", 502) : NextResponse.json({ ok: true });
     }
   }
   return fail("Unknown action.");

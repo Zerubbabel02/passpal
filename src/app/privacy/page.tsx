@@ -31,7 +31,9 @@ export default function Privacy() {
       <H>Who can see it</H>
       <P><b>Only you:</b> your handouts, quizzes, answers, essays and chats.</P>
       <P><b>Your study buddies:</b> only the items from My library that you choose to share with them, plus your name, username, photo and streak.</P>
-      <P><b>Other PassPal students:</b> your tutor profile if you become a tutor, your name and photo for tutors or students you book sessions with, and, if you&apos;re a class rep, the items you add to your school&apos;s School library (with your first name). School library items can only be seen by students of that school.</P>
+      <P><b>Other PassPal students:</b> your tutor profile if you become a tutor, your name and photo for tutors or students you book sessions with, your messages in a tutor chat (seen by the two of you, read-only after the session, and deleted 90 days later), any rating you give (with your first name), and, if you&apos;re a class rep, the items you add to your school&apos;s School library (with your first name). School library items can only be seen by students of that school.</P>
+
+      <P><b>PassPal staff:</b> a tutor chat is read only if one of the two people reports it or reports a problem with the session.</P>
 
       <H>Services we use</H>
       <P><b>Supabase</b> stores your account and data on servers in London, UK. <b>Vercel</b> hosts the website. <b>Anthropic</b> (the maker of Claude) runs the AI: when you make a quiz, mark an essay, upload a file or chat with Kiki, that text or file is sent to Anthropic to produce the result. Anthropic does not use it to train its models. <b>Google</b> handles &quot;Continue with Google&quot; if you choose it. <b>Resend</b> sends our sign-in emails. Notifications travel through your phone or browser maker&apos;s push service (Google, Apple, Mozilla or Microsoft), encrypted so only your device can read them.</P>

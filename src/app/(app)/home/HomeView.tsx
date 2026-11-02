@@ -13,7 +13,7 @@ import { formatMins } from "@/lib/goals";
 import { flushStudy, pendingToday } from "@/lib/studyTime";
 
 type Props = {
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; asks: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; asks: number; unread: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
   days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
 };
 // Changes every Monday, so a dismissed offer can come back next week.
@@ -164,13 +164,23 @@ export default function HomeView(p: Props) {
         </Link>
       )}
       {/* Tutors see waiting requests here too, because most haven't turned on phone notifications. */}
+      {p.asks === 0 && p.unread > 0 && (
+        <Link href="/tutors/sessions" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))" }}>
+          <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="send" size={20} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="h3" style={{ display: "block" }}>{p.unread === 1 ? "New message in a tutor chat" : `New messages in ${p.unread} tutor chats`}</span>
+            <span className="xs mu b7">Open My sessions to reply.</span>
+          </span>
+          <Icon name="chev" size={18} sw={3} className="fa" />
+        </Link>
+      )}
       {p.asks > 0 && (
         <Link href="/tutors/sessions" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--gold) 55%, var(--cb))",
           background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 18%, var(--card)), var(--card) 70%)" }}>
           <span className="ico-t" style={{ background: "var(--gold)", color: "var(--ink-on-gold)" }}><Icon name="calendar" size={20} /></span>
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="h3" style={{ display: "block" }}>{p.asks === 1 ? "A student is waiting for you" : `${p.asks} students are waiting for you`}</span>
-            <span className="xs mu b7">Accept or decline {p.asks === 1 ? "their session request" : "their session requests"}.</span>
+            <span className="xs mu b7">Reply in the chat, or decline {p.asks === 1 ? "their request" : "their requests"}.</span>
           </span>
           <span className="av b9 xs" style={{ width: 24, height: 24, background: "var(--tail)", color: "#fff" }}>{p.asks}</span>
           <Icon name="chev" size={18} sw={3} className="fa" />

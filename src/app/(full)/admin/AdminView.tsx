@@ -17,11 +17,14 @@ export type AdminData = {
   schools: { id: string; name: string; short: string; kind: string; state: string | null; requested_by: string | null; created_at: string }[];
   depts: { id: string; name: string; requested_by: string | null; created_at: string; schools: Rel<{ short: string }> }[];
   tutors: { id: string; bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null; created_at: string }[];
+  reports: { id: string; booking_id: string | null; reporter_id: string; against_id: string | null; kind: string; reason: string; created_at: string }[];
+  comments: { id: string; tutor_id: string; student_id: string; stars: number; comment: string; created_at: string }[];
+  chat: { id: string; booking_id: string; sender_id: string | null; kind: string; body: string | null; created_at: string }[];
   people: Person[];
   proofUrls: Record<string, string>;
 };
 const one = <T,>(x: Rel<T>) => (Array.isArray(x) ? x[0] : x) ?? null;
-type Tab = "reps" | "hidden" | "schools" | "depts" | "tutors";
+type Tab = "reps" | "hidden" | "schools" | "depts" | "tutors" | "reports";
 
 // The admin screen. Every decision goes through /api/admin (or the moderation route), then the page reloads.
 export default function AdminView({ data }: { data: AdminData }) {
@@ -49,7 +52,7 @@ export default function AdminView({ data }: { data: AdminData }) {
   }
 
   const tabs: [Tab, string, number][] = [["reps", "Class reps", data.apps.length], ["hidden", "Hidden", data.hidden.length], ["schools", "Schools", data.schools.length],
-    ["depts", "Departments", data.depts.length], ["tutors", "Tutors", data.tutors.length]];
+    ["depts", "Departments", data.depts.length], ["tutors", "Tutors", data.tutors.length], ["reports", "Reports", data.reports.length]];
   return (
     <main className="pgf flex flex-col gap-4">
       <PageHead title="Admin" back="/me/settings" />
@@ -158,6 +161,38 @@ export default function AdminView({ data }: { data: AdminData }) {
               <button className="chip" disabled={!!busy} onClick={() => act({ kind: "tutor", id: t.id, decision: "reject" })}>Reject</button>
               <button className="chip on" disabled={!!busy} onClick={() => act({ kind: "tutor", id: t.id, decision: "approve" })}>Verify</button>
             </div>
+          </div>
+        ))}
+      </>}
+
+      {tab === "reports" && <>
+        <p className="xs mu b7">Reply within a day. You see a chat only because someone reported it.</p>
+        {!data.reports.length && <p className="sm mu b7">No reports waiting.</p>}
+        {data.reports.map((r) => (
+          <div key={r.id} className="card flex flex-col gap-2" style={{ padding: 14 }}>
+            <div className="flex gap-2 flex-wrap"><span className={`tag ${r.kind === "problem" ? "r" : "y"}`}>{r.kind === "problem" ? "Session problem" : "Chat report"}</span><span className="tag">{timeAgo(r.created_at)}</span></div>
+            <p className="xs b8">From {who(r.reporter_id)}, about {who(r.against_id)}</p>
+            <p className="sm" style={{ whiteSpace: "pre-wrap" }}>{r.reason}</p>
+            <details><summary className="xs b8" style={{ color: "var(--p)", cursor: "pointer" }}>Read the chat</summary>
+              <div className="flex flex-col gap-1" style={{ marginTop: 8, maxHeight: 320, overflowY: "auto" }}>
+                {data.chat.filter((m) => m.booking_id === r.booking_id).map((m) => <p key={m.id} className="xs" style={{ overflowWrap: "anywhere" }}><b>{m.sender_id ? who(m.sender_id).split(" (")[0] : "PassPal"}:</b> {m.kind === "offer" ? "(sent an offer)" : m.body}</p>)}
+              </div></details>
+            <div className="flex gap-2 flex-wrap">
+              <button className="chip" disabled={!!busy} onClick={() => act({ kind: "report", id: r.id, decision: "dismiss" })}>Close, no fault</button>
+              {r.kind === "problem" && <button className="chip on" disabled={!!busy} onClick={() => act({ kind: "report", id: r.id, decision: "tutor_fault" })}>Close, tutor at fault</button>}
+            </div>
+          </div>
+        ))}
+        <p className="h3" style={{ marginTop: 8 }}>Recent rating comments</p>
+        <p className="xs mu b7">Remove abusive comments only. The stars stay.</p>
+        {!data.comments.length && <p className="sm mu b7">None yet.</p>}
+        {data.comments.map((c) => (
+          <div key={c.id} className="card flat flex items-center gap-3" style={{ padding: "10px 12px" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p className="xs b8">{"★".repeat(c.stars)} · {who(c.student_id).split(" (")[0]} on {who(c.tutor_id).split(" (")[0]}</p>
+              <p className="xs mu b7" style={{ overflowWrap: "anywhere" }}>{c.comment}</p>
+            </div>
+            <button className="chip" disabled={!!busy} onClick={() => act({ kind: "comment", id: c.id })}>Remove</button>
           </div>
         ))}
       </>}
