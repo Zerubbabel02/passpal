@@ -19,6 +19,7 @@ const ELLIPSIS: React.CSSProperties = { overflow: "hidden", textOverflow: "ellip
 type F = { id: string; requester: string; addressee: string; status: string };
 type Ev = { id: string; user_id: string; kind: string | null; text: string | null; created_at: string; with_user: string | null };
 const FIRST = 3; // each list shows this many until "See all"
+const FIRST_BUDDIES = 5; // about one phone screen; online buddies are always in the strip above it
 type Ch = { id: string; i_am: string; other_id: string; other_name: string; other_avatar: string | null; status: string; title: string | null; n: number;
   my_done: boolean; their_done: boolean; my_score: number | null; their_score: number | null; winner: string | null; created_at: string; expires_at: string };
 const COLS = ["var(--sky)", "var(--grape)", "var(--tail)", "var(--p)", "var(--gold-d)"];
@@ -46,6 +47,7 @@ export default function Buddies() {
   const [challenges, setChallenges] = useState<Ch[] | null>(null);
   const [allCh, setAllCh] = useState(false);
   const [allFeed, setAllFeed] = useState(false);
+  const [allBuddies, setAllBuddies] = useState(false);
   const [sug, setSug] = useState<Person[]>([]);
   const [pick, setPick] = useState<Person | null>(null);
   const [card, setCard] = useState<string | null>(null); // the buddy whose profile card is open
@@ -180,6 +182,11 @@ export default function Buddies() {
   const incoming = (fs ?? []).filter((f) => f.status === "pending" && f.addressee === me);
   const outgoing = (fs ?? []).filter((f) => f.status === "pending" && f.requester === me);
   const friends = (fs ?? []).filter((f) => f.status === "accepted");
+  // Active buddies rise to the top: online now, then practised today, then everyone else in their usual order.
+  const rank = (f: F) => (online.has(other(f)) ? 0 : today.has(other(f)) ? 1 : 2);
+  const ranked = friends.slice().sort((a, b) => rank(a) - rank(b));
+  const onlineNow = ranked.filter((f) => online.has(other(f)));
+  const colOf = (f: F) => COLS[friends.indexOf(f) % COLS.length]; // keeps a buddy's colour when they move up
   const t = ymd(new Date()), y = ymd(new Date(Date.now() - 86400000));
   const streakOf = (id: string) => { const p = pf[id]; return p?.streak_count && (p.last_practiced_date === t || p.last_practiced_date === y) ? p.streak_count : 0; };
   // Challenges waiting for your turn come first.
@@ -272,15 +279,35 @@ export default function Buddies() {
             <p className="xs mu" style={{ marginTop: 4 }}>Studying with a friend makes it much easier to keep a streak. Ask a classmate for their username.</p>
           </div>
         )}
+        {onlineNow.length > 0 && (
+          // Swipe sideways to see who's online. Tap someone for their profile card.
+          <div style={{ marginBottom: 12 }}>
+            <p className="xs b8" style={{ color: "var(--ok)", marginBottom: 8 }}>Online now · {onlineNow.length}</p>
+            <div className="flex noscroll bleed" style={{ gap: 12, overflowX: "auto", paddingBottom: 2 }}>
+              {onlineNow.map((f) => {
+                const id = other(f);
+                return (
+                  <button key={f.id} className="flex flex-col items-center" style={{ width: 62, flex: "none", gap: 5 }} aria-label={`${nm(id)}, online. Open profile`} onClick={() => { setCard(id); setAsk(false); }}>
+                    <span style={{ position: "relative", display: "block" }}>
+                      <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={54} bg={colOf(f)} />
+                      <span style={{ position: "absolute", right: 0, bottom: 0, width: 15, height: 15, borderRadius: 8, border: "2.5px solid var(--bg)", background: "var(--ok)" }} />
+                    </span>
+                    <span className="xs b8" style={{ width: "100%", textAlign: "center", ...ELLIPSIS }}>{nm(id)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
-          {friends.map((f, i) => {
+          {ranked.slice(0, allBuddies ? ranked.length : FIRST_BUDDIES).map((f) => {
             const id = other(f);
             return (
               // Tap the row for their profile card; the Challenge button goes straight to a challenge.
               <div key={f.id} className="card flex items-center gap-3" role="button" tabIndex={0} aria-label={`${nm(id)}: open profile`} style={{ padding: 10, cursor: "pointer" }}
                 onClick={() => { setCard(id); setAsk(false); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setCard(id); setAsk(false); } }}>
                 <div style={{ position: "relative", flex: "none" }}>
-                  <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={40} bg={COLS[i % COLS.length]} />
+                  <Avatar url={pf[id]?.avatar_url} name={nm(id)} size={40} bg={colOf(f)} />
                   {online.has(id) && <span title="Online now" style={{ position: "absolute", right: -1, bottom: -1, width: 13, height: 13, borderRadius: 7, border: "2.5px solid var(--card)", background: "var(--ok)" }} />}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
@@ -298,6 +325,11 @@ export default function Buddies() {
               </div>
             );
           })}
+          {ranked.length > FIRST_BUDDIES && (
+            <button className="chip" style={{ margin: "2px auto", display: "flex" }} onClick={() => setAllBuddies((v) => !v)}>
+              {allBuddies ? "Show less" : `See all ${ranked.length} buddies`}<Icon name={allBuddies ? "chevu" : "chevd"} size={14} sw={3} />
+            </button>
+          )}
           {outgoing.map((f) => (
             <div key={f.id} className="card flat flex items-center gap-3" style={{ padding: 12, opacity: 0.8 }}>
               <Icon name="clock" size={20} className="mu" />

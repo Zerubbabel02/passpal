@@ -59,7 +59,12 @@ export default function LiveInvites({ userId }: { userId: string }) {
       if (stopped) return;
       ch = channel(sb, `user:${userId}`, userId);
       ch.on("broadcast", { event: "invite" }, ({ payload }) => ringFor((payload as { challengeId?: unknown } | null)?.challengeId));
-      ch.subscribe((status) => { if (status === "SUBSCRIBED") ch?.track({ at: Date.now() }); });
+      // "Tell buddies when I'm online" off hides the green dot too. Live invites still arrive either way.
+      ch.subscribe(async (status) => {
+        if (status !== "SUBSCRIBED") return;
+        const { data } = await sb.from("profiles").select("share_online").eq("id", userId).maybeSingle();
+        if (data?.share_online !== false) ch?.track({ at: Date.now() });
+      });
     });
     return () => { stopped = true; if (ch) sb.removeChannel(ch); };
   }, [userId, ringFor]);
