@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Icon } from "@/components/Icon";
 import { BottomSheet } from "@/components/Sheet";
-import { KIND, STATES, loadDepartments, loadSchools, requestError, searchSchools, type Department, type School } from "@/lib/schools";
+import { KIND, STATES, deptMatches, loadDepartments, loadSchools, requestError, searchSchools, type Department, type School } from "@/lib/schools";
 
 export type PickedSchool = { id: string; short: string; name: string };
 export type PickedDept = { id: string; name: string };
@@ -176,7 +176,7 @@ function DeptSheet({ open, school, onClose, onPick }: { open: boolean; school: P
   }, [open, school.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const needle = q.trim().toLowerCase();
-  const shown = (data?.list ?? []).filter((d) => !needle || d.name.toLowerCase().includes(needle) || (d.faculty || "").toLowerCase().includes(needle));
+  const shown = (data?.list ?? []).filter((d) => deptMatches(d, needle));
   // A school's own list is grouped by faculty; the common list (and search results) is one A to Z list.
   const byFaculty = !!data?.own && !needle;
   const groups: [string, Department[]][] = [];

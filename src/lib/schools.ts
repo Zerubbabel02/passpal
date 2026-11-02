@@ -80,6 +80,31 @@ export async function loadDepartments(sb: SupabaseClient, schoolId: string): Pro
   return { list: own ? all.filter((d) => d.school_id === schoolId) : all, own };
 }
 
+// Other names students use for a department, so "MBBS" finds Medicine and Surgery.
+const DEPT_ALIASES: Record<string, string[]> = {
+  "medicine and surgery": ["mbbs", "medicine", "med surg"],
+  "medical laboratory science": ["mls", "med lab", "medlab"],
+  "nursing": ["nursing science", "bnsc"],
+  "nursing science": ["nursing", "bnsc"],
+  "pharmacy": ["pharm d", "pharmd", "b pharm"],
+  "physiology": ["human physiology"],
+  "human physiology": ["physiology"],
+  "anatomy": ["human anatomy"],
+  "physiotherapy": ["physio"],
+  "computer science": ["csc", "comp sci"],
+  "mass communication": ["mass comm", "media studies"],
+};
+
+// Spaces and punctuation don't count, so "Cybersecurity" finds "Cyber Security" and "information tech" finds
+// "Information Technology".
+const squash = (s: string) => norm(s).replace(/ /g, "");
+export function deptMatches(d: Pick<Department, "name" | "faculty">, q: string) {
+  const n = squash(q);
+  if (!n) return true;
+  return squash(d.name).includes(n) || squash(d.faculty || "").includes(n)
+    || (DEPT_ALIASES[norm(d.name)] ?? []).some((a) => squash(a).includes(n));
+}
+
 export function requestError(message: string) {
   if (/too_many_requests/.test(message)) return "You already have 3 requests waiting. We'll check them soon.";
   if (/bad_name/.test(message)) return "Type the full name.";

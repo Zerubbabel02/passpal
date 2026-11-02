@@ -69,12 +69,14 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
       setWa("");
     }
     const whenTxt = when ? new Date(when).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
-    const { error } = await sb.from("bookings").insert({
+    const { data: booked, error } = await sb.from("bookings").insert({
       student_id: me, tutor_id: id, course_id: cid || null, amount: t?.hourly_rate ?? null,
       message: `${whenTxt ? `When: ${whenTxt}\n` : ""}${msg.trim()}`,
-    });
+    }).select("id").single();
     setBusy(false);
-    if (error) setErr(error.message); else { setDone(true); setOpen(false); }
+    if (error) { setErr(error.message); return; }
+    setDone(true); setOpen(false);
+    fetch("/api/sessions/notify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId: booked.id }) }).catch(() => {});
   }
 
   if (missing) return <main className="pgf"><Link href="/tutors" className="ib" aria-label="Back"><Icon name="chevl" size={20} sw={3} /></Link><p className="mu text-center" style={{ marginTop: 60 }}>This tutor is no longer listed.</p></main>;

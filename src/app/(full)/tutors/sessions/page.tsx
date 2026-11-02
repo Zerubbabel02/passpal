@@ -59,6 +59,7 @@ export default function Sessions() {
     const { error } = await sb.from("bookings").update({ status }).eq("id", id);
     if (error) { setBs(before); setErr("Couldn't change that session. Check your connection and try again."); return; }
     if (status === "accepted" && next) loadOthers(next, me);
+    if (status === "accepted" || status === "declined") fetch("/api/sessions/notify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bookingId: id }) }).catch(() => {});
   }
   const nm = (id: string) => pf[id]?.display_name || (pf[id]?.full_name || "").split(" ")[0] || "A student";
 

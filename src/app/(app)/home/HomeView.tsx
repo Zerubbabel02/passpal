@@ -11,7 +11,7 @@ import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
 
 type Props = {
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; asks: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
   days: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
 };
 const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
@@ -53,8 +53,8 @@ export default function HomeView(p: Props) {
   const tiles: [string, string, string, string, string][] = [
     ["/practice/generate", "target", "Make a quiz", "Your notes or any topic", "var(--p)"],
     ["/practice/essay", "pencil", "Essay marking", "Kiki grades you", "var(--grape)"],
-    ["/library?tab=papers", "book", "Past questions", "Shared by the class", "var(--sky)"],
-    ["/tutors", "user", "Find a tutor", "Verified only", "var(--gold)"],
+    ["/library?tab=school", "book", "Past questions", "From your class rep", "var(--sky)"],
+    ["/tutors", "user", "Find a tutor", "Book a session", "var(--gold)"],
   ];
 
   return (
@@ -129,6 +129,19 @@ export default function HomeView(p: Props) {
             <span className="xs mu b7">{p.rep.sub}. See what you can do.</span>
           </span>
           <Icon name="chev" size={18} className="fa" />
+        </Link>
+      )}
+      {/* Tutors see waiting requests here too, because most haven't turned on phone notifications. */}
+      {p.asks > 0 && (
+        <Link href="/tutors/sessions" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--gold) 55%, var(--cb))",
+          background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 18%, var(--card)), var(--card) 70%)" }}>
+          <span className="ico-t" style={{ background: "var(--gold)", color: "var(--ink-on-gold)" }}><Icon name="calendar" size={20} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="h3" style={{ display: "block" }}>{p.asks === 1 ? "A student is waiting for you" : `${p.asks} students are waiting for you`}</span>
+            <span className="xs mu b7">Accept or decline {p.asks === 1 ? "their session request" : "their session requests"}.</span>
+          </span>
+          <span className="av b9 xs" style={{ width: 24, height: 24, background: "var(--tail)", color: "#fff" }}>{p.asks}</span>
+          <Icon name="chev" size={18} sw={3} className="fa" />
         </Link>
       )}
       {/* Students who signed up before the school list (or skipped it) pick their school once. */}

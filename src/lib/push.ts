@@ -4,7 +4,7 @@ import { adminClient } from "@/lib/supabase/admin";
 // Server-only: sends phone notifications (web push) and live signals. Never import from a "use client" file.
 
 // What the service worker (public/sw.js) receives and shows.
-export type PushKind = "invite" | "challenge" | "result" | "buddy_online" | "reminder" | "share" | "rep" | "test";
+export type PushKind = "invite" | "challenge" | "result" | "buddy_online" | "reminder" | "share" | "rep" | "session" | "test";
 export type PushPayload = {
   kind: PushKind;
   title: string;

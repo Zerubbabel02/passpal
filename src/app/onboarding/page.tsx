@@ -7,7 +7,7 @@ import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
 
-const LEVELS = ["100", "200", "300", "400", "500"];
+const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const GOALS: [string, number][] = [["Casual", 5], ["Regular", 10], ["Serious", 20], ["Exam mode", 40]];
 
 // Onboarding (blueprint p.10): Kiki asks, the student answers. Runs once after the first sign-in.
