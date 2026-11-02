@@ -121,7 +121,7 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 ## Lessons already learned
 - Postgres regular expressions cap `{n,m}` at 255: use `\S{4,}` plus `char_length() <= 300`.
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
-- Fonts are files in `public/fonts` with `@font-face` at the top of `globals.css` (next/font/google fails offline; a Google `<link>` held up every page behind two extra connections).
+- Fonts are files in `public/fonts` with `@font-face` at the top of `globals.css` (next/font/google fails offline; moving off the Google `<link>` removed two connections but did not measurably speed up first visits). Don't preload them: on a slow connection that made first paint 200 to 400 ms slower.
 - Free Supabase projects pause after about a week idle (the cron in `vercel.json` pings `/api/keepalive`).
 - Magic links redirect to localhost until Supabase Site URL and Redirect URLs are set. The installed iPhone app needs the emailed code (8 digits here; the email templates include `{{ .Token }}`).
 - Vercel request bodies max out around 4.5 MB: `/api/extract` takes files up to 4 MB (photos are shrunk in the browser). Library files go straight to Supabase Storage with signed upload URLs instead, so they can be 15 MB.
