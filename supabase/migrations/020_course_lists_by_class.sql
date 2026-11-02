@@ -16,7 +16,6 @@ create table if not exists public.course_classes (
 );
 create index if not exists course_classes_class on public.course_classes (dept_key, level);
 alter table public.course_classes enable row level security;
-drop policy if exists "signed-in users read class lists" on public.course_classes;
 create policy "signed-in users read class lists" on public.course_classes for select to authenticated using (true);
 
 -- Decides whether a pick is a class course or a carryover, and links the course to the right class.
@@ -49,12 +48,11 @@ begin
   new.kind := public.classify_course_pick(new.profile_id, new.course_id, new.kind);
   return new;
 end $$;
-drop trigger if exists profile_courses_classify on public.profile_courses;
 create trigger profile_courses_classify before insert on public.profile_courses
   for each row execute function public.profile_courses_classify();
 
 -- The 132 picks students already made become the first class lists.
-update public.profile_courses pc set kind = public.classify_course_pick(pc.profile_id, pc.course_id, 'class');
+update public.profile_courses pc set kind = public.classify_course_pick(pc.profile_id, pc.course_id, 'class') where pc.kind = 'class';
 
 -- Every course linked to the caller's department, at any level, with how many classmates picked it.
 create or replace function public.class_courses()
@@ -106,12 +104,11 @@ begin
   end if;
   return new;
 end $$;
-drop trigger if exists courses_daily_limit on public.courses;
 create trigger courses_daily_limit before insert on public.courses
   for each row execute function public.courses_daily_limit();
 
 -- Students who skipped the questions were quietly labelled "ATBU Bauchi". They now have no school until they pick one.
-alter table public.profiles alter column school drop default;
+alter table public.profiles alter column school set default null;
 update public.profiles set school = null where school_id is null;
 
 -- Tutors: how they teach, and where they are. Existing tutors start on In person.
