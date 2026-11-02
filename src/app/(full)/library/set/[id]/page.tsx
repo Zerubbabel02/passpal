@@ -112,7 +112,7 @@ export default function HandoutSet({ params }: { params: Promise<{ id: string }>
       <div>
         <div className="flex gap-2 flex-wrap"><span className={`tag ${tc}`}>{label}</span>{info.code && <span className="tag g">{info.code}</span>}</div>
         <h1 className="h1" style={{ fontSize: 27, marginTop: 10 }}>{info.title}</h1>
-        <p className="xs mu b8" style={{ marginTop: 6 }}>{parts.length} {parts.length === 1 ? "part" : "parts"}{totalPages ? ` · ${totalPages} pages` : ""}</p>
+        <p className="xs mu b8" style={{ marginTop: 6 }}>{parts.length} {parts.length === 1 ? "part" : "parts"}{totalPages ? ` · ${totalPages} ${totalPages === 1 ? "page" : "pages"}` : ""}</p>
       </div>
       {parts.length > 0 && (
         <button className="btn" onClick={() => setReading(at)}><Icon name="book" size={20} />{place ? `Continue reading · Part ${at + 1}${page > 1 ? `, page ${page}` : ""}` : "Start reading"}</button>
@@ -123,7 +123,7 @@ export default function HandoutSet({ params }: { params: Promise<{ id: string }>
         {parts.map((p, i) => (
           <div key={p.id} className="card flat" style={{ padding: "10px 12px", borderColor: place && i === at ? "var(--p)" : undefined }}>
             <button className="w-full" style={{ textAlign: "left" }} onClick={() => setReading(i)}>
-              <span className="xs mu b8" style={{ display: "block" }}>Part {i + 1}{p.pages ? ` · ${p.pages} pages` : ""}</span>
+              <span className="xs mu b8" style={{ display: "block" }}>Part {i + 1}{p.pages ? ` · ${p.pages} ${p.pages === 1 ? "page" : "pages"}` : ""}</span>
               <span className="sm b9">{p.title}</span>
             </button>
             <div className="flex items-center gap-3 flex-wrap" style={{ marginTop: 6 }}>
