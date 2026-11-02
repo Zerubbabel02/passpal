@@ -7,6 +7,7 @@ import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import CoursePicker, { type Picks } from "@/components/CoursePicker";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
+import GoalPicker from "@/components/GoalPicker";
 
 const GOALS: [string, number][] = [["Casual", 5], ["Regular", 10], ["Serious", 20], ["Exam mode", 40]];
 
@@ -22,6 +23,7 @@ export default function Onboarding() {
   const [level, setLevel] = useState("100");
   const [sel, setSel] = useState<Picks>(new Map());
   const [goal, setGoal] = useState(20);
+  const [longer, setLonger] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
 
@@ -105,6 +107,8 @@ export default function Onboarding() {
               <span className="xs mu b8">{m} min a day</span>
             </button>
           ))}
+          <button className="chip" style={{ justifyContent: "space-between" }} aria-expanded={longer} onClick={() => setLonger(!longer)}>I study longer<Icon name={longer ? "chevu" : "chevd"} size={16} sw={3} /></button>
+          {longer && <GoalPicker value={goal} onPick={setGoal} />}
           {err && <p className="xs" style={{ color: "var(--tail)" }}>{err}</p>}
           <button className="btn" style={{ marginTop: "auto" }} disabled={busy} onClick={finish}>{busy ? "Saving..." : "Continue"}</button>
         </div>

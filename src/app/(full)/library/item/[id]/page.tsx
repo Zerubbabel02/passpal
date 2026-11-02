@@ -11,6 +11,7 @@ import { SUPPORT_EMAIL, TYPE, VERIFIED, timeAgo } from "@/lib/library";
 import { downloadFile } from "@/lib/files";
 import { fileLabel } from "@/lib/fileRules";
 import { getOffline, mb, putOffline, removeOffline } from "@/lib/offline";
+import StudyClock from "@/components/StudyClock";
 
 // One library item. k=h: an item in My library (your own, or one a buddy shared with you). k=p: a School
 // library item. Make a quiz or essay from it in one tap; read the original PDF or photo full screen; it opens
@@ -211,6 +212,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
         <p className="xs mu b7">There&apos;s no text in this item yet, so Kiki can&apos;t make a quiz from it.</p>
       )}
 
+      <StudyClock source="read" />
       {/* The original file */}
       {it.fileId && it.mime && (blob ? (
         <FileView blob={blob} mime={it.mime} title={it.title} readKey={`${k}:${id}`} startOpen={openNow}

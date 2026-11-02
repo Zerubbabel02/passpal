@@ -128,7 +128,7 @@ Never invent facts; say so if you're unsure. Refer to other students by name; do
   const dayStart = new Date(`${d}T00:00:00+01:00`).toISOString(); // Nigeria time (UTC+1)
   const { count } = await supabase.from("chat_messages").select("id", { count: "exact", head: true })
     .eq("user_id", user.id).eq("role", "assistant").gte("created_at", dayStart);
-  if ((count ?? 0) >= 3) await recordPractice(user.id, { key: `chat:${d}`, xp: 5, seconds: 180, day: d, kind: "chat", text: "studied with Kiki", courseId: chat.course_id });
+  if ((count ?? 0) >= 3) await recordPractice(user.id, { key: `chat:${d}`, xp: 5, seconds: 0, day: d, kind: "chat", text: "studied with Kiki", courseId: chat.course_id });
   return NextResponse.json({ reply, card, chatId });
 }
 

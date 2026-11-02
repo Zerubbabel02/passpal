@@ -11,6 +11,8 @@ import { clearOffline, mb, offlineUsage } from "@/lib/offline";
 import { SUPPORT_EMAIL } from "@/lib/library";
 import { myRoles, roleName } from "@/lib/classRep";
 import { levelLabel } from "@/lib/levels";
+import { formatMins } from "@/lib/goals";
+import GoalPicker from "@/components/GoalPicker";
 
 type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null; show_on_leaderboard: boolean | null;
   reminder_on: boolean | null; kiki_tone: string | null; greetings_on: boolean | null; sound_on: boolean | null;
@@ -33,6 +35,7 @@ export default function Settings() {
   const [repLabel, setRepLabel] = useState("");
 
   useEffect(() => {
+    if (new URLSearchParams(location.search).get("goal")) setSheet("goal");
     pushState().then(setPush);
     offlineUsage().then(setUsage);
     sb.rpc("is_admin").then(({ data }) => setAdmin(!!data));
@@ -115,7 +118,7 @@ export default function Settings() {
       ]}</Group>
       {app.sheet}
       <Group title="Study">{[
-        <Row key="g" ic="target" col="var(--sky)" label="Daily goal" value={`${p.daily_goal_minutes ?? 20} min`} onClick={() => setSheet("goal")} />,
+        <Row key="g" ic="target" col="var(--sky)" label="Daily goal" value={formatMins(p.daily_goal_minutes ?? 20)} onClick={() => setSheet("goal")} />,
         <button key="lb" className="w-full" onClick={() => upd({ show_on_leaderboard: !(p.show_on_leaderboard ?? true) })}><Row ic="trophy" col="var(--gold-d)" label="Show me on leaderboards" toggle={p.show_on_leaderboard ?? true} /></button>,
         <Row key="sv" ic="book" col="var(--grape)" label="Saved for offline" value={usage ? (usage.count ? `${usage.count} item${usage.count === 1 ? "" : "s"} · ${mb(usage.bytes)}` : "Nothing yet") : "..."} />,
         ...(usage?.count ? [<Row key="cl" ic="trash" col="var(--tail)" label="Remove saved files" onClick={clearSaved} />] : []),
@@ -162,14 +165,7 @@ export default function Settings() {
       </BottomSheet>
       <BottomSheet open={sheet === "goal"} onClose={() => setSheet("")}>
         <p className="h2" style={{ marginBottom: 12 }}>Daily goal</p>
-        <div className="flex flex-col gap-2">
-          {[[5, "Casual"], [10, "Regular"], [20, "Serious"], [30, "Intense"], [40, "Exam mode"]].map(([m, l]) => (
-            <button key={m} className="card flex items-center" style={{ padding: "14px 16px", borderColor: p.daily_goal_minutes === m ? "var(--p)" : undefined, background: p.daily_goal_minutes === m ? "var(--pt)" : undefined }}
-              onClick={() => { upd({ daily_goal_minutes: m as number }); setSheet(""); }}>
-              <span className="f fx" style={{ fontSize: 17, fontWeight: 600, flex: 1 }}>{l}</span><span className="xs mu b8">{m} min a day</span>
-            </button>
-          ))}
-        </div>
+        <GoalPicker value={p.daily_goal_minutes} onPick={(m) => { upd({ daily_goal_minutes: m }); setSheet(""); }} />
       </BottomSheet>
       <BottomSheet open={sheet === "tone"} onClose={() => setSheet("")}>
         <p className="h2" style={{ marginBottom: 12 }}>Kiki&apos;s tone</p>

@@ -14,6 +14,7 @@ import type { ChatAttachment, ChatCard } from "@/lib/chat";
 import { ACCEPT } from "@/lib/read/kinds";
 import { mergeSpeech, punctuate } from "@/lib/speech";
 import { classOrSchoolCourses } from "@/lib/classCourses";
+import StudyClock from "@/components/StudyClock";
 
 type Msg = { id: string; role: string; content: string; attachments?: ChatAttachment[] | null; card?: ChatCard | null; local?: Record<string, string> };
 type Course = { id: string; code: string; name: string };
@@ -254,6 +255,7 @@ export default function KikiTab() {
 
   return (
     <main style={{ position: "relative", minHeight: "100dvh", paddingBottom: `calc(${above} + 18px)`, isolation: "isolate", overflowX: "clip", ["--dockw" as string]: "820px" }}>
+      <StudyClock source="kiki" />
       <div className="kbg" /><div className="kglow" />
       <svg className="stars" width="100%" height="680" style={{ height: 680 }} aria-hidden>
         {STARS.map(([x, y, r], i) => <circle key={i} cx={`${x}%`} cy={`${y}%`} r={r} fill="#fff" opacity={0.5} />)}

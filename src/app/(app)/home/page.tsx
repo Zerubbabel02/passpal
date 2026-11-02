@@ -8,12 +8,13 @@ import { levelLabel } from "@/lib/levels";
 export default async function Home() {
   const { supabase, user, profile } = await getMe();
   const since = new Date(Date.now() - 16 * 86400000).toISOString().slice(0, 10);
-  const [days, courses, pend, roles, asks] = await Promise.all([
+  const [days, courses, pend, roles, asks, study] = await Promise.all([
     supabase.from("practice_days").select("day,seconds").eq("user_id", user.id).gte("day", since),
     myCourses(supabase, user.id),
     supabase.from("friendships").select("id", { count: "exact", head: true }).eq("addressee", user.id).eq("status", "pending"),
     myRoles(supabase, user.id),
     supabase.from("bookings").select("id", { count: "exact", head: true }).eq("tutor_id", user.id).eq("status", "requested"),
+    supabase.from("study_time").select("day,seconds").eq("user_id", user.id).gte("day", since),
   ]);
   const stats = await courseStats(supabase, user.id, courses);
   return (
@@ -25,6 +26,7 @@ export default async function Home() {
       last={profile.last_practiced_date ?? null}
       goal={profile.daily_goal_minutes ?? 20}
       days={(days.data ?? []) as { day: string; seconds: number }[]}
+      study={(study.data ?? []) as { day: string; seconds: number }[]}
       pending={pend.count ?? 0}
       asks={asks.count ?? 0}
       needSchool={!profile.school_id || !profile.department_id || !profile.level}

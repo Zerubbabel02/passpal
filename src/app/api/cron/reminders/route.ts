@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
 import { lagosDay, pushTo } from "@/lib/push";
 import { cleanupStorage } from "@/lib/cleanup";
+import { goalWords } from "@/lib/goals";
 
 export const maxDuration = 60;
 
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
       kind: "reminder", title: `🔥 Your ${streak}-day streak ends at midnight`, body: `A quick 5-minute quiz keeps it alive, ${name}. Kiki believes in you!`,
       url: "/practice/generate", tag: "reminder", actions: [{ action: "accept", title: "Quick quiz" }], acceptUrl: "/practice/generate",
     } : {
-      kind: "reminder", title: "Kiki misses you 🦜", body: `${p.daily_goal_minutes ?? 20} minutes today keeps exam stress away, ${name}.`,
+      kind: "reminder", title: "Kiki misses you 🦜", body: `${goalWords(p.daily_goal_minutes ?? 20)} today keeps exam stress away, ${name}.`,
       url: "/home", tag: "reminder",
     }, { ttl: 4 * 3600 });
   }

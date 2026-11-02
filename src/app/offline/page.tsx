@@ -7,6 +7,7 @@ import { TYPE } from "@/lib/library";
 import { listOffline, type OfflineItem } from "@/lib/offline";
 import { fileLabel } from "@/lib/fileRules";
 import { clearLocalData } from "@/lib/signout";
+import StudyClock from "@/components/StudyClock";
 
 // Shown by the service worker when there's no connection. If the student was opening the Library (or an item
 // in it), their saved library opens straight away; elsewhere it offers it. Saved items open fully: the text
@@ -40,6 +41,7 @@ export default function Offline() {
         <span className="tag"><Icon name="wifi" size={11} />Offline</span>
       </div>
       <h1 className="h1" style={{ fontSize: 26 }}>{open.title}</h1>
+      <StudyClock source="read" />
       {open.blob && open.mime && <FileView blob={open.blob} mime={open.mime} title={open.title} readKey={`${open.k}:${open.id}`} />}
       {open.text && (open.blob ? (
         <details className="card" style={{ padding: 16 }}>

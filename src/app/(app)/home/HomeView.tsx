@@ -9,11 +9,15 @@ import PasskeyTip from "./PasskeyTip";
 import ChallengeTip from "./ChallengeTip";
 import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
+import { formatMins } from "@/lib/goals";
+import { flushStudy, pendingToday } from "@/lib/studyTime";
 
 type Props = {
   name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; asks: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
-  days: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
+  days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
 };
+// Changes every Monday, so a dismissed offer can come back next week.
+const weekKey = (d: Date) => ymd(new Date(d.getTime() - ((d.getDay() + 6) % 7) * 86400000));
 const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
 
 export default function HomeView(p: Props) {
@@ -24,9 +28,15 @@ export default function HomeView(p: Props) {
   const [resume, setResume] = useState<{ href: string; label: string } | null>(null);
   // A new class rep sees this card until they open their class rep page once.
   const [repNew, setRepNew] = useState(false);
+  // Study time still on its way from this phone, and whether the smaller-goal offer was dismissed this week.
+  const [unsent, setUnsent] = useState(0);
+  const [noOffer, setNoOffer] = useState(true);
   useEffect(() => {
     const n = new Date();
     setToday(ymd(n));
+    setUnsent(pendingToday());
+    flushStudy();
+    try { setNoOffer(localStorage.getItem("pp-goal-offer") === weekKey(n)); } catch {}
     setYesterday(ymd(new Date(n.getTime() - 86400000)));
     setHi(HI[bucket(n.getHours())]);
     try { const r = JSON.parse(localStorage.getItem("pp-resume") || "null"); if (r?.href) setResume(r); } catch {}
@@ -35,7 +45,8 @@ export default function HomeView(p: Props) {
 
   const alive = !!today && (p.last === today || p.last === yesterday);
   const streak = alive ? p.streak : 0;
-  const secs = p.days.find((d) => d.day === today)?.seconds ?? 0;
+  const dayTotal = (d: string) => (p.days.find((x) => x.day === d)?.seconds ?? 0) + p.study.filter((x) => x.day === d).reduce((n, x) => n + x.seconds, 0);
+  const secs = dayTotal(today) + unsent;
   const mins = Math.floor(secs / 60);
   const pct = Math.min(100, Math.round((mins / Math.max(1, p.goal)) * 100));
   const done = new Set(p.days.filter((d) => d.seconds > 0).map((d) => d.day));
@@ -49,6 +60,11 @@ export default function HomeView(p: Props) {
     return Array.from({ length: 7 }, (_, i) => ymd(new Date(n.getTime() + (i - dow) * 86400000)));
   })();
   const weekDone = week.filter((d) => done.has(d)).length;
+
+  // A big goal missed by a long way for a week: offer a smaller one. Streaks never depend on the goal.
+  const lastWeek = !today ? [] : Array.from({ length: 7 }, (_, i) => ymd(new Date(new Date(today + "T12:00:00").getTime() - (i + 1) * 86400000)));
+  const usedLongEnough = !!today && [...p.days, ...p.study].some((d) => d.day <= lastWeek[6]);
+  const offerSmaller = !noOffer && p.goal >= 50 && usedLongEnough && lastWeek.reduce((n, d) => n + dayTotal(d), 0) < 7 * p.goal * 60 * 0.25;
 
   const tiles: [string, string, string, string, string][] = [
     ["/practice/generate", "target", "Make a quiz", "Your notes or any topic", "var(--p)"],
@@ -80,13 +96,29 @@ export default function HomeView(p: Props) {
         <div style={{ position: "absolute", right: -16, bottom: -6 }}><Kiki mood={pct >= 100 ? "cheer" : "wave"} size={128} /></div>
         <p className="xs b9" style={{ opacity: 0.85 }}>Daily goal</p>
         <p className="f" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.05, marginTop: 2 }}>
-          {pct >= 100 ? "Goal smashed!" : `${mins} of ${p.goal} min`}
+          {pct >= 100 ? "Goal smashed!" : mins < 60 && p.goal < 60 ? `${mins} of ${p.goal} min` : `${formatMins(mins)} of ${formatMins(p.goal)}`}
         </p>
         <div className="bar" style={{ width: 170, marginTop: 12, background: "rgba(0,0,0,.18)" }}><i style={{ width: `${pct}%`, background: "#fff" }} /></div>
         <Link href={resume?.href || "/practice/generate"} className="btn white sm2" style={{ width: 150, marginTop: 14, marginBottom: 2 }}>
           {resume ? "Resume quiz" : mins > 0 ? "Keep going" : "Start practising"}
         </Link>
       </div>
+
+      <Link href="/study" className="card flat flex items-center gap-3" style={{ marginTop: 10, padding: "10px 14px" }}>
+        <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 12, background: "var(--sky)", color: "#fff" }}><Icon name="clock" size={18} /></span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span className="sm b9" style={{ display: "block" }}>Study timer</span>
+          <span className="xs mu b7">Paper notes and textbooks count too</span>
+        </span>
+        <Icon name="chev" size={18} className="fa" />
+      </Link>
+      {offerSmaller && (
+        <div className="card flex items-center gap-3" style={{ marginTop: 10, padding: "10px 14px" }}>
+          <p className="xs b8" style={{ flex: 1 }}>Kiki says: {formatMins(p.goal)} a day has been a stretch this week. Want a smaller goal for now?</p>
+          <button className="xs b8 mu" onClick={() => { try { localStorage.setItem("pp-goal-offer", weekKey(new Date())); } catch {} setNoOffer(true); }}>Keep it</button>
+          <Link href="/me/settings?goal=1" className="chip on" style={{ height: 34 }}>Change</Link>
+        </div>
+      )}
 
       <div className="card" style={{ padding: "12px 14px 14px", borderRadius: 24 }}>
         <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
