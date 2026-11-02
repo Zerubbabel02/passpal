@@ -1,6 +1,13 @@
 import { createBrowserClient, parseCookieHeader, serializeCookieHeader } from "@supabase/ssr";
 import { applyRemember, getRemember } from "@/lib/remember";
 
+// Who is signed in, read from this phone's saved session, with no trip to the server. It only tells a page whose
+// data to ask for: the database still checks the session token on every request.
+export async function localUser(sb: ReturnType<typeof createClient>) {
+  const { data: { session } } = await sb.auth.getSession();
+  return session?.user ?? null;
+}
+
 // Supabase client for code that runs in the browser ("use client" pages).
 // Cookies are handled here (not left to the library) so "Keep me signed in" can be honoured.
 export function createClient() {

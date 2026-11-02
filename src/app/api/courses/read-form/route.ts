@@ -4,6 +4,7 @@ import * as z from "zod/v4";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 
 export const maxDuration = 60;
 
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   if (file.size > 4_000_000) return fail("That file is over 4 MB. Try a smaller photo.");
   const isPdf = file.type === "application/pdf";
   if (!isPdf && !IMAGES.includes(file.type as ImgType)) return fail("Please use a photo (JPG or PNG) or a PDF.");
+
+  if (!(await withinLimit(user.id, "form"))) return fail(OVER_LIMIT, 429);
 
   const data = Buffer.from(await file.arrayBuffer()).toString("base64");
   const block: Anthropic.ContentBlockParam = isPdf

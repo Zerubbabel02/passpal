@@ -30,6 +30,10 @@ const one = <T,>(x: unknown) => ((Array.isArray(x) ? x[0] : x) ?? null) as T | n
 // The same file shows once in My library: shares of a file you already have fold into your own copy ("Also
 // shared by Anto"), and the same file from several buddies is one card ("Shared by Anto and Favour").
 // My library works offline: your own items are saved on the phone automatically.
+// Who you are and your list as last shown, kept while the app stays open: coming back shows them at once and fresh data replaces them.
+let lastMe: Me | null = null;
+let lastList: { uid: string; own: Row[]; parts: Row[]; shared: Row[] } | null = null;
+
 export default function Library() {
   const sb = createClient();
   const [tab, setTab] = useState<"mine" | "school">("mine");
@@ -48,12 +52,18 @@ export default function Library() {
     (async () => {
       // No connection (or it dropped): show what's saved on the phone.
       if (!navigator.onLine) { setOffline(true); return; }
-      const { data: { user }, error } = await sb.auth.getUser();
-      if (!user) { if (error) setOffline(true); return; }
-      const { data: p } = await sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short,kind),departments!profiles_department_id_fkey(name)")
+      // Read from this phone's saved session, so no trip to the server before the list can load.
+      const { data: { session }, error: noSession } = await sb.auth.getSession();
+      const user = session?.user;
+      if (!user) { if (noSession) setOffline(true); return; }
+      if (lastMe?.id === user.id) setMe(lastMe);
+      const { data: p, error } = await sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short,kind),departments!profiles_department_id_fkey(name)")
         .eq("id", user.id).maybeSingle();
-      setMe({ id: user.id, school: p?.school_id ?? null, schoolShort: one<{ short: string }>(p?.schools)?.short ?? null,
-        dept: p?.department_id ?? null, deptName: one<{ name: string }>(p?.departments)?.name ?? null, level: p?.level ?? null, kind: one<{ kind: string }>(p?.schools)?.kind ?? null });
+      if (error) { setOffline(true); return; }
+      const fresh: Me = { id: user.id, school: p?.school_id ?? null, schoolShort: one<{ short: string }>(p?.schools)?.short ?? null,
+        dept: p?.department_id ?? null, deptName: one<{ name: string }>(p?.departments)?.name ?? null, level: p?.level ?? null, kind: one<{ kind: string }>(p?.schools)?.kind ?? null };
+      lastMe = fresh;
+      setMe((cur) => (JSON.stringify(cur) === JSON.stringify(fresh) ? cur : fresh));
     })().catch(() => setOffline(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -157,6 +167,7 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
 
   useEffect(() => {
     if (!me) { if (offline) fromLocal(); return; }
+    if (lastList?.uid === me.id && own === null && !offline) { setOwn(lastList.own); setOwnParts(lastList.parts); setShared(lastList.shared); }
     (async () => {
       const [{ data: h, error }, { data: s }, { data: sts }] = await Promise.all([
         sb.from("handouts").select("id,title,item_type,created_at,file_id,set_id,courses(code),files(mime)").eq("user_id", me.id).order("created_at", { ascending: false }).limit(200),
@@ -199,8 +210,10 @@ function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
       }
       const ownFiles = new Map(rows.filter((r) => r.fileId).map((r) => [r.fileId!, r]));
       for (const g of groups.values()) { const mineToo = g.fileId ? ownFiles.get(g.fileId) : undefined; if (mineToo) mineToo.alsoFrom = [...(mineToo.alsoFrom ?? []), ...g.froms!]; }
-      setOwn(toCards(rows));
-      setShared(toCards([...groups.values()].map((g) => ({ ...g, from: names(g.froms!) }))));
+      const cards = toCards(rows), sharedCards = toCards([...groups.values()].map((g) => ({ ...g, from: names(g.froms!) })));
+      setOwn(cards);
+      setShared(sharedCards);
+      lastList = { uid: me.id, own: cards, parts: rows.filter((r) => r.setId && sets.has(r.setId)), shared: sharedCards };
       if (!syncing) syncing = syncOwn(rows).finally(() => { syncing = null; });
     })().catch(() => { setOffline(true); fromLocal(); });
   }, [me, offline]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -121,7 +121,7 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 ## Lessons already learned
 - Postgres regular expressions cap `{n,m}` at 255: use `\S{4,}` plus `char_length() <= 300`.
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
-- Fonts load with a `<link>` tag (next/font/google fails offline).
+- Fonts are files in `public/fonts` with `@font-face` at the top of `globals.css` (next/font/google fails offline; a Google `<link>` held up every page behind two extra connections).
 - Free Supabase projects pause after about a week idle (the cron in `vercel.json` pings `/api/keepalive`).
 - Magic links redirect to localhost until Supabase Site URL and Redirect URLs are set. The installed iPhone app needs the emailed code (8 digits here; the email templates include `{{ .Token }}`).
 - Vercel request bodies max out around 4.5 MB: `/api/extract` takes files up to 4 MB (photos are shrunk in the browser). Library files go straight to Supabase Storage with signed upload URLs instead, so they can be 15 MB.
@@ -131,6 +131,13 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - Test scripts: write them with the file editor, not shell heredocs, and use forward slashes in Windows paths inside JS strings (`\t` in `...\test.pdf` is a tab).
 - Page files may only export the page (plus Next's special exports). Shared constants go in `src/lib`.
 - In Git Bash, prefix commands that pass URL paths like `/login` with `MSYS_NO_PATHCONV=1`.
+
+## Security and speed audit (2 Nov 2026, migrations 027 to 029)
+- Money per use: `withinLimit(userId, kind)` in `lib/quota.ts` (table `usage_daily`, function `take_quota`, service role only) limits AI routes and Daily rooms per student per Nigerian day. Any new AI route or tool must call it. It lets the student through if the counter fails.
+- New tables give signed-out visitors nothing by default, and new functions aren't executable by them. Grant explicitly if a signed-out page needs something (only `courses` SELECT for keepalive today).
+- `are_friends` and `is_admin` only answer for the caller (`auth.uid()`), so they can't be called with the service role. Write row rules with `(select auth.uid())`, not `auth.uid()`, so it's worked out once per query. New sign-ups get `student_xxxx` usernames, never one from their email.
+- Keep client pages off the network for "who am I": `localUser(sb)` from `lib/supabase/client.ts`. From Nigeria each round trip is 200 ms or more, so round trips are what the app feels slow from, not the database (1 to 15 ms). Tutors and Library keep their last result in a module variable, checked against the student's id, for an instant return to the tab.
+- Headers in `next.config.ts`: no framing, nosniff, referrer policy. There's no full Content-Security-Policy yet, because the inline scripts need care.
 
 ## Not built yet
 Payments/escrow (Paystack or Flutterwave), buddy-request notifications, block/ghost mode for buddies, account deletion, a clean-up job for stored files nothing uses any more, more schools' own department lists.

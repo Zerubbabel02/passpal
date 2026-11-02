@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 import { NO_QUIZ_TEXT, declined, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 
 // Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), and big challenges are
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
   const diff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "mixed";
   const n = Number(numQuestions) || 10;
 
+  if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
+
   let questions: Record<string, unknown>[] = [];
   try {
     const material: Material = topic ? (await researchTopic(ai, topic, Math.min(60, Math.max(30, n * 2)))).material : { text: src, files: [] };
@@ -36,6 +39,7 @@ export async function POST(request: Request) {
     const cbtSetId = await saveQuiz(supabase, user.id, { courseId: courseId || null, handoutId: topic ? null : handoutId || null, theory, diff, questions, title: topic || null });
     return NextResponse.json({ cbtSetId });
   } catch (e) {
-    return fail((e as Error).message, 500);
+    console.error("saving quiz failed:", (e as Error).message);
+    return fail("Couldn't save the quiz. Try again.", 500);
   }
 }

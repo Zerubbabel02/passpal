@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, localUser } from "@/lib/supabase/client";
 import { Avatar } from "@/components/Kiki";
 import { Flame, Icon } from "@/components/Icon";
 import { ymd } from "@/lib/greetings";
@@ -55,7 +55,7 @@ export default function Buddies() {
   const [removing, setRemoving] = useState(false);
 
   async function load() {
-    const { data: { user } } = await sb.auth.getUser();
+    const user = await localUser(sb);
     if (!user) return;
     setMe(user.id);
     const [{ data: mp }, { data: fr }] = await Promise.all([

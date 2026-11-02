@@ -1,3 +1,4 @@
+import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 // Server-only connection with the service role key, for the jobs students can't do from the browser: granting

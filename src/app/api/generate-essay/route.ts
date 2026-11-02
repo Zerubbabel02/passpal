@@ -3,6 +3,7 @@ import * as z from "zod/v4";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 
 export const maxDuration = 60;
 
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
   const src = String(sourceText ?? "").trim();
   if (src.length < 40) return fail("Add a bit more material first (at least a paragraph).");
   const diff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium";
+  if (!(await withinLimit(user.id, "essay"))) return fail(OVER_LIMIT, 429);
 
   const prompt = `You are writing ONE theory exam question for a Nigerian university student, at ${diff} difficulty, using ONLY the source material below.
 Also write the marking guide as 2 to 5 gradeable points, each with its marks. The marks should add up to 10 (or 15 or 20 for a big question).
@@ -51,6 +53,6 @@ ${src.slice(0, 40000)}
   const { data: row, error } = await supabase.from("essay_questions").insert({
     user_id: user.id, course_id: courseId || null, handout_id: handoutId || null, question_text: q.question_text, max_marks: max, marking_guide: guide,
   }).select("id").single();
-  if (error) return fail(error.message, 500);
+  if (error) { console.error("saving question failed:", error.message); return fail("Couldn't save the question. Try again.", 500); }
   return NextResponse.json({ essayQuestionId: row.id });
 }

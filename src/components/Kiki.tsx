@@ -17,7 +17,7 @@ export function KikiFace({ size = 44, ring, bg }: { size?: number; ring?: string
 
 export function Avatar({ url, name, size = 44, bg = "var(--sky)" }: { url?: string | null; name?: string | null; size?: number; bg?: string }) {
   if (url === "kiki") return <KikiFace size={size} />;
-  if (url) return <img src={url} alt="" width={size} height={size} className="av" style={{ objectFit: "cover", width: size, height: size }} />;
+  if (url) return <img src={url} alt="" width={size} height={size} decoding="async" className="av" style={{ objectFit: "cover", width: size, height: size }} />;
   const letter = (name || "?").trim().charAt(0).toUpperCase() || "?";
   return (
     <div className="av f" style={{ width: size, height: size, background: bg, color: "#fff", fontSize: size * 0.44, fontWeight: 700 }}>

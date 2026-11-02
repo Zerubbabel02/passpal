@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, localUser } from "@/lib/supabase/client";
 import { addStudy, flushStudy, pauseTimer, resumeTimer, type StudySource } from "@/lib/studyTime";
 
 const TICK = 5;
@@ -20,7 +20,7 @@ export default function StudyClock({ source }: { source: StudySource }) {
   useEffect(() => {
     const sb = createClient();
     let last = Date.now(), ticks = 0, sinceBreak = 0, goal = 0;
-    sb.auth.getUser().then(({ data: { user } }) => user && sb.from("profiles").select("daily_goal_minutes").eq("id", user.id).maybeSingle().then(({ data }) => { goal = data?.daily_goal_minutes ?? 0; }));
+    localUser(sb).then((user) => user && sb.from("profiles").select("daily_goal_minutes").eq("id", user.id).maybeSingle().then(({ data }) => { goal = data?.daily_goal_minutes ?? 0; }));
     pauseTimer();
     flushStudy();
     const touch = () => { last = Date.now(); setIdle(false); };

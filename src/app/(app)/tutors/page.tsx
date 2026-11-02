@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, localUser } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { modeTags } from "@/lib/tutorMode";
@@ -13,6 +13,8 @@ type Where = "school" | "online" | "near";
 type Pf = { id: string; display_name: string | null; full_name: string | null; avatar_url: string | null };
 type Course = { id: string; code: string };
 const COLS = ["var(--grape)", "var(--tail)", "var(--sky)", "var(--p)", "var(--gold-d)"];
+// What this tab last showed, kept while the app stays open: coming back shows it at once and fresh data replaces it.
+let last: { uid: string; ts: T[]; pf: Record<string, Pf>; tc: Record<string, Course[]>; courses: Course[]; hasSessions: boolean; places: Record<string, Place>; mySchool: { id: string; short: string; state: string | null } | null; stats: Record<string, TutorStats>; online: boolean } | null = null;
 
 // Tutors tab (blueprint p.19). Verified tutors first; pending ones are visible but clearly labelled.
 export default function Tutors() {
@@ -32,8 +34,10 @@ export default function Tutors() {
 
   useEffect(() => {
     (async () => {
-      const { data: { user } } = await sb.auth.getUser();
+      const user = await localUser(sb);
       setMe(user?.id || "");
+      const seen = user && last?.uid === user.id ? last : null;
+      if (seen) { setTs(seen.ts); setPf(seen.pf); setTc(seen.tc); setCourses(seen.courses); setHasSessions(seen.hasSessions); setPlaces(seen.places); setMySchool(seen.mySchool); setStats(seen.stats); if (seen.online) setWhere("online"); }
       const [{ data }, { data: pcs }, { count }, { data: pl }, { data: myP }] = await Promise.all([
         sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,teach_mode").or("verification_status.is.null,verification_status.neq.rejected").is("left_at", null).order("created_at", { ascending: false }),
         user ? sb.from("profile_courses").select("courses(id,code)").eq("profile_id", user.id) : Promise.resolve({ data: [] }),
@@ -41,16 +45,19 @@ export default function Tutors() {
         sb.rpc("tutor_places"),
         user ? sb.from("profiles").select("schools!profiles_school_id_fkey(id,short,name,state)").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
-      setPlaces(Object.fromEntries(((pl ?? []) as Place[]).map((x) => [x.id, x])));
+      const placeMap = Object.fromEntries(((pl ?? []) as Place[]).map((x) => [x.id, x]));
+      setPlaces(placeMap);
       const s = myP?.schools as unknown as { id: string; short: string; name: string; state: string | null } | { id: string; short: string; name: string; state: string | null }[] | null;
       const sch = (Array.isArray(s) ? s[0] : s) ?? null;
       setMySchool(sch);
       // Open universities have students spread out, so they start on Online. So does anyone with no school yet.
-      if (!sch || /open univ|distance/i.test(sch.name) || /^miva/i.test(sch.short)) setWhere("online");
+      const online = !sch || /open univ|distance/i.test(sch.name) || /^miva/i.test(sch.short);
+      if (online) setWhere("online");
       setHasSessions((count ?? 0) > 0);
       const list = ((data ?? []) as T[]).sort((a, b) => Number(b.verification_status === "verified") - Number(a.verification_status === "verified"));
-      setTs(list);
-      setCourses(((pcs ?? []) as { courses: Course | Course[] }[]).map((r) => (Array.isArray(r.courses) ? r.courses[0] : r.courses)).filter(Boolean));
+      if (!seen || !list.length) setTs(list);
+      const mine = ((pcs ?? []) as { courses: Course | Course[] }[]).map((r) => (Array.isArray(r.courses) ? r.courses[0] : r.courses)).filter(Boolean);
+      setCourses(mine);
       const ids = list.map((t) => t.id);
       if (!ids.length) return;
       const [{ data: ps }, { data: cs }, { data: st }] = await Promise.all([
@@ -61,14 +68,17 @@ export default function Tutors() {
       const sm = Object.fromEntries(((st ?? []) as TutorStats[]).map((x) => [x.tutor_id, x]));
       setStats(sm);
       // Verified first, then the adjusted score, so one 5-star rating can't outrank a long record.
-      setTs([...list].sort((a, b) => Number(b.verification_status === "verified") - Number(a.verification_status === "verified") || (sm[b.id]?.score ?? 0) - (sm[a.id]?.score ?? 0)));
-      setPf(Object.fromEntries(((ps ?? []) as Pf[]).map((p) => [p.id, p])));
+      const sorted = [...list].sort((a, b) => Number(b.verification_status === "verified") - Number(a.verification_status === "verified") || (sm[b.id]?.score ?? 0) - (sm[a.id]?.score ?? 0));
+      setTs(sorted);
+      const pfMap = Object.fromEntries(((ps ?? []) as Pf[]).map((p) => [p.id, p]));
+      setPf(pfMap);
       const m: Record<string, Course[]> = {};
       ((cs ?? []) as { tutor_id: string; courses: Course | Course[] }[]).forEach((r) => {
         const c = Array.isArray(r.courses) ? r.courses[0] : r.courses;
         if (c) (m[r.tutor_id] ||= []).push(c);
       });
       setTc(m);
+      if (user) last = { uid: user.id, ts: sorted, pf: pfMap, tc: m, courses: mine, hasSessions: (count ?? 0) > 0, places: placeMap, mySchool: sch, stats: sm, online };
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -17,19 +17,22 @@ export async function POST(request: Request) {
   if (!FILE_TYPES[mime]) return fail("That kind of file can't be kept in the library. Try a PDF, an Office file or a photo.");
   if (!(size > 0) || size > MAX_FILE) return fail(TOO_BIG);
 
-  const { data: found } = await db.from("files").select("id").eq("sha256", sha).maybeSingle();
+  const { data: found } = await db.from("files").select("id,size").eq("sha256", sha).maybeSingle();
   if (found) {
+    if (Number(found.size) !== size) return fail("Couldn't read that file. Try again.");
     await db.from("file_owners").upsert({ file_id: found.id, user_id: user.id }, { onConflict: "file_id,user_id", ignoreDuplicates: true });
     return NextResponse.json({ fileId: found.id });
   }
   // Fair use: up to 60 new uploads a day per student, counting ones started but never finished (the daily job
   // in /api/cron/reminders removes those after a few hours).
   const since = new Date(Date.now() - 86400000).toISOString();
-  const [{ count: done }, { count: started }] = await Promise.all([
-    db.from("files").select("id", { count: "exact", head: true }).eq("created_by", user.id).gte("created_at", since),
+  const [{ data: done }, { count: started }] = await Promise.all([
+    db.from("files").select("size").eq("created_by", user.id).gte("created_at", since),
     db.from("pending_uploads").select("path", { count: "exact", head: true }).eq("user_id", user.id).gte("created_at", since),
   ]);
-  if ((done ?? 0) + (started ?? 0) >= 60) return fail("That's a lot of uploads for one day. Try again tomorrow.", 429);
+  // And up to 500 MB a day, so one student can't fill the storage.
+  const stored = (done ?? []).reduce((sum, f) => sum + Number(f.size), 0);
+  if ((done?.length ?? 0) + (started ?? 0) >= 60 || stored + size > 500 * 1048576) return fail("That's a lot of uploads for one day. Try again tomorrow.", 429);
 
   const path = uploadPath(sha, mime);
   const { data, error } = await db.storage.from("library").createSignedUploadUrl(path, { upsert: false });

@@ -3,6 +3,7 @@ import * as z from "zod/v4";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 import { recordPractice } from "@/lib/practice";
 
 export const maxDuration = 60;
@@ -26,6 +27,7 @@ export async function POST(request: Request) {
   const { data: q } = await supabase.from("essay_questions").select("question_text, max_marks, marking_guide, course_id").eq("id", essayQuestionId).maybeSingle();
   if (!q) return fail("Question not found.", 404);
   const max = q.max_marks || 10;
+  if (!(await withinLimit(user.id, "essay"))) return fail(OVER_LIMIT, 429);
 
   const prompt = `You are marking a Nigerian university student's exam answer, strictly using the marking guide. Be fair but firm; award marks only for points actually made.
 
@@ -58,7 +60,7 @@ Return the total marks, a breakdown with one entry per marking-guide point (poin
   const { data: sub, error } = await supabase.from("essay_submissions").insert({
     user_id: user.id, essay_question_id: essayQuestionId, answer_text: answer, marks_awarded: marks, feedback: r.feedback, breakdown: r.breakdown ?? [],
   }).select("id").single();
-  if (error) return fail(error.message, 500);
+  if (error) { console.error("saving marks failed:", error.message); return fail("Couldn't save your marks. Try again.", 500); }
 
   await recordPractice(user.id, {
     key: `essay:${sub.id}`, xp: 10 + Math.round((20 * marks) / max), seconds: Number(seconds) || 0, day, kind: "essay", text: `scored ${marks}/${max} on an essay`, courseId: q.course_id ?? null,

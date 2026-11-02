@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
+import { isPushAddress } from "@/lib/push";
 
 // Saves this phone/browser's notification address for the signed-in student (or forgets it).
 // The same browser always belongs to whoever is signed in on it now, so a shared phone never
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
     await db.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", user.id);
     return NextResponse.json({ ok: true });
   }
+  if (!isPushAddress(endpoint)) return fail("That isn't a notification address.");
   const p256dh = String(subscription?.keys?.p256dh ?? ""), auth = String(subscription?.keys?.auth ?? "");
   if (!p256dh || !auth || p256dh.length > 200 || auth.length > 100) return fail("That isn't a notification address.");
   const { error } = await db.from("push_subscriptions").upsert({

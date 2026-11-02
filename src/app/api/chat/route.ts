@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL, effort, getAI, NO_KEY, textOf, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 import { cleanDay, recordPractice } from "@/lib/practice";
 import { NO_QUIZ_TEXT, challengeQuestions, declined, hasMaterial, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
   const text = String(body.message ?? "").trim().slice(0, 8000);
   const { attachments, texts } = cleanAttachments(body.attachments, user.id);
   if (!text && !attachments.length) return fail("Type a message first.");
+  if (!(await withinLimit(user.id, "chat"))) return fail(OVER_LIMIT, 429);
   const tone = String(body.tone ?? "");
 
   // The chat: an existing one of yours, or a new one named after this message.
@@ -272,6 +274,7 @@ async function runTool(call: Anthropic.ToolUseBlock, c: ToolCtx): Promise<{ text
   const fromTitle = noNotes ? String(input.title ?? "").replace(/\b(challenge|quiz|showdown|battle|test)\b/gi, " ") : "";
   const topic = (String(input.topic ?? "").trim() || fromTitle).replace(/\s+/g, " ").trim().slice(0, 300);
   const n0 = Math.round(Number(input.num_questions)) || 10;
+  if ((topic || !noNotes) && !(await withinLimit(c.userId, "quiz"))) return { text: OVER_LIMIT };
   if (topic) {
     // Any topic: a fact sheet first (with a web search for current affairs), then questions from it.
     try { c.material = (await researchTopic(c.ai, topic, call.name === "challenge_buddy" ? Math.min(110, Math.max(30, n0 + 10)) : Math.min(60, Math.max(30, n0 * 2)))).material; }

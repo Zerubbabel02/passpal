@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 import { adminClient } from "@/lib/supabase/admin";
 import { firstName } from "@/lib/me";
 import { createRoom, joinToken, roomsOn } from "@/lib/daily";
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
   try {
     let { room_name: name, room_url: url } = b;
     if (!name || !url) {
+      if (!(await withinLimit(user.id, "room"))) return fail(OVER_LIMIT, 429);
       const room = await createRoom(closesAt);
       // Two people can arrive together: only the first room made is kept.
       const { data: kept } = await db.from("bookings").update({ room_name: room.name, room_url: room.url }).eq("id", b.id).is("room_name", null).select("room_name,room_url").maybeSingle();

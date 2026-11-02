@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, localUser } from "@/lib/supabase/client";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { Bolt, Icon } from "@/components/Icon";
 import { levelLabel } from "@/lib/levels";
@@ -42,7 +42,7 @@ export default function Leaderboard() {
     const qs = new URLSearchParams(location.search).get("tab");
     if (qs && TABS.some(([k]) => k === qs)) setScope(qs as Scope);
     (async () => {
-      const { data: { user } } = await sb.auth.getUser();
+      const user = await localUser(sb);
       if (!user) return;
       const [{ data: p }, { data: pcs }, { data: fr }] = await Promise.all([
         sb.from("profiles").select("department,level,show_on_leaderboard").eq("id", user.id).maybeSingle(),

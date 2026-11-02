@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 import { correctLetterOf, optionPairs, shuffle } from "@/lib/quiz";
 import { NO_QUIZ_TEXT, challengeQuestions, declined, researchTopic, type ChallengeQ } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
@@ -45,6 +46,10 @@ export async function POST(request: Request) {
     const src = String(body.sourceText ?? "").trim();
     if (!topic && src.length < 40) return fail("Choose some notes first (at least a paragraph), or type a topic.");
     title ||= topic.slice(0, 80) || "Kiki's challenge";
+    // Check the rival first: writing questions costs money, and create_challenge would only refuse them afterwards.
+    const { data: isBuddy } = await supabase.rpc("are_friends", { a: user.id, b: opponentId });
+    if (!isBuddy) return fail("You can only challenge your study buddies.");
+    if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
     try {
       const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, n + 10)))).material : { text: src.slice(0, 80000), files: [] };
       questions = await challengeQuestions(ai, material, { n, qtype });

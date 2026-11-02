@@ -1,3 +1,5 @@
+import "server-only";
+
 // Server only: online session rooms with Daily (daily.co). All of it lives here, so changing provider later is a
 // small job. Rooms need DAILY_API_KEY plus DAILY_ROOMS_ON=1, which is set only after the real-phone call test passes.
 // Until then the Join button stays off and the tutor's Google Meet box is the way in.

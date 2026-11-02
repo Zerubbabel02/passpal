@@ -4,6 +4,7 @@ import * as z from "zod/v4";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
+import { OVER_LIMIT, withinLimit } from "@/lib/quota";
 
 export const maxDuration = 120;
 
@@ -23,6 +24,7 @@ export async function POST(request: Request) {
   if (!user) return NOT_SIGNED_IN();
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
+  if (!(await withinLimit(user.id, "read"))) return fail(OVER_LIMIT, 429);
 
   if ((request.headers.get("content-type") ?? "").includes("application/json")) {
     const b = await request.json().catch(() => ({}));

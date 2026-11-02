@@ -1,3 +1,5 @@
+import "server-only";
+
 // Server only: the email fallback for unread tutor chats, sent through ZeptoMail (the service that already sends
 // PassPal's sign-in emails). With no ZEPTOMAIL_TOKEN set, nothing is sent and phone notifications carry on alone.
 export const emailOn = () => !!process.env.ZEPTOMAIL_TOKEN;

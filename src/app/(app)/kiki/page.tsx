@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, localUser } from "@/lib/supabase/client";
 import { Kiki, KikiFace } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import Markdown from "@/components/Markdown";
@@ -71,7 +71,7 @@ export default function KikiTab() {
     const q = new URLSearchParams(location.search).get("course");
     setCanTalk("webkitSpeechRecognition" in window || "SpeechRecognition" in window);
     (async () => {
-      const { data: { user } } = await sb.auth.getUser();
+      const user = await localUser(sb);
       if (!user) return;
       setUid(user.id);
       let last: string | null = null;

@@ -1,3 +1,4 @@
+import "server-only";
 import webpush from "web-push";
 import { adminClient } from "@/lib/supabase/admin";
 
@@ -32,6 +33,15 @@ function configured() {
 type Sub = { endpoint: string; user_id: string; p256dh: string; auth: string };
 
 // Sends one notification to every phone/browser the students turned notifications on for.
+// Only the browsers' real push services, so a student can't make our server call an address of their choosing.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.notify\.windows\.com)$/;
+export function isPushAddress(endpoint: string) {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:" && !u.port && PUSH_HOSTS.test(u.hostname);
+  } catch { return false; }
+}
+
 // ttl = seconds the push service keeps trying if the phone is off (a live invite is useless after 2 minutes).
 // Returns how many devices accepted it. Dead subscriptions (uninstalled, permission removed) are deleted.
 export async function pushTo(userIds: string[], payload: PushPayload, opts: { ttl?: number; urgency?: "high" | "normal" | "low" } = {}) {
@@ -39,7 +49,7 @@ export async function pushTo(userIds: string[], payload: PushPayload, opts: { tt
   const ids = [...new Set(userIds.filter(Boolean))];
   if (!db || !ids.length || !configured()) return 0;
   const { data } = await db.from("push_subscriptions").select("endpoint,user_id,p256dh,auth").in("user_id", ids);
-  const subs = (data ?? []) as Sub[];
+  const subs = ((data ?? []) as Sub[]).filter((s) => isPushAddress(s.endpoint));
   let ok = 0;
   const dead: string[] = [];
   const live: string[] = [];
