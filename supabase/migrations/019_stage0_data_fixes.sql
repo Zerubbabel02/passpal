@@ -1,5 +1,4 @@
--- PassPal 019: data fixes from the beta feedback (Stage 0). NOT YET APPLIED: these change what live students
--- see, so they run only when the owner approves going live. Safe to re-run.
+-- PassPal 019: data fixes from the beta feedback (Stage 0). Safe to re-run.
 -- Held back until someone confirms them: whether "Alhikmah" is Al-Hikmah University, whether CONKAF and CONSKAF
 -- are one college, moving the one ATBU student on "Surgery", and hiding ATBU's clinical teaching departments.
 
