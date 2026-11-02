@@ -8,9 +8,9 @@ import { FILE_TYPES, fileLabel } from "@/lib/fileRules";
 // An original file on an item page: the top of page 1 (or the photo) as a card. Tapping it opens the
 // full-screen reader. Drawn on the phone with pdf.js, so it works offline and on phones without a PDF viewer.
 // "Save to phone" keeps a copy in Downloads.
-export default function FileView({ blob, mime, title, readKey, quizHref, onKikiText, startOpen = false }: {
+export default function FileView({ blob, mime, title, readKey, quizHref, onKikiText, startOpen = false, text }: {
   blob: Blob; mime: string; title: string; readKey: string;
-  quizHref?: string | null; onKikiText?: () => void; startOpen?: boolean;
+  quizHref?: string | null; onKikiText?: () => void; startOpen?: boolean; text?: string;
 }) {
   const isPdf = mime === "application/pdf";
   const [url, setUrl] = useState("");
@@ -50,10 +50,20 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
   const ext = isPdf ? "pdf" : FILE_TYPES[mime] || mime.split("/")[1] || "jpg";
   const name = `${title.replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80) || "PassPal"}.${ext}`;
   const at = open ? 1 : lastPage(readKey);
-  // Word, PowerPoint, Excel and other office files: no reader here, so a card to save it and open it in an
-  // office app (what Kiki read from it is on the item page).
+  // Word, PowerPoint, Excel and other office files: a clean page of what Kiki read, and a card to save the original
+  // and open it in an office app.
   if (!isPdf && !mime.startsWith("image/")) return (
     <div className="flex flex-col gap-2">
+      {text?.trim() && (
+        <button className="card flex items-center gap-3" style={{ padding: 14, textAlign: "left" }} onClick={() => setOpen(true)}>
+          <span className="ico-t" style={{ width: 42, height: 42, background: "var(--p)", color: "#fff" }}><Icon name="book" size={20} /></span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span className="sm b9 fx" style={{ display: "block" }}>Read full screen</span>
+            <span className="xs mu b7">A clean page of what Kiki read</span>
+          </span>
+          <Icon name="expand" size={20} sw={2.6} className="fa" />
+        </button>
+      )}
       <div className="card flex items-center gap-3" style={{ padding: 14 }}>
         <span className="ico-t" style={{ width: 42, height: 42, background: "var(--grape)", color: "#fff" }}><Icon name="book" size={20} /></span>
         <span style={{ flex: 1, minWidth: 0 }}>
@@ -62,6 +72,7 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
         </span>
       </div>
       {url && <a href={url} download={name} className="chip" style={{ alignSelf: "flex-start" }}><Icon name="download" size={15} sw={2.6} />Save to phone</a>}
+      {open && text?.trim() && <Reader blob={blob} mime={mime} text={text} title={title} saveName={name} memKey={readKey} quizHref={quizHref} onKikiText={onKikiText} onClose={() => setOpen(false)} />}
     </div>
   );
   return (

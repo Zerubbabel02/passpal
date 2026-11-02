@@ -1,16 +1,16 @@
 "use client";
 import { useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
-import { readyFile } from "@/lib/files";
 import { mb } from "@/lib/offline";
 import { createClient } from "@/lib/supabase/client";
-import { DOC_MIMES, MAX_FILE, fileLabel, hasMacros } from "@/lib/fileRules";
-import { ACCEPT, fmtOf, imageMime } from "@/lib/read/kinds";
+import { DOC_MIMES, fileLabel } from "@/lib/fileRules";
+import { ACCEPT } from "@/lib/read/kinds";
+import { prepareFile, type Picked } from "@/lib/prepareFile";
 
 // The file part of adding to a library: pick any file (PDF, Word, PowerPoint, Excel, text) or a photo (or take
 // one). It's read on the phone and Kiki describes its pictures, so the text Kiki quizzes from has everything,
 // diagrams included. The original is kept too (photos made smaller), unless it's over 15 MB or can carry macros.
-export type Picked = { blob: Blob | null; mime: string | null; name: string; pages?: number; text: string; textFrom: "pdf" | "kiki" | "none"; note?: string };
+export type { Picked };
 
 export default function Uploader({ value, onChange }: { value: Picked | null; onChange: (p: Picked | null) => void }) {
   const file = useRef<HTMLInputElement>(null);
@@ -26,24 +26,7 @@ export default function Uploader({ value, onChange }: { value: Picked | null; on
       const sb = createClient();
       const { data: { user } } = await sb.auth.getUser();
       if (!user) throw new Error("Sign in again, then try.");
-      // Read it into memory straight away: some phones stop letting the page read a picked file later.
-      const buf = await f.arrayBuffer();
-      const head = new Uint8Array(buf, 0, Math.min(8192, buf.byteLength));
-      const fmt = fmtOf(f.name, f.type, head);
-      if (!fmt) throw new Error("Kiki can't read this kind of file yet. Try a PDF, Word, PowerPoint, Excel or text file, or a photo.");
-      const picked = new File([buf], f.name, { type: f.type || (fmt === "image" ? imageMime(head) : "") });
-      let blob: Blob | null = null, mime: string | null = null, note = "";
-      if (fmt === "pdf" || fmt === "image") {
-        try { ({ blob, mime } = await readyFile(picked)); } catch (e) { if (fmt === "image") throw e; note = "The original is over 15 MB, so only what Kiki read is kept."; }
-      } else if (hasMacros(f.name)) note = "Files with macros aren't kept, so only what Kiki read is kept.";
-      else if (buf.byteLength > MAX_FILE) note = "The original is over 15 MB, so only what Kiki read is kept.";
-      else { mime = DOC_MIMES[fmt] ?? null; blob = mime ? new Blob([buf], { type: mime }) : null; }
-
-      const { readForText } = await import("@/lib/read/forText");
-      const { got, text, described } = await readForText(picked, sb, user.id, setBusy);
-      if (got.pics.length && !described) note = [note, "Kiki couldn't look at the pictures right now, so only the words were kept."].filter(Boolean).join(" ");
-      const words = text.replace(/\[Picture \d+\]/g, "").trim();
-      onChange({ blob, mime, name: f.name, pages: fmt === "pdf" ? got.count : undefined, text: words ? text : "", textFrom: !words ? "none" : got.pics.length && described ? "kiki" : "pdf", note: note || undefined });
+      onChange(await prepareFile(f, sb, user.id, setBusy));
     } catch (e) {
       setErr((e as Error).message);
     }

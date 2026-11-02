@@ -6,11 +6,14 @@ import { BottomSheet } from "./Sheet";
 import { Icon } from "./Icon";
 import { splitCourses } from "@/lib/classCourses";
 
-export type Source = { title: string; text: string; courseId: string; handoutId: string | null; sub: string };
+export type Source = { title: string; text: string; courseId: string; handoutId: string | null; sub: string; parts?: { id: string; title: string; text: string }[]; off?: string[] };
 type Course = { id: string; code: string };
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 
-// Reads ?handout=, ?paper=, ?src=session (text Kiki handed over) and ?course= to pre-fill the material.
+// The chosen parts of a set, joined up.
+const partsText = (parts: NonNullable<Source["parts"]>, off: string[]) => parts.filter((p) => !off.includes(p.id)).map((p) => `${p.title}\n\n${p.text}`).join("\n\n");
+
+// Reads ?set=, ?handout=, ?paper=, ?src=session (text Kiki handed over) and ?course= to pre-fill the material.
 export function useSource() {
   const sb = createClient();
   const [src, setSrc] = useState<Source>({ title: "", text: "", courseId: "", handoutId: null, sub: "" });
@@ -19,7 +22,14 @@ export function useSource() {
     const qs = new URLSearchParams(location.search);
     const course = qs.get("course") || "";
     (async () => {
-      if (qs.get("handout")) {
+      if (qs.get("set")) {
+        const [{ data: st }, { data: ps }] = await Promise.all([
+          sb.from("handout_sets").select("title,course_id").eq("id", qs.get("set")!).maybeSingle(),
+          sb.from("handouts").select("id,title,extracted_text").eq("set_id", qs.get("set")!).order("part_no"),
+        ]);
+        const parts = (ps ?? []).filter((p) => p.extracted_text).map((p) => ({ id: p.id as string, title: p.title as string, text: p.extracted_text as string }));
+        if (st) setSrc({ title: st.title, text: partsText(parts, []), courseId: st.course_id ?? course, handoutId: null, sub: `${parts.length} ${parts.length === 1 ? "part" : "parts"}`, parts, off: [] });
+      } else if (qs.get("handout")) {
         const { data } = await sb.from("handouts").select("id,title,extracted_text,course_id,courses(code)").eq("id", qs.get("handout")!).maybeSingle();
         if (data) setSrc({ title: data.title, text: data.extracted_text ?? "", courseId: data.course_id ?? course, handoutId: data.id, sub: one(data.courses as { code: string } | { code: string }[] | null)?.code ?? "Your handout" });
       } else if (qs.get("paper")) {
@@ -81,6 +91,22 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
           </button>
         )}
       </div>
+      {src.parts && src.parts.length > 1 && (
+        <div>
+          <p className="xs mu b8" style={{ marginBottom: 6 }}>Which parts?</p>
+          <div className="flex gap-2 flex-wrap">
+            {src.parts.map((p, i) => {
+              const off = src.off ?? [], on = !off.includes(p.id);
+              return <button key={p.id} type="button" className={`chip${on ? " on" : ""}`} aria-pressed={on} title={p.title} onClick={() => {
+                const next = on ? [...off, p.id] : off.filter((x) => x !== p.id);
+                if (next.length === src.parts!.length) return; // at least one part stays on
+                const left = src.parts!.length - next.length;
+                setSrc({ ...src, off: next, text: partsText(src.parts!, next), sub: left === src.parts!.length ? `All ${left} parts` : `${left} of ${src.parts!.length} parts` });
+              }}>Part {i + 1}</button>;
+            })}
+          </div>
+        </div>
+      )}
       <div>
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Course</p>
         <select className="inp" value={src.courseId} onChange={(e) => setSrc({ ...src, courseId: e.target.value })}>

@@ -633,3 +633,8 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
 }
 
 } /* end @layer components */
+/* Handout sets and the reader's text page (Stage 3). */
+.rdr-text { background: #fff; color: #1B2733; border-radius: 4px; padding: 20px 18px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; user-select: text; }
+.rdr.night .rdr-text { background: #17191C; color: #E6EBF0; }
+.rdr-part { margin: 8px auto; flex: none; max-width: 100%; }
+.rdr-next { flex: none; text-align: center; padding: 26px 16px 18px; }

@@ -8,6 +8,8 @@ import { uploadFile } from "@/lib/files";
 import { putOffline } from "@/lib/offline";
 import { TYPE } from "@/lib/library";
 import { splitCourses } from "@/lib/classCourses";
+import Link from "next/link";
+import { Icon } from "@/components/Icon";
 
 type Course = { id: string; code: string };
 const KINDS = ["handout", "past_question", "notes"] as const;
@@ -71,6 +73,7 @@ export default function NewItem() {
       <PageHead title="Add to My library" back="/library" />
       <p className="xs mu b7" style={{ marginTop: -6 }}>Only you can see this. You can share it with your buddies afterwards.</p>
       <Uploader value={picked} onChange={pick} />
+      {!picked && <Link href="/library/bulk" className="chip" style={{ alignSelf: "flex-start" }}><Icon name="plus" size={15} sw={3} />Adding several files? Add them together</Link>}
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Title</p>
         <input className="inp" maxLength={120} placeholder="Finite automata notes" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
       <div className="flex gap-2 flex-wrap">

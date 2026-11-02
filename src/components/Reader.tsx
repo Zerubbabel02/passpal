@@ -12,6 +12,16 @@ type Props = {
   quizHref?: string | null;       // "Make a quiz" at the bottom (only when online and there's text)
   onKikiText?: () => void;        // "See what Kiki read" in the menu
   onClose: () => void;
+  text?: string;                  // Word, PowerPoint and other files: a clean page of what Kiki read
+  canSave?: boolean;
+  embedded?: boolean;             // inside SetReader, which owns the phone's back button
+  startPage?: number | "last";    // where to open, instead of where the student stopped
+  banner?: string;
+  before?: React.ReactNode;
+  after?: React.ReactNode;
+  extraBar?: React.ReactNode;
+  onNearEnd?: () => void;         // 3 pages from the end: get the next part ready
+  onPastEnd?: () => void;         // scrolled right past the end
 };
 const MAXZ = 4;
 const BUDGET = 6_000_000;  // most pixels one page may use (keeps memory low on cheap phones)
@@ -24,9 +34,11 @@ export function lastPage(k: string) { try { return Number(localStorage.getItem(P
 // to zoom, "3 of 12" with a jump to any page, tap the page to hide the bars, night mode, and it reopens where
 // you stopped. Pages are drawn on the phone (pdf.js) only when they're near the screen, so big PDFs stay light,
 // and it all works offline. Phone back button closes it.
-export default function Reader({ blob, mime, title, saveName, memKey, quizHref, onKikiText, onClose }: Props) {
+export default function Reader({ blob, mime, title, saveName, memKey, quizHref, onKikiText, onClose, text, canSave = true, embedded, startPage, banner, before, after, extraBar, onNearEnd, onPastEnd }: Props) {
   const router = useRouter();
   const isPdf = mime === "application/pdf";
+  const isText = !isPdf && !mime.startsWith("image/");
+  const past = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const els = useRef<(HTMLDivElement | null)[]>([]);
@@ -56,20 +68,24 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
     try { const v = localStorage.getItem("pp-reader-night"); setNight(v ? v === "1" : document.documentElement.dataset.theme === "dark"); } catch {}
     const html = document.documentElement, was = html.style.overflow;
     html.style.overflow = "hidden";
-    history.pushState({ ppReader: 1 }, "");
+    if (!embedded) history.pushState({ ppReader: 1 }, "");
     const pop = () => { closing.current = true; onClose(); };
     const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".sheet")) close(); }; // a sheet closes itself first
-    addEventListener("popstate", pop);
+    if (!embedded) addEventListener("popstate", pop);
     addEventListener("keydown", key);
     return () => { html.style.overflow = was; removeEventListener("popstate", pop); removeEventListener("keydown", key); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  function close() { if (closing.current) return; closing.current = true; history.back(); }
+  function close() { if (embedded) { onClose(); return; } if (closing.current) return; closing.current = true; history.back(); }
 
   useEffect(() => {
     const u = URL.createObjectURL(blob);
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [blob]);
+
+  useEffect(() => { if (isText) setN(1); }, [isText]);
+  useEffect(() => { if (banner) flash(banner); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (n && n < 4) onNearEnd?.(); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Open the PDF and learn the page size.
   useEffect(() => {
@@ -166,11 +182,11 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
   useEffect(() => {
     if (restored.current || !n || !fitW) return;
     restored.current = true;
-    const p = lastPage(memKey);
+    const p = startPage === "last" ? n : startPage ?? lastPage(memKey);
     if (p > 1 && p <= n) {
       requestAnimationFrame(() => scrollToPage(p));
       curRef.current = p; setCur(p);
-      flash(`Page ${p}, where you stopped`);
+      if (startPage === undefined) flash(`Page ${p}, where you stopped`);
     }
   }, [n, fitW]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -179,6 +195,8 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
   // Which page is on screen ("3 of 12"), remembered for next time.
   const raf = useRef(0);
   function onScroll() {
+    const sc = scroller.current;
+    if (onPastEnd && sc && !past.current && sc.scrollTop > 0 && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4) { past.current = true; onPastEnd(); return; }
     if (raf.current || n < 2) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;
@@ -188,6 +206,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
       let lo = 0, hi = n - 1;
       while (lo < hi) { const mid = (lo + hi + 1) >> 1; if ((els.current[mid]?.offsetTop ?? 0) <= y) lo = mid; else hi = mid - 1; }
       const p = lo + 1;
+      if (p >= n - 3) onNearEnd?.();
       if (p !== curRef.current) {
         curRef.current = p; setCur(p);
         try { localStorage.setItem(PAGE_KEY(memKey), String(p)); } catch {}
@@ -295,7 +314,13 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
     <div className={`rdr${night ? " night" : ""}${bars ? "" : " hide"}`} role="dialog" aria-modal="true" aria-label={title}>
       <div ref={scroller} className="rdr-scroll" onScroll={onScroll} onClick={onTap}>
         <div ref={content} className="rdr-pages" style={{ width: w || "calc(100% - 16px)", gap: 10 * zoom }}>
-          {isPdf ? (
+          {before}
+          {isText ? (
+            <div className="rdr-text" style={{ fontSize: 16 * zoom }}>
+              <p className="xs b7" style={{ opacity: 0.7, marginBottom: 14 }}>This is what Kiki read from the file, with pictures described in words.{canSave ? " For the original, use Save to phone in the ⋯ menu." : ""}</p>
+              {text}
+            </div>
+          ) : isPdf ? (
             n ? Array.from({ length: n }, (_, i) => (
               <div key={i} ref={(el) => { els.current[i] = el; }} data-p={i + 1} className="rdr-page" style={{ aspectRatio: `1 / ${ratio}` }} />
             )) : !err && <div className="rdr-page shim" style={{ aspectRatio: "1 / 1.414" }} />
@@ -306,6 +331,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
             </div>
           )}
           {err && <p className="rdr-err">{err}</p>}
+          {after}
         </div>
       </div>
 
@@ -322,7 +348,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
           <div className="rdr-catch" onClick={() => setMenu(false)} />
           <div className="rdr-menu card flat">
             {onKikiText && <button className="lrow" onClick={() => { setMenu(false); onKikiText(); }}><Icon name="eye" size={19} />See what Kiki read</button>}
-            {url && <a className="lrow" href={url} download={saveName} onClick={() => setMenu(false)}><Icon name="download" size={19} />Save to phone</a>}
+            {url && canSave && <a className="lrow" href={url} download={saveName} onClick={() => setMenu(false)}><Icon name="download" size={19} />Save to phone</a>}
             <button className="lrow" onClick={() => { toggleNight(); setMenu(false); }}><Icon name={night ? "sun" : "moon"} size={19} />{night ? "Day mode" : "Night mode"}</button>
           </div>
         </>
@@ -335,6 +361,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
           </button>
         ) : <span />}
         <div className="flex items-center gap-2">
+          {extraBar}
           {zoom > 1.05 && <button className="rdr-pill" onClick={() => { const s = scroller.current!.getBoundingClientRect(); zoomAt(1, s.left + s.width / 2, s.top + s.height / 2); }}>{Math.round(zoom * 100)}%</button>}
           {quizHref && <button className="btn sm2" style={{ width: "auto", padding: "0 16px" }} onClick={quiz}><Icon name="target" size={18} />Make a quiz</button>}
         </div>

@@ -42,7 +42,7 @@ export default function Offline() {
       </div>
       <h1 className="h1" style={{ fontSize: 26 }}>{open.title}</h1>
       <StudyClock source="read" />
-      {open.blob && open.mime && <FileView blob={open.blob} mime={open.mime} title={open.title} readKey={`${open.k}:${open.id}`} />}
+      {open.blob && open.mime && <FileView blob={open.blob} mime={open.mime} title={open.title} readKey={`${open.k}:${open.id}`} text={open.text} />}
       {open.text && (open.blob ? (
         <details className="card" style={{ padding: 16 }}>
           <summary className="xs b9" style={{ cursor: "pointer", color: "var(--p)" }}>See what Kiki read</summary>

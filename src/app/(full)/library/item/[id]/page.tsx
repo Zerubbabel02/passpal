@@ -42,6 +42,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const [openNow, setOpenNow] = useState(false);
   const [mod, setMod] = useState({ rep: false, admin: false });
   const [notes, setNotes] = useState("");
+  const [inSet, setInSet] = useState<string | null>(null);
 
   useEffect(() => {
     const kk = new URLSearchParams(location.search).get("k") === "p" ? "p" : "h";
@@ -54,10 +55,11 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
         if (!user) throw new Error("offline");
         let item: Item | null = null;
         if (kk === "h") {
-          const { data, error } = await sb.from("handouts").select("user_id,title,item_type,extracted_text,created_at,course_id,file_id,courses(code),files(mime,size)").eq("id", id).maybeSingle();
+          const { data, error } = await sb.from("handouts").select("user_id,title,item_type,extracted_text,created_at,course_id,file_id,set_id,courses(code),files(mime,size)").eq("id", id).maybeSingle();
           if (error) throw error;
           if (data) {
             const own = data.user_id === user.id;
+            setInSet(data.set_id ?? null);
             let from: string | null = null, shareId: string | null = null;
             if (!own) {
               const { data: s } = await sb.from("handout_shares").select("id,from_user").eq("handout_id", id).eq("to_user", user.id).maybeSingle();
@@ -189,6 +191,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
           {onPhone && <span className="tag g"><Icon name="check" size={11} sw={3.2} />Saved offline</span>}
         </div>
         <h1 className="h1" style={{ fontSize: 27, marginTop: 10 }}>{it.title}</h1>
+        {inSet && <Link href={`/library/set/${inSet}`} className="xs b8" style={{ color: "var(--p)", display: "block", marginTop: 6 }}>Part of a set. See all parts</Link>}
         <div className="flex items-center gap-2" style={{ marginTop: 8 }}>
           {k === "p" && it.role && VERIFIED[it.role] ? <Verified size={19} /> : !it.own && <Avatar name={it.from || "?"} size={22} bg="var(--sky)" />}
           <p className="xs mu b8">{k === "p" && it.role && VERIFIED[it.role] ? <span className="vlabel">{by}</span> : by}{it.at ? ` · ${timeAgo(it.at)}` : ""}{words ? ` · ${words.toLocaleString()} words` : ""}</p>
@@ -215,7 +218,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       <StudyClock source="read" />
       {/* The original file */}
       {it.fileId && it.mime && (blob ? (
-        <FileView blob={blob} mime={it.mime} title={it.title} readKey={`${k}:${id}`} startOpen={openNow}
+        <FileView blob={blob} mime={it.mime} title={it.title} readKey={`${k}:${id}`} startOpen={openNow} text={it.text}
           quizHref={words > 0 && !offline ? `/practice/generate?${q}` : null} onKikiText={words > 0 ? () => setSheet("text") : undefined} />
       ) : offline ? (
         <p className="xs mu b7">The original isn&apos;t saved offline. Open it again when you&apos;re online.</p>
