@@ -9,10 +9,10 @@ import { currentSession, recentSessions } from "@/lib/library";
 import { mb } from "@/lib/offline";
 import { myRoles, untilLabel, type Role } from "@/lib/classRep";
 import RepDashboard from "./RepDashboard";
+import { levelLabel, levelsFor } from "@/lib/levels";
 
 type Me = { id: string; school: string | null; short: string | null; dept: string | null; deptName: string | null; level: string | null };
 type App = { id: string; role: string; level: string; session: string; status: string; reason: string | null; created_at: string; department_id: string };
-const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const PROOF_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 
 // Class reps apply here with any proof they have; an admin checks it and approves or says why not.
@@ -26,6 +26,7 @@ export default function ClassRep() {
   const [roles, setRoles] = useState<Role[] | null>(null);
   const [role, setRole] = useState<"rep" | "assistant">("rep");
   const [level, setLevel] = useState("");
+  const [kind, setKind] = useState<string | null>(null);
   const [session, setSession] = useState(currentSession());
   const [note, setNote] = useState("");
   const [proofs, setProofs] = useState<{ blob: Blob; name: string; type: string }[]>([]);
@@ -36,13 +37,14 @@ export default function ClassRep() {
     const { data: { user } } = await sb.auth.getUser();
     if (!user) return;
     const [{ data: p }, { data: a }, r] = await Promise.all([
-      sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short),departments!profiles_department_id_fkey(name)").eq("id", user.id).maybeSingle(),
+      sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short,kind),departments!profiles_department_id_fkey(name)").eq("id", user.id).maybeSingle(),
       sb.from("rep_applications").select("id,role,level,session,status,reason,created_at,department_id").eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
       myRoles(sb, user.id),
     ]);
     const one = <T,>(x: unknown) => ((Array.isArray(x) ? x[0] : x) ?? null) as T | null;
     setMe({ id: user.id, school: p?.school_id ?? null, short: one<{ short: string }>(p?.schools)?.short ?? null, dept: p?.department_id ?? null,
       deptName: one<{ name: string }>(p?.departments)?.name ?? null, level: p?.level ?? null });
+    setKind(one<{ kind: string }>(p?.schools)?.kind ?? null);
     if (p?.level) setLevel((l) => l || p.level);
     setApps((a ?? []) as App[]);
     setRoles(r);
@@ -105,7 +107,7 @@ export default function ClassRep() {
       {pending ? (
         <div className="card flex flex-col gap-2" style={{ padding: 16 }}>
           <span className="tag y" style={{ alignSelf: "flex-start" }}>Waiting for review</span>
-          <p className="sm b8">You applied to be {pending.role === "rep" ? "the class rep" : "an assistant class rep"} for {me?.deptName} {pending.level}L ({pending.session}).</p>
+          <p className="sm b8">You applied to be {pending.role === "rep" ? "the class rep" : "an assistant class rep"} for {me?.deptName} {levelLabel(pending.level)} ({pending.session}).</p>
           <p className="xs mu b7">We check your proof and let you know with a notification, usually within a few days.</p>
           <button className="btn sec sm2" style={{ marginTop: 6 }} onClick={() => withdraw(pending.id)}>Withdraw my application</button>
         </div>
@@ -132,7 +134,7 @@ export default function ClassRep() {
             <p className="xs mu b8" style={{ marginBottom: 6 }}>Your class</p>
             <p className="sm b8" style={{ marginBottom: 8 }}>{me?.short ?? "No school yet"} · {me?.deptName ?? "No department yet"}
               {(!me?.school || !me?.dept) && <> · <Link href="/me/edit?pick=school" style={{ color: "var(--p)" }}>Pick them</Link></>}</p>
-            <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{l}L</button>)}</div>
+            <div className="flex gap-2 flex-wrap">{levelsFor(kind, level).map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{levelLabel(l)}</button>)}</div>
           </div>
           <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Session</p>
             <select className="inp" value={session} onChange={(e) => setSession(e.target.value)}>{recentSessions(2).map((s) => <option key={s} value={s}>{s}</option>)}</select></label>

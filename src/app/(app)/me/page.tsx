@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Kiki";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import Badges from "./Badges";
 import { myRoles, roleName } from "@/lib/classRep";
+import { levelLabel } from "@/lib/levels";
 
 // Profile (blueprint p.20): photo, name, stats, badges, then courses, buddies and settings.
 export default async function Me() {
@@ -28,7 +29,7 @@ export default async function Me() {
   });
   const name = p.full_name || p.display_name || (p.email || "").split("@")[0] || "Student";
   const avg = stats.length ? Math.round(stats.reduce((s, c) => s + c.readiness, 0) / stats.length) : 0;
-  const tags = [p.level ? `${p.level} level` : null, p.department, p.school].filter(Boolean) as string[];
+  const tags = [p.level ? levelLabel(p.level) : null, p.department, p.school].filter(Boolean) as string[];
   const tiles: [React.ReactNode, string | number, string][] = [
     [<Flame key="f" size={20} />, liveStreak(p.streak_count, p.last_practiced_date), "Streak"],
     [<Icon key="t" name="trophy" size={20} style={{ color: "var(--gold-d)" }} />, p.streak_best ?? 0, "Best"],
@@ -60,7 +61,7 @@ export default async function Me() {
         <h1 className="h1" style={{ fontSize: 26, marginTop: 10 }}>{name}</h1>
         {p.username && <p className="xs mu b8" style={{ marginTop: 2 }}>@{p.username}</p>}
         {(tags.length > 0 || roles.length > 0) && <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>
-          {roles.map((r) => <Link key={r.id} href="/me/class-rep" className="tag g"><Icon name="shield" size={12} sw={2.6} />{roleName(r)} · {r.level}L</Link>)}
+          {roles.map((r) => <Link key={r.id} href="/me/class-rep" className="tag g"><Icon name="shield" size={12} sw={2.6} />{roleName(r)} · {levelLabel(r.level)}</Link>)}
           {tags.map((t, i) => <span key={t} className={`tag${i === 0 && !roles.length ? " g" : ""}`}>{t}</span>)}
         </div>}
 

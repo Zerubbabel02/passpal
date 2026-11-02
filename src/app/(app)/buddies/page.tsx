@@ -8,6 +8,7 @@ import { ymd } from "@/lib/greetings";
 import { timeAgo } from "@/lib/library";
 import { watchOnline } from "@/lib/live";
 import { BottomSheet } from "@/components/Sheet";
+import { levelLabel } from "@/lib/levels";
 
 type Pf = { id: string; display_name: string | null; full_name: string | null; username: string | null; avatar_url: string | null; streak_count: number | null; last_practiced_date: string | null;
   bio: string | null; school_short: string | null; level: string | null };
@@ -218,7 +219,7 @@ export default function Buddies() {
                   <Avatar url={p.avatar_url} name={p.name} size={38} bg={COLS[i % COLS.length]} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span className="b8" style={{ display: "block", fontSize: 14.5, ...ELLIPSIS }}>{p.name}</span>
-                    <span className="xs mu b7" style={{ display: "block", ...ELLIPSIS }}>@{p.username}{p.school ? ` · ${p.school}` : ""}{p.level ? ` · ${p.level}L` : ""}</span>
+                    <span className="xs mu b7" style={{ display: "block", ...ELLIPSIS }}>@{p.username}{p.school ? ` · ${p.school}` : ""}{p.level ? ` · ${levelLabel(p.level)}` : ""}</span>
                   </span>
                   {l && <span className="tag" style={{ flex: "none" }}>{l.status === "accepted" ? "Buddy" : "Requested"}</span>}
                 </button>
@@ -232,7 +233,7 @@ export default function Buddies() {
           <Avatar url={pick.avatar_url} name={pick.name} size={46} bg="var(--sky)" />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p className="h3" style={{ fontSize: 16, ...ELLIPSIS }}>{pick.name}</p>
-            <p className="xs mu b8" style={ELLIPSIS}>@{pick.username}{pick.school ? ` · ${pick.school}` : ""}{pick.level ? ` · ${pick.level}L` : ""}</p>
+            <p className="xs mu b8" style={ELLIPSIS}>@{pick.username}{pick.school ? ` · ${pick.school}` : ""}{pick.level ? ` · ${levelLabel(pick.level)}` : ""}</p>
           </div>
           <button type="button" className="ib" style={{ width: 34, height: 34, flex: "none" }} aria-label="Not this person" onClick={() => { setPick(null); setQ(""); }}><Icon name="close" size={15} sw={3} /></button>
           <button type="button" className="btn sm2" style={{ width: "auto", padding: "0 16px", flex: "none" }} onClick={() => request(pick.id, first(pick.name))}><Icon name="plus" size={16} sw={3} />Add</button>
@@ -376,7 +377,7 @@ export default function Buddies() {
               </div>
               <div>
                 <p className="h2">{full}</p>
-                <p className="xs mu b8" style={{ marginTop: 2 }}>@{p?.username}{p?.school_short ? ` · ${p.school_short}` : ""}{p?.level ? ` · ${p.level}L` : ""}{online.has(card) ? " · online" : ""}</p>
+                <p className="xs mu b8" style={{ marginTop: 2 }}>@{p?.username}{p?.school_short ? ` · ${p.school_short}` : ""}{p?.level ? ` · ${levelLabel(p.level)}` : ""}{online.has(card) ? " · online" : ""}</p>
               </div>
               {p?.bio ? <p className="sm" style={{ maxWidth: 360, lineHeight: 1.45 }}>{p.bio}</p> : <p className="xs fa b7">No bio yet</p>}
               <div className="flex gap-2 flex-wrap justify-center">

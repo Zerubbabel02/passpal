@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { BottomSheet } from "@/components/Sheet";
 import { KIND, STATES, deptMatches, loadDepartments, loadSchools, requestError, searchSchools, type Department, type School } from "@/lib/schools";
 
-export type PickedSchool = { id: string; short: string; name: string };
+export type PickedSchool = { id: string; short: string; name: string; kind?: string };
 export type PickedDept = { id: string; name: string };
 
 const KIND_ICON: Record<string, [string, string]> = {
@@ -37,7 +37,7 @@ export function SchoolFields({ school, dept, onSchool, onDept, openFirst }: {
           <Icon name="chevd" size={18} sw={2.6} className="fa" />
         </button>
       </div>
-      <SchoolSheet open={open === "school"} onClose={() => setOpen(null)} onPick={(s) => { onSchool({ id: s.id, short: s.short, name: s.name }); setOpen("dept"); }} />
+      <SchoolSheet open={open === "school"} onClose={() => setOpen(null)} onPick={(s) => { onSchool({ id: s.id, short: s.short, name: s.name, kind: s.kind }); setOpen("dept"); }} />
       {school && <DeptSheet open={open === "dept"} school={school} onClose={() => setOpen(null)} onPick={(d) => { onDept({ id: d.id, name: d.name }); setOpen(null); }} />}
     </>
   );

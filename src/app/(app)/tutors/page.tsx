@@ -4,8 +4,11 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Avatar, Kiki } from "@/components/Kiki";
+import { modeTags } from "@/lib/tutorMode";
 
-type T = { id: string; bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null };
+type T = { id: string; bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null; teach_mode: string | null };
+type Place = { id: string; school_id: string | null; school_short: string | null; state: string | null };
+type Where = "school" | "online" | "near";
 type Pf = { id: string; display_name: string | null; full_name: string | null; avatar_url: string | null };
 type Course = { id: string; code: string };
 const COLS = ["var(--grape)", "var(--tail)", "var(--sky)", "var(--p)", "var(--gold-d)"];
@@ -21,16 +24,27 @@ export default function Tutors() {
   const [q, setQ] = useState("");
   const [me, setMe] = useState("");
   const [hasSessions, setHasSessions] = useState(false);
+  const [where, setWhere] = useState<Where>("school");
+  const [places, setPlaces] = useState<Record<string, Place>>({});
+  const [mySchool, setMySchool] = useState<{ id: string; short: string; state: string | null } | null>(null);
 
   useEffect(() => {
     (async () => {
       const { data: { user } } = await sb.auth.getUser();
       setMe(user?.id || "");
-      const [{ data }, { data: pcs }, { count }] = await Promise.all([
-        sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status").or("verification_status.is.null,verification_status.neq.rejected").order("created_at", { ascending: false }),
+      const [{ data }, { data: pcs }, { count }, { data: pl }, { data: myP }] = await Promise.all([
+        sb.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,teach_mode").or("verification_status.is.null,verification_status.neq.rejected").order("created_at", { ascending: false }),
         user ? sb.from("profile_courses").select("courses(id,code)").eq("profile_id", user.id) : Promise.resolve({ data: [] }),
         sb.from("bookings").select("id", { count: "exact", head: true }),
+        sb.rpc("tutor_places"),
+        user ? sb.from("profiles").select("schools!profiles_school_id_fkey(id,short,name,state)").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
       ]);
+      setPlaces(Object.fromEntries(((pl ?? []) as Place[]).map((x) => [x.id, x])));
+      const s = myP?.schools as unknown as { id: string; short: string; name: string; state: string | null } | { id: string; short: string; name: string; state: string | null }[] | null;
+      const sch = (Array.isArray(s) ? s[0] : s) ?? null;
+      setMySchool(sch);
+      // Open universities have students spread out, so they start on Online. So does anyone with no school yet.
+      if (!sch || /open univ|distance/i.test(sch.name) || /^miva/i.test(sch.short)) setWhere("online");
       setHasSessions((count ?? 0) > 0);
       const list = ((data ?? []) as T[]).sort((a, b) => Number(b.verification_status === "verified") - Number(a.verification_status === "verified"));
       setTs(list);
@@ -59,6 +73,10 @@ export default function Tutors() {
   const needle = q.trim().toLowerCase();
   const shown = (ts ?? []).filter((t) => {
     if (cid && !(tc[t.id] || []).some((c) => c.id === cid)) return false;
+    const pl = places[t.id];
+    if (where === "school" && pl?.school_id !== mySchool?.id) return false;
+    if (where === "online" && t.teach_mode !== "online" && t.teach_mode !== "both") return false;
+    if (where === "near" && (!mySchool?.state || pl?.state !== mySchool.state)) return false;
     return !needle || `${nm(t.id)} ${(tc[t.id] || []).map((c) => c.code).join(" ")} ${t.subjects ?? ""}`.toLowerCase().includes(needle);
   });
   const mine = (ts ?? []).find((t) => t.id === me);
@@ -94,6 +112,11 @@ export default function Tutors() {
           </div>
         </Link>
       ))}
+      <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 12, paddingBottom: 2 }}>
+        {mySchool && <button className={`chip${where === "school" ? " on" : ""}`} onClick={() => setWhere("school")}>My school</button>}
+        <button className={`chip${where === "online" ? " on" : ""}`} onClick={() => setWhere("online")}>Online anywhere</button>
+        {mySchool?.state && <button className={`chip${where === "near" ? " on" : ""}`} onClick={() => setWhere("near")}>Near me</button>}
+      </div>
       <div className="relative" style={{ marginTop: 12 }}>
         <Icon name="search" size={18} className="fa" style={{ position: "absolute", left: 14, top: 17 }} />
         <input className="inp" style={{ paddingLeft: 40 }} placeholder="Search by course or name" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -110,7 +133,8 @@ export default function Tutors() {
         {ts && shown.length === 0 && (
           <div className="flex flex-col items-center text-center col-span-full" style={{ marginTop: 26 }}>
             <Kiki mood="sleep" size={130} />
-            <p className="h2" style={{ marginTop: 6 }}>{ts.length ? "No tutor for that yet" : "No tutors yet"}</p>
+            <p className="h2" style={{ marginTop: 6 }}>{where === "school" && !needle && !cid ? `No tutors at ${mySchool?.short ?? "your school"} yet` : where === "online" && !needle && !cid ? "No online tutors yet" : ts.length ? "No tutor for that yet" : "No tutors yet"}</p>
+            {where !== "online" && <button className="chip" style={{ marginTop: 10 }} onClick={() => setWhere("online")}>See online tutors</button>}
             <p className="mu sm" style={{ margin: "6px 0 16px", maxWidth: 270 }}>Did well in a course? Help your classmates and earn from it.</p>
             <Link href="/tutors/apply" className="btn" style={{ width: "auto", padding: "0 22px" }}>Become a tutor</Link>
           </div>
@@ -139,6 +163,8 @@ export default function Tutors() {
                 </div>
                 <div className="tcard-tags">
                   {!verified && <span className="tag y">Pending</span>}
+                  {places[t.id]?.school_short && <span className="tag">{places[t.id].school_short}</span>}
+                  {modeTags(t.teach_mode).map((m) => <span key={m} className="tag g">{m}</span>)}
                   {(tc[t.id] || []).map((c) => <span key={c.id} className="tag s">{c.code}</span>)}
                   {t.subjects && t.subjects.split(",").filter(Boolean).slice(0, 2).map((s) => <span key={s} className="tag">{s.trim()}</span>)}
                 </div>

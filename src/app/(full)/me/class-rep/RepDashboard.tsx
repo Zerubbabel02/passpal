@@ -6,6 +6,7 @@ import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Kiki";
 import { TYPE, timeAgo } from "@/lib/library";
 import { classLabel, roleName, untilLabel, type Role, type TeamMember } from "@/lib/classRep";
+import { levelLabel } from "@/lib/levels";
 
 type Item = { id: string; title: string; item_type: string; status: string; created_at: string; hidden_reason: string | null; hidden_by: string | null; uploaded_by: string | null };
 
@@ -59,7 +60,7 @@ export default function RepDashboard({ role, me }: { role: Role; me: string }) {
       <div className="card" style={{ padding: 16 }}>
         <p className="h3">What you can do</p>
         <ul className="sm b7" style={{ margin: "8px 0 0", paddingLeft: 18, lineHeight: 1.6, listStyle: "disc" }}>
-          <li>Add official handouts and past questions for {role.department} {role.level}L. Students see them marked &ldquo;Verified by class rep&rdquo;.</li>
+          <li>Add official handouts and past questions for {role.department} {levelLabel(role.level)}. Students see them marked &ldquo;Verified by class rep&rdquo;.</li>
           <li>Hide anything in your class library at once: open it and tap <b>Hide from the class</b>. Say why, for example a lecturer asked.</li>
           <li>Only the admin can bring a hidden item back or remove it for good.</li>
           <li>Students of {role.school} can see your first name as their class rep.</li>

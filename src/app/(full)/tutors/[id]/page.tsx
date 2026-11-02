@@ -7,10 +7,12 @@ import { Avatar, Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
 import { ContactButtons } from "@/components/Contacts";
 import { hasContact, loadContacts, normPhone, prettyPhone, saveWhatsApp, type Contacts } from "@/lib/contacts";
+import { levelLabel } from "@/lib/levels";
+import { modeTags } from "@/lib/tutorMode";
 
 type Course = { id: string; code: string };
-type Tutor = { bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null };
-type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null; department: string | null; level: string | null } | null;
+type Tutor = { bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null; teach_mode: string | null };
+type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null; department: string | null; level: string | null; school_short: string | null } | null;
 
 // Tutor profile (blueprint p.19). Requesting opens a sheet that asks for a course, a time and a message, and
 // for the student's WhatsApp number if their profile has none (the tutor sees it only after accepting).
@@ -42,8 +44,8 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
       if (user) loadContacts(sb, user.id).then(setMine).catch(() => {});
       if (user && user.id !== id) loadContacts(sb, id).then(setTheirs).catch(() => {}); // only there after an accepted request
       const [{ data: tt }, { data: p }, { data: tc }] = await Promise.all([
-        sb.from("tutors").select("bio,hourly_rate,subjects,verification_status").eq("id", id).maybeSingle(),
-        sb.from("public_profiles").select("display_name,full_name,avatar_url,department,level").eq("id", id).maybeSingle(),
+        sb.from("tutors").select("bio,hourly_rate,subjects,verification_status,teach_mode").eq("id", id).maybeSingle(),
+        sb.from("public_profiles").select("display_name,full_name,avatar_url,department,level,school_short").eq("id", id).maybeSingle(),
         sb.from("tutor_courses").select("courses(id,code)").eq("tutor_id", id),
       ]);
       if (!tt) { setMissing(true); return; }
@@ -96,11 +98,12 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
           <div style={{ paddingBottom: 6 }}>
             <h1 className="h1" style={{ fontSize: 26 }}>{name}</h1>
             <div style={{ marginTop: 4 }}>{verified ? <span className="vlabel"><Verified size={18} />Verified tutor</span> : <span className="tag">Pending review</span>}</div>
+            <div className="flex gap-2 flex-wrap" style={{ marginTop: 6 }}>{pf?.school_short && <span className="tag">{pf.school_short}</span>}{modeTags(t.teach_mode).map((m) => <span key={m} className="tag s">{m}</span>)}</div>
           </div>
         </div>
         <div className="flex gap-3" style={{ marginTop: 16 }}>
           {[[t.hourly_rate ? `₦${t.hourly_rate >= 1000 ? (t.hourly_rate / 1000).toFixed(t.hourly_rate % 1000 ? 1 : 0) + "k" : t.hourly_rate}` : "Free", "Per hour"],
-            [String(codes.length), codes.length === 1 ? "Course" : "Courses"], [pf?.level ? `${pf.level}L` : "–", "Level"]].map(([v, l]) => (
+            [String(codes.length), codes.length === 1 ? "Course" : "Courses"], [pf?.level ? levelLabel(pf.level) : "–", "Level"]].map(([v, l]) => (
             <div key={l} className="card text-center" style={{ flex: 1, padding: "10px 4px" }}>
               <p className="f" style={{ fontSize: 20, fontWeight: 700 }}>{v}</p><p className="xs mu b8">{l}</p>
             </div>

@@ -2,12 +2,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { findOrAddCourse, type Course } from "@/lib/addCourse";
+import { levelsFor, levelLabel } from "@/lib/levels";
 import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
+import CoursePicker, { type Picks } from "@/components/CoursePicker";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
 
-const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const GOALS: [string, number][] = [["Casual", 5], ["Regular", 10], ["Serious", 20], ["Exam mode", 40]];
 
 // Onboarding (blueprint p.10): Kiki asks, the student answers. Runs once after the first sign-in.
@@ -20,54 +20,37 @@ export default function Onboarding() {
   const [sch, setSch] = useState<PickedSchool | null>(null);
   const [dep, setDep] = useState<PickedDept | null>(null);
   const [level, setLevel] = useState("100");
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [sel, setSel] = useState<Picks>(new Map());
   const [goal, setGoal] = useState(20);
-  const [adding, setAdding] = useState(false);
-  const [nc, setNc] = useState({ code: "", name: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-
-  const loadCourses = () => sb.rpc("school_courses").select("id,code,name").then(({ data }) => setCourses((data ?? []) as Course[]));
 
   useEffect(() => {
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
       const { data: p } = await sb.from("profiles")
-        .select("full_name,level,daily_goal_minutes,school_id,department_id,schools!profiles_school_id_fkey(id,short,name),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
+        .select("full_name,level,daily_goal_minutes,school_id,department_id,schools!profiles_school_id_fkey(id,short,name,kind),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
       if (p?.full_name) setName(p.full_name);
       if (p?.level) setLevel(p.level);
       if (p?.daily_goal_minutes) setGoal(p.daily_goal_minutes);
       const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
       setSch(one(p?.schools as PickedSchool | PickedSchool[] | null));
       setDep(one(p?.departments as PickedDept | PickedDept[] | null));
-      if (p?.school_id) loadCourses();
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The school and department are saved as soon as they're picked, so the course list (and adding a course)
-  // already belongs to that school.
+  // already belongs to that class. `dep` is only set once saved, so the picker reloads for the right department.
   async function pickSchool(s: PickedSchool) {
     if (sch?.id === s.id) return;
-    setSch(s); setDep(null); setSel(new Set()); setCourses([]);
+    setSch(s); setDep(null); setSel(new Map());
+    setLevel(levelsFor(s.kind)[0]);
     await sb.from("profiles").update({ school_id: s.id, school: s.short, department_id: null }).eq("id", uid);
-    loadCourses();
   }
   async function pickDept(d: PickedDept) {
-    setDep(d);
     await sb.from("profiles").update({ department_id: d.id, department: d.name }).eq("id", uid);
-  }
-
-  const tog = (id: string) => setSel((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-
-  async function addCourse() {
-    if (!uid) return;
-    const r = await findOrAddCourse(sb, uid, nc.code, nc.name, sch?.id ?? null);
-    if (typeof r === "string") { setErr(r); return; }
-    setCourses((cs) => (cs.some((c) => c.id === r.id) ? cs : [...cs, r]));
-    setSel((p) => new Set(p).add(r.id));
-    setNc({ code: "", name: "" }); setAdding(false); setErr("");
+    setDep(d);
   }
 
   async function finish() {
@@ -80,7 +63,7 @@ export default function Onboarding() {
       school_id: sch?.id ?? null, school: sch?.short ?? null, department_id: dep?.id ?? null, department: dep?.name ?? null,
     }).eq("id", user.id);
     if (error) { setErr(error.message); setBusy(false); return; }
-    if (sel.size) await sb.from("profile_courses").upsert(Array.from(sel).map((course_id) => ({ profile_id: user.id, course_id })));
+    if (sel.size) await sb.from("profile_courses").upsert(Array.from(sel).map(([course_id, kind]) => ({ profile_id: user.id, course_id, kind })));
     router.replace("/home");
     router.refresh();
   }
@@ -108,20 +91,8 @@ export default function Onboarding() {
             <input className="inp" placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>
           <SchoolFields school={sch} dept={dep} onSchool={pickSchool} onDept={pickDept} />
           <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
-            <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{l}</button>)}</div></div>
-          {sch && <div><p className="xs mu b8" style={{ marginBottom: 6 }}>This semester&apos;s courses at {sch.short}</p>
-            <div className="flex gap-2 flex-wrap">
-              {courses.map((c) => <button key={c.id} className={`chip${sel.has(c.id) ? " on" : ""}`} onClick={() => tog(c.id)} title={c.name}>{c.code}</button>)}
-              <button className="chip" onClick={() => setAdding((a) => !a)}><Icon name="plus" size={15} sw={3} />Add</button>
-            </div>
-            {adding && (
-              <div className="card flat pop flex flex-col gap-2" style={{ padding: 12, marginTop: 10 }}>
-                <input className="inp" placeholder="Course code, e.g. CS 324" value={nc.code} onChange={(e) => setNc({ ...nc, code: e.target.value })} />
-                <input className="inp" placeholder="Course title (optional)" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
-                <button className="btn sm2" disabled={nc.code.trim().length < 3} onClick={addCourse}>Add course</button>
-              </div>
-            )}
-          </div>}
+            <div className="flex gap-2 flex-wrap">{levelsFor(sch?.kind, level).map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{levelLabel(l)}</button>)}</div></div>
+          {sch && dep && <CoursePicker level={level} reload={dep.id} sel={sel} onChange={setSel} />}
           {err && <p className="xs" style={{ color: "var(--tail)" }}>{err}</p>}
           <button className="btn" style={{ marginTop: "auto" }} disabled={!name.trim() || !sch || !dep} onClick={() => { setErr(""); setStep(1); }}>Continue</button>
         </div>

@@ -11,6 +11,7 @@ import type { TeamMember } from "@/lib/classRep";
 import { downloadFile } from "@/lib/files";
 import { FILE_TYPES } from "@/lib/fileRules";
 import { listOffline, offlineKeys, putOffline } from "@/lib/offline";
+import { levelLabel, levelsFor } from "@/lib/levels";
 
 type Row = {
   id: string; k?: "h" | "p"; title: string; type: string; code: string | null; at: string; fileMime: string | null;
@@ -19,11 +20,10 @@ type Row = {
 };
 // "Anto", "Anto and Favour", "Anto and 2 others".
 const names = (l: string[]) => (l.length <= 1 ? l[0] ?? "a buddy" : l.length === 2 ? `${l[0]} and ${l[1]}` : `${l[0]} and ${l.length - 1} others`);
-type Me = { id: string; school: string | null; schoolShort: string | null; dept: string | null; deptName: string | null; level: string | null };
+type Me = { id: string; school: string | null; schoolShort: string | null; dept: string | null; deptName: string | null; level: string | null; kind: string | null };
 type Role = { role: string; department_id: string; level: string };
 // Supabase returns a joined row as an object or a one-item list, depending on the relationship.
 const one = <T,>(x: unknown) => ((Array.isArray(x) ? x[0] : x) ?? null) as T | null;
-const LEVELS = ["100", "200", "300", "400", "500", "600"];
 
 // Library: My library (private: what you uploaded or saved, plus what buddies shared with you) and the
 // School library (official handouts and past questions for your class, added only by class reps and admins).
@@ -50,10 +50,10 @@ export default function Library() {
       if (!navigator.onLine) { setOffline(true); return; }
       const { data: { user }, error } = await sb.auth.getUser();
       if (!user) { if (error) setOffline(true); return; }
-      const { data: p } = await sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short),departments!profiles_department_id_fkey(name)")
+      const { data: p } = await sb.from("profiles").select("school_id,department_id,level,schools!profiles_school_id_fkey(short,kind),departments!profiles_department_id_fkey(name)")
         .eq("id", user.id).maybeSingle();
       setMe({ id: user.id, school: p?.school_id ?? null, schoolShort: one<{ short: string }>(p?.schools)?.short ?? null,
-        dept: p?.department_id ?? null, deptName: one<{ name: string }>(p?.departments)?.name ?? null, level: p?.level ?? null });
+        dept: p?.department_id ?? null, deptName: one<{ name: string }>(p?.departments)?.name ?? null, level: p?.level ?? null, kind: one<{ kind: string }>(p?.schools)?.kind ?? null });
     })().catch(() => setOffline(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -250,6 +250,7 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
   const [session, setSession] = useState("");
   const [cid, setCid] = useState("");
   const [courses, setCourses] = useState<{ id: string; code: string }[]>([]);
+  const [classCids, setClassCids] = useState<Set<string>>(new Set());
   const [items, setItems] = useState<Row[] | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [admin, setAdmin] = useState(false);
@@ -287,6 +288,9 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
       .eq("school_id", me.school).eq("department_id", dept.id).eq("level", level).neq("status", "removed").order("created_at", { ascending: false }).limit(200);
     if (cid) r = r.eq("course_id", cid);
     if (session) r = r.eq("session", session);
+    // The filter chips only offer courses this class actually has items for.
+    if (!cid && !session) sb.from("library_items").select("course_id").eq("school_id", me.school).eq("department_id", dept.id).eq("level", level).neq("status", "removed")
+      .then(({ data }) => setClassCids(new Set((data ?? []).map((x) => x.course_id as string))));
     r.then(({ data }) => setItems((data ?? []).map((x) => ({ id: x.id, title: x.title, type: x.item_type || "past_question", code: one<{ code: string }>(x.courses)?.code ?? null,
       at: x.created_at, fileMime: one<{ mime: string }>(x.files)?.mime ?? null, year: x.year, session: x.session, role: x.uploader_role, hidden: x.status === "hidden" }))));
   }, [me, dept, level, cid, session]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -305,7 +309,7 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
         <span className="ico-t" style={{ width: 38, height: 38, borderRadius: 12, background: "var(--sky)", color: "#fff" }}><Icon name="grad" size={19} /></span>
         <span style={{ flex: 1, minWidth: 0, textAlign: "left" }}>
           <span className="sm b9 fx" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {me?.schoolShort ?? "..."} · {dept?.name ?? "Department"} · {level ? `${level}L` : "Level"}
+            {me?.schoolShort ?? "..."} · {dept?.name ?? "Department"} · {level ? levelLabel(level) : "Level"}
           </span>
           <span className="xs mu b7">Tap to see another department or level</span>
         </span>
@@ -334,7 +338,7 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
 
       <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 12, paddingBottom: 2 }}>
         <button className={`chip${!cid ? " on" : ""}`} onClick={() => setCid("")}>All courses</button>
-        {courses.map((c) => <button key={c.id} className={`chip${cid === c.id ? " on" : ""}`} onClick={() => setCid(c.id)}>{c.code}</button>)}
+        {courses.filter((c) => classCids.has(c.id) || cid === c.id).map((c) => <button key={c.id} className={`chip${cid === c.id ? " on" : ""}`} onClick={() => setCid(c.id)}>{c.code}</button>)}
       </div>
       <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 8, paddingBottom: 2 }}>
         <button className={`chip${!session ? " on" : ""}`} onClick={() => setSession("")}>Every session</button>
@@ -355,7 +359,7 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
       <BottomSheet open={pick} onClose={() => setPick(false)}>
         <p className="h2" style={{ marginBottom: 12 }}>Which class?</p>
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
-        <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{l}</button>)}</div>
+        <div className="flex gap-2 flex-wrap">{levelsFor(me?.kind, level).map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{levelLabel(l)}</button>)}</div>
         <p className="xs mu b8" style={{ margin: "14px 0 6px" }}>Department</p>
         <select className="inp" aria-label="Department" value={dept?.id ?? ""} onChange={(e) => { const d = depts.find((x) => x.id === e.target.value); if (d) setDept({ id: d.id, name: d.name }); }}>
           {dept && !depts.some((d) => d.id === dept.id) && <option value={dept.id}>{dept.name}</option>}

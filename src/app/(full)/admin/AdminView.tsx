@@ -6,6 +6,7 @@ import { BottomSheet, PageHead } from "@/components/Sheet";
 import { SchoolSheet } from "@/components/SchoolFields";
 import { KIND } from "@/lib/schools";
 import { timeAgo } from "@/lib/library";
+import { levelLabel } from "@/lib/levels";
 
 type Person = { id: string; full_name: string | null; display_name: string | null; email: string | null; school: string | null; department: string | null; level: string | null };
 type Rel<T> = T | T[] | null;
@@ -64,7 +65,7 @@ export default function AdminView({ data }: { data: AdminData }) {
           <div key={a.id} className="card flex flex-col gap-2" style={{ padding: 14 }}>
             <div className="flex gap-2 flex-wrap"><span className="tag g">{a.role === "rep" ? "Class rep" : "Assistant rep"}</span><span className="tag">{a.session}</span></div>
             <p className="sm b9">{who(a.user_id)}</p>
-            <p className="xs b8">{one(a.schools)?.short} · {one(a.departments)?.name} · {a.level}L</p>
+            <p className="xs b8">{one(a.schools)?.short} · {one(a.departments)?.name} · {levelLabel(a.level)}</p>
             {a.note && <p className="xs mu b7" style={{ whiteSpace: "pre-wrap" }}>&ldquo;{a.note}&rdquo;</p>}
             <div className="flex gap-2 flex-wrap">
               {a.proofs.map((p, i) => data.proofUrls[p] && (
@@ -84,7 +85,7 @@ export default function AdminView({ data }: { data: AdminData }) {
           <div key={r.id} className="card flat flex items-center gap-3" style={{ padding: "10px 12px" }}>
             <div style={{ flex: 1, minWidth: 0 }}>
               <p className="sm b8">{who(r.user_id)}</p>
-              <p className="xs mu b7">{r.role === "rep" ? "Class rep" : "Assistant"} · {one(r.schools)?.short} · {one(r.departments)?.name} · {r.level}L · until {new Date(r.ends_at).toLocaleDateString("en-NG", { month: "short", year: "numeric" })}</p>
+              <p className="xs mu b7">{r.role === "rep" ? "Class rep" : "Assistant"} · {one(r.schools)?.short} · {one(r.departments)?.name} · {levelLabel(r.level)} · until {new Date(r.ends_at).toLocaleDateString("en-NG", { month: "short", year: "numeric" })}</p>
             </div>
             <button className="chip" disabled={!!busy} onClick={() => act({ kind: "end_role", id: r.id })}>End</button>
           </div>
@@ -96,7 +97,7 @@ export default function AdminView({ data }: { data: AdminData }) {
         {data.hidden.map((h) => (
           <div key={h.id} className="card flex flex-col gap-2" style={{ padding: 14 }}>
             <a href={`/library/item/${h.id}?k=p`} className="sm b9" style={{ color: "var(--p)" }}>{h.title}</a>
-            <p className="xs b8">{one(h.schools)?.short} · {one(h.departments)?.name} · {h.level}L</p>
+            <p className="xs b8">{one(h.schools)?.short} · {one(h.departments)?.name} · {levelLabel(h.level ?? "")}</p>
             <p className="xs mu b7">Hidden by {who(h.hidden_by)}{h.hidden_at ? `, ${timeAgo(h.hidden_at)}` : ""}{h.hidden_reason ? `: "${h.hidden_reason}"` : ""}</p>
             <div className="flex gap-2">
               <button className="btn sec sm2" disabled={!!busy} onClick={() => act({ id: h.id, action: "remove", reason: h.hidden_reason || "Taken down" }, "/api/school-library/moderate")}>Remove for good</button>

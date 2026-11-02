@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
 import { pushTo } from "@/lib/push";
+import { levelLabel } from "@/lib/levels";
 
 // Everything the admin screen (/admin) changes: class rep applications, class roles, school and department
 // requests, and tutor checks. Admins only (the owner for now).
@@ -21,7 +22,7 @@ export async function POST(request: Request) {
       const { data: a } = await db.from("rep_applications").select("*").eq("id", id).eq("status", "pending").maybeSingle();
       if (!a) return fail("That application was already handled.", 409);
       const { data: cls } = await db.from("departments").select("name").eq("id", a.department_id).maybeSingle();
-      const label = `${cls?.name ?? "your class"} ${a.level}L`;
+      const label = `${cls?.name ?? "your class"} ${levelLabel(a.level)}`;
       if (approve) {
         const { data: roles } = await db.from("class_roles").select("role,user_id").eq("status", "active").gt("ends_at", now)
           .eq("school_id", a.school_id).eq("department_id", a.department_id).eq("level", a.level);

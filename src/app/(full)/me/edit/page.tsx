@@ -9,8 +9,8 @@ import { PageHead } from "@/components/Sheet";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
 import { ContactFields } from "@/components/Contacts";
 import { EMPTY_FORM, fromForm, loadContacts, saveContacts, toForm, type ContactForm } from "@/lib/contacts";
+import { levelLabel, levelsFor } from "@/lib/levels";
 
-const LEVELS = ["100", "200", "300", "400", "500", "600"];
 const BIO_MAX = 120;
 
 // Edit profile (blueprint p.21): photo, names, username, a short bio (shown on your buddy card), school,
@@ -43,7 +43,7 @@ export default function EditProfile() {
         setCt(toForm(c)); setCtState("ready");
         if (location.hash === "#contacts") setTimeout(() => document.getElementById("contacts")?.scrollIntoView({ block: "start" }), 50);
       }).catch(() => setCtState("failed"));
-      const { data: p } = await sb.from("profiles").select("full_name,display_name,username,level,bio,avatar_url,schools!profiles_school_id_fkey(id,short,name),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
+      const { data: p } = await sb.from("profiles").select("full_name,display_name,username,level,bio,avatar_url,schools!profiles_school_id_fkey(id,short,name,kind),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
       if (p) {
         setF({ full_name: p.full_name || "", display_name: p.display_name || "", username: p.username || "", level: p.level || "", bio: p.bio || "" });
         setAvatar(p.avatar_url);
@@ -121,7 +121,7 @@ export default function EditProfile() {
         <p className="xs fa b7" style={{ textAlign: "right", marginTop: 4 }}>{f.bio.length}/{BIO_MAX}</p></label>
       <SchoolFields school={sch} dept={dep} onSchool={pickSchool} onDept={setDep} openFirst={pickNow} />
       <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
-        <div className="flex gap-2 flex-wrap">{LEVELS.map((l) => <button key={l} className={`chip${f.level === l ? " on" : ""}`} onClick={() => setF({ ...f, level: l })}>{l}</button>)}</div></div>
+        <div className="flex gap-2 flex-wrap">{levelsFor(sch?.kind, f.level).map((l) => <button key={l} className={`chip${f.level === l ? " on" : ""}`} onClick={() => setF({ ...f, level: l })}>{levelLabel(l)}</button>)}</div></div>
       <div id="contacts" className="card flat" style={{ padding: 16, marginTop: 6, scrollMarginTop: 16 }}>
         {ctState === "ready" ? <ContactFields value={ct} onChange={setCt} />
           : ctState === "loading" ? <div className="shim" style={{ height: 120, borderRadius: 14 }} />

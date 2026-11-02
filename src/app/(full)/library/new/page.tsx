@@ -7,6 +7,7 @@ import { PageHead } from "@/components/Sheet";
 import { uploadFile } from "@/lib/files";
 import { putOffline } from "@/lib/offline";
 import { TYPE } from "@/lib/library";
+import { splitCourses } from "@/lib/classCourses";
 
 type Course = { id: string; code: string };
 const KINDS = ["handout", "past_question", "notes"] as const;
@@ -16,7 +17,8 @@ const KINDS = ["handout", "past_question", "notes"] as const;
 export default function NewItem() {
   const sb = createClient();
   const router = useRouter();
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [split, setSplit] = useState<{ mine: Course[]; rest: Course[] }>({ mine: [], rest: [] });
+  const courses = [...split.mine, ...split.rest];
   const [cid, setCid] = useState("");
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<(typeof KINDS)[number]>("handout");
@@ -29,7 +31,7 @@ export default function NewItem() {
     const qs = new URLSearchParams(location.search);
     if (qs.get("course")) setCid(qs.get("course")!);
     if (qs.get("kind") === "paper") setKind("past_question");
-    sb.rpc("school_courses").select("id, code").then(({ data }) => data && setCourses(data as Course[]));
+    splitCourses(sb).then(setSplit);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function pick(p: Picked | null) {
@@ -77,7 +79,8 @@ export default function NewItem() {
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Course (optional)</p>
         <select className="inp" value={cid} onChange={(e) => setCid(e.target.value)}>
           <option value="">None</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+          {split.mine.length > 0 && <optgroup label="Your courses">{split.mine.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</optgroup>}
+          <optgroup label="Other courses at your school">{split.rest.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</optgroup>
         </select></label>
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>{picked ? "Your notes (optional)" : "Notes"}</p>
         <textarea className="inp" style={{ minHeight: picked ? 120 : 220 }} placeholder={picked ? "Anything to add? Kiki uses these too." : "Paste or type your notes here, or upload a PDF or photo above."}

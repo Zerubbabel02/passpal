@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/client";
 import FilePick from "./FilePick";
 import { BottomSheet } from "./Sheet";
 import { Icon } from "./Icon";
+import { splitCourses } from "@/lib/classCourses";
 
 export type Source = { title: string; text: string; courseId: string; handoutId: string | null; sub: string };
 type Course = { id: string; code: string };
@@ -42,11 +43,11 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
   const sb = createClient();
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState<{ id: string; title: string; course_id: string | null; code: string | null }[]>([]);
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<{ mine: Course[]; rest: Course[] }>({ mine: [], rest: [] });
   const [paste, setPaste] = useState("");
 
   useEffect(() => {
-    sb.rpc("school_courses").select("id,code").then(({ data }) => data && setCourses(data as Course[]));
+    splitCourses(sb).then(setCourses);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || mine.length) return;
@@ -84,7 +85,8 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Course</p>
         <select className="inp" value={src.courseId} onChange={(e) => setSrc({ ...src, courseId: e.target.value })}>
           <option value="">No course</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+          {courses.mine.length > 0 && <optgroup label="Your courses">{courses.mine.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</optgroup>}
+          <optgroup label="Other courses at your school">{courses.rest.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}</optgroup>
         </select>
       </div>
 

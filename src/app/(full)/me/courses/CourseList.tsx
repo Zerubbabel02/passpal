@@ -1,43 +1,29 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { findOrAddCourse, type Course } from "@/lib/addCourse";
 import { courseColor, shortCode, type CourseStat } from "@/lib/courses";
 import { PageHead, BottomSheet } from "@/components/Sheet";
 import { Icon } from "@/components/Icon";
+import CoursePicker, { type Picks } from "@/components/CoursePicker";
 
 // My courses (blueprint p.20): tap a course to expand it, or open its full page.
-export default function CourseList({ initial }: { initial: CourseStat[] }) {
+export default function CourseList({ initial, level, department }: { initial: CourseStat[]; level: string | null; department: string | null }) {
   const sb = createClient();
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(initial[0]?.id ?? null);
   const [adding, setAdding] = useState(false);
-  const [all, setAll] = useState<Course[]>([]);
-  const [nc, setNc] = useState({ code: "", name: "" });
+  const [sel, setSel] = useState<Picks>(new Map());
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (adding && !all.length) sb.rpc("school_courses").select("id,code,name").then(({ data }) => data && setAll(data as Course[]));
-  }, [adding]); // eslint-disable-line react-hooks/exhaustive-deps
-
   async function uid() { return (await sb.auth.getUser()).data.user?.id; }
-  async function add(courseId: string) {
+  async function addPicked() {
     const me = await uid(); if (!me) return;
     setBusy(true);
-    await sb.from("profile_courses").upsert({ profile_id: me, course_id: courseId });
-    setBusy(false); setAdding(false); setOpen(courseId); router.refresh();
-  }
-  async function create() {
-    const me = await uid(); if (!me) return;
-    setBusy(true);
-    const r = await findOrAddCourse(sb, me, nc.code, nc.name);
-    setBusy(false);
-    if (typeof r === "string") { setMsg(r); return; }
-    setNc({ code: "", name: "" }); setMsg("");
-    await add(r.id);
+    await sb.from("profile_courses").upsert(Array.from(sel).map(([course_id, kind]) => ({ profile_id: me, course_id, kind })));
+    setBusy(false); setAdding(false); setOpen(Array.from(sel.keys())[0] ?? open); setSel(new Map()); router.refresh();
   }
   async function remove(courseId: string) {
     const me = await uid(); if (!me) return;
@@ -106,16 +92,10 @@ export default function CourseList({ initial }: { initial: CourseStat[] }) {
 
       <BottomSheet open={adding} onClose={() => setAdding(false)}>
         <p className="h2">Add a course</p>
-        <div className="flex gap-2 flex-wrap" style={{ marginTop: 12, maxHeight: 200, overflowY: "auto" }}>
-          {all.filter((c) => !mine.has(c.id)).map((c) => <button key={c.id} className="chip" disabled={busy} onClick={() => add(c.id)} title={c.name}>{c.code}</button>)}
+        <div style={{ marginTop: 12, maxHeight: "60vh", overflowY: "auto" }}>
+          {adding && <CoursePicker level={level} reload={department} sel={sel} onChange={setSel} have={mine} />}
         </div>
-        <p className="xs mu b8" style={{ margin: "16px 0 8px" }}>Not in the list? Add it</p>
-        <div className="flex flex-col gap-2">
-          <input className="inp" placeholder="Course code, e.g. CS 324" value={nc.code} onChange={(e) => setNc({ ...nc, code: e.target.value })} />
-          <input className="inp" placeholder="Course title" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} />
-          {msg && <p className="xs b8" style={{ color: "var(--tail)" }}>{msg}</p>}
-          <button className="btn" disabled={busy || nc.code.trim().length < 3} onClick={create}>Add course</button>
-        </div>
+        <button className="btn" style={{ marginTop: 12 }} disabled={busy || !sel.size} onClick={addPicked}>{busy ? "Adding..." : sel.size ? `Add ${sel.size} ${sel.size === 1 ? "course" : "courses"}` : "Tick your courses"}</button>
       </BottomSheet>
     </main>
   );

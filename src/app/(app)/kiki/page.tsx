@@ -13,6 +13,7 @@ import { pickGreeting, ymd, daysBetween, type Tone } from "@/lib/greetings";
 import type { ChatAttachment, ChatCard } from "@/lib/chat";
 import { ACCEPT } from "@/lib/read/kinds";
 import { mergeSpeech, punctuate } from "@/lib/speech";
+import { classOrSchoolCourses } from "@/lib/classCourses";
 
 type Msg = { id: string; role: string; content: string; attachments?: ChatAttachment[] | null; card?: ChatCard | null; local?: Record<string, string> };
 type Course = { id: string; code: string; name: string };
@@ -77,14 +78,14 @@ export default function KikiTab() {
       const opened = last ? await openChat(last) : null;
       if (q && opened !== q) { if (opened !== null) newChat(); setCourseId(q); }
       const [{ data: p }, { data: pcs }] = await Promise.all([
-        sb.from("profiles").select("display_name,full_name,kiki_tone,greetings_on,last_practiced_date,streak_count").eq("id", user.id).maybeSingle(),
+        sb.from("profiles").select("display_name,full_name,kiki_tone,greetings_on,last_practiced_date,streak_count,level").eq("id", user.id).maybeSingle(),
         sb.from("profile_courses").select("*, courses(id,code,name)").eq("profile_id", user.id),
       ]);
       const mine = ((pcs ?? []) as { exam_date?: string | null; courses: Course | Course[] }[])
         .map((r) => ({ c: Array.isArray(r.courses) ? r.courses[0] : r.courses, exam: r.exam_date ?? null }))
         .filter((r) => r.c);
       if (mine.length) setCourses(mine.map((r) => r.c));
-      else sb.rpc("school_courses").select("id,code,name").then(({ data }) => data && setCourses(data as Course[]));
+      else classOrSchoolCourses(sb, p?.level ?? null).then(setCourses);
       if (!p) return;
       const n = new Date(), t = ymd(n);
       const name = p.display_name || (p.full_name || "").split(" ")[0] || "there";

@@ -22,6 +22,7 @@ export async function findOrAddCourse(sb: SupabaseClient, userId: string, codeRa
   const { data: found } = await sb.from("courses").select("id,code,name").eq("school_id", sid).ilike("code", code).limit(1).maybeSingle();
   if (found) return found as Course;
   const { data, error } = await sb.from("courses").insert({ code, name, created_by: userId, school_id: sid }).select("id,code,name").single();
+  if (error?.message.includes("course_limit")) return "You've added a lot of courses today. Try again tomorrow.";
   if (error) return /duplicate|unique/i.test(error.message) ? "That course is already on the list. Search for it instead." : "Couldn't add that course. Try again.";
   return data as Course;
 }

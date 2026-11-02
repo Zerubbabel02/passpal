@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { Bolt, Icon } from "@/components/Icon";
+import { levelLabel } from "@/lib/levels";
 
 type Row = { user_id: string; name: string; username: string | null; avatar_url: string | null; xp: number; rank: number; is_me: boolean };
 type Course = { id: string; code: string };
@@ -75,7 +76,7 @@ export default function Leaderboard() {
   const others = (rows ?? []).filter((r) => r.xp > 0 || r.is_me);
   const top = others.filter((r) => r.rank <= 3 && r.xp > 0).slice(0, 3);
   const mine = others.find((r) => r.is_me);
-  const label = scope === "class" ? `${me?.dep || "Your department"}${me?.level ? ` · ${me.level}L` : ""}`
+  const label = scope === "class" ? `${me?.dep || "Your department"}${me?.level ? ` · ${levelLabel(me.level)}` : ""}`
     : scope === "course" ? courses.find((c) => c.id === cid)?.code ?? "" : scope === "buddies" ? "You and your study buddies" : "Everyone on PassPal";
 
   return (

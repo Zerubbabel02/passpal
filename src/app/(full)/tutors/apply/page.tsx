@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { PageHead } from "@/components/Sheet";
 import { ContactFields } from "@/components/Contacts";
 import { EMPTY_FORM, fromForm, hasContact, loadContacts, saveContacts, toForm, type ContactForm } from "@/lib/contacts";
+import { classCourses } from "@/lib/classCourses";
+import { TEACH_MODES } from "@/lib/tutorMode";
 
 type Course = { id: string; code: string };
 
@@ -15,6 +17,9 @@ export default function Apply() {
   const sb = createClient();
   const router = useRouter();
   const [courses, setCourses] = useState<Course[]>([]);
+  const [deptIds, setDeptIds] = useState<Set<string>>(new Set());
+  const [q, setQ] = useState("");
+  const [mode, setMode] = useState("in_person");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [bio, setBio] = useState("");
   const [subjects, setSubjects] = useState("");
@@ -27,14 +32,15 @@ export default function Apply() {
 
   useEffect(() => {
     sb.rpc("school_courses").select("id, code").then(({ data }) => data && setCourses(data as Course[]));
+    classCourses(sb).then((r) => setDeptIds(new Set(r.map((c) => c.id))));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       loadContacts(sb, user.id).then((c) => { setCt(toForm(c)); setCtState("ready"); }).catch(() => setCtState("failed"));
       const [{ data: t }, { data: tc }] = await Promise.all([
-        sb.from("tutors").select("bio,subjects,hourly_rate").eq("id", user.id).maybeSingle(),
+        sb.from("tutors").select("bio,subjects,hourly_rate,teach_mode").eq("id", user.id).maybeSingle(),
         sb.from("tutor_courses").select("course_id").eq("tutor_id", user.id),
       ]);
-      if (t) { setExisting(true); setBio(t.bio || ""); setSubjects(t.subjects || ""); setRate(t.hourly_rate ?? 1500); }
+      if (t) { setExisting(true); setBio(t.bio || ""); setSubjects(t.subjects || ""); setRate(t.hourly_rate ?? 1500); setMode(t.teach_mode || "in_person"); }
       if (tc) setSel(new Set((tc as { course_id: string }[]).map((r) => r.course_id)));
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,13 +58,16 @@ export default function Apply() {
     if (!user) { router.replace("/login"); return; }
     const cErr = await saveContacts(sb, user.id, c.ok);
     if (cErr) { setErr(cErr); setBusy(false); return; }
-    const { error } = await sb.from("tutors").upsert({ id: user.id, bio: bio.trim(), subjects: subjects.trim() || null, hourly_rate: rate });
+    const { error } = await sb.from("tutors").upsert({ id: user.id, bio: bio.trim(), subjects: subjects.trim() || null, hourly_rate: rate, teach_mode: mode });
     if (error) { setErr(error.message); setBusy(false); return; }
     await sb.from("tutor_courses").delete().eq("tutor_id", user.id);
     await sb.from("tutor_courses").insert(Array.from(sel).map((course_id) => ({ tutor_id: user.id, course_id })));
     router.push(`/tutors/${user.id}`);
     router.refresh();
   }
+
+  const needle = q.trim().toLowerCase().replace(/\s/g, "");
+  const shown = courses.filter((c) => deptIds.has(c.id) || sel.has(c.id) || (needle.length >= 2 && c.code.toLowerCase().replace(/\s/g, "").includes(needle)));
 
   async function leave() {
     const { data: { user } } = await sb.auth.getUser();
@@ -75,7 +84,10 @@ export default function Apply() {
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Short bio</p>
         <textarea className="inp" style={{ minHeight: 110 }} placeholder="400L CS student. Scored A in CS 324. I explain with diagrams, not jargon." value={bio} onChange={(e) => setBio(e.target.value)} /></label>
       <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Courses you can teach</p>
-        <div className="flex gap-2 flex-wrap">{courses.map((c) => <button key={c.id} className={`chip${sel.has(c.id) ? " on" : ""}`} onClick={() => tog(c.id)}>{c.code}</button>)}</div></div>
+        <div className="flex gap-2 flex-wrap">{shown.map((c) => <button key={c.id} className={`chip${sel.has(c.id) ? " on" : ""}`} onClick={() => tog(c.id)}>{c.code}</button>)}</div>
+        <input className="inp" style={{ marginTop: 8 }} placeholder="Search other courses at your school" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      <div><p className="xs mu b8" style={{ marginBottom: 6 }}>How you teach</p>
+        <div className="flex gap-2 flex-wrap">{TEACH_MODES.map(([v, l]) => <button key={v} className={`chip${mode === v ? " on" : ""}`} onClick={() => setMode(v)}>{l}</button>)}</div></div>
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Other subjects (optional, comma separated)</p>
         <input className="inp" placeholder="Exam technique, Python" value={subjects} onChange={(e) => setSubjects(e.target.value)} /></label>
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Rate per hour: <span className="fx">{rate ? `₦${rate.toLocaleString()}` : "Free"}</span></p>

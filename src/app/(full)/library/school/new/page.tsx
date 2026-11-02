@@ -6,6 +6,7 @@ import Uploader, { type Picked } from "@/components/Uploader";
 import { PageHead } from "@/components/Sheet";
 import { uploadFile } from "@/lib/files";
 import { TYPE, currentSession, recentSessions } from "@/lib/library";
+import { levelLabel } from "@/lib/levels";
 
 type Course = { id: string; code: string };
 const KINDS = ["past_question", "handout", "notes"] as const;
@@ -74,7 +75,7 @@ export default function NewSchoolItem() {
   return (
     <main className="pgf flex flex-col gap-4">
       <PageHead title="Add to the School library" back="/library?tab=school" />
-      {cls && <p className="sm b8" style={{ marginTop: -6 }}>For <span style={{ color: "var(--p)" }}>{cls.school} · {cls.deptName} · {cls.level}L</span>. Everyone at {cls.school} can open it, marked &ldquo;Verified by class rep&rdquo;.</p>}
+      {cls && <p className="sm b8" style={{ marginTop: -6 }}>For <span style={{ color: "var(--p)" }}>{cls.school} · {cls.deptName} · {levelLabel(cls.level)}</span>. Everyone at {cls.school} can open it, marked &ldquo;Verified by class rep&rdquo;.</p>}
       <p className="xs mu b7">Only add material your class is allowed to share. If a lecturer asks for something to come down, open it and tap Hide.</p>
       <Uploader value={picked} onChange={pick} />
       <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Title</p>

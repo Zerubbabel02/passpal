@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { levelLabel } from "@/lib/levels";
 
 // Class rep roles (migration 012). Used on Home, Profile, Settings, the Library and the class rep page.
 export type Role = {
@@ -20,5 +21,5 @@ export async function myRoles(sb: SupabaseClient, userId: string): Promise<Role[
 }
 
 export const roleName = (r: Pick<Role, "role">) => (r.role === "rep" ? "Class rep" : "Assistant class rep");
-export const classLabel = (r: Pick<Role, "school" | "department" | "level">) => `${r.school} · ${r.department} · ${r.level}L`;
+export const classLabel = (r: Pick<Role, "school" | "department" | "level">) => `${r.school} · ${r.department} · ${levelLabel(r.level)}`;
 export const untilLabel = (iso: string) => new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" });

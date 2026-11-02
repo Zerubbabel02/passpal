@@ -187,7 +187,7 @@ export default function HomeView(p: Props) {
       </div>
       {p.courses.length === 0 ? (
         <Link href="/me/courses" className="card flat flex items-center gap-3" style={{ padding: 14, borderStyle: "dashed" }}>
-          <Icon name="plus" size={20} sw={3} className="mu" /><p className="mu sm b8">Add your courses to see readiness here</p>
+          <Icon name="plus" size={20} sw={3} className="mu" /><p className="mu sm b8">Add your courses so Kiki and your quizzes match your class</p>
         </Link>
       ) : (
         <div className="flex gap-3 noscroll bleed md:flex-wrap" style={{ overflowX: "auto", paddingBottom: 6 }}>

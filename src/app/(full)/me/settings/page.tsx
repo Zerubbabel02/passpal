@@ -10,6 +10,7 @@ import { disablePush, enablePush, pushState, type PushState } from "@/lib/pushCl
 import { clearOffline, mb, offlineUsage } from "@/lib/offline";
 import { SUPPORT_EMAIL } from "@/lib/library";
 import { myRoles, roleName } from "@/lib/classRep";
+import { levelLabel } from "@/lib/levels";
 
 type P = { email: string | null; username: string | null; theme: string | null; accent: string | null; daily_goal_minutes: number | null; show_on_leaderboard: boolean | null;
   reminder_on: boolean | null; kiki_tone: string | null; greetings_on: boolean | null; sound_on: boolean | null;
@@ -35,7 +36,7 @@ export default function Settings() {
     pushState().then(setPush);
     offlineUsage().then(setUsage);
     sb.rpc("is_admin").then(({ data }) => setAdmin(!!data));
-    sb.auth.getUser().then(({ data: { user } }) => user && myRoles(sb, user.id).then((r) => setRepLabel(r[0] ? `${roleName(r[0])} · ${r[0].level}L` : "")));
+    sb.auth.getUser().then(({ data: { user } }) => user && myRoles(sb, user.id).then((r) => setRepLabel(r[0] ? `${roleName(r[0])} · ${levelLabel(r[0].level)}` : "")));
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
