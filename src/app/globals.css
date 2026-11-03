@@ -744,17 +744,35 @@ html[data-motion=reduce] .hm-em { display: none; }
 }
 @media (min-width: 768px) {
   .hm { max-width: var(--pgw, 1080px); margin: 0 auto; padding: 28px var(--padx) 56px; }
-  .hm-camp { border-radius: 28px; }
+  .hm-camp { border-radius: 28px; padding-bottom: 24px; }
   .hm-hd { margin-inline: calc(-1 * var(--cx)); padding: 11px var(--cx) 10px; border-radius: 28px 28px 26px 26px; border-width: 0 0 1.5px; }
   .hm-body { padding: 0; gap: 14px; }
-  .hm-two { gap: 14px; }
+  /* The panel is a rounded banner here, so the two boxes sit under it instead of tucking into its edge. */
+  .hm-two { gap: 14px; margin-top: 14px; }
   .hm-ns { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding: 0; }
   .hm-nt, .hm-nt:only-child { flex: 1 1 300px; }
   .hm-tiles { gap: 12px; }
+  /* Tablets and laptops: the goal, Kiki with the Study timer, and This week on one line, all the same height, so nothing
+     floats and This week has no empty space under it. Phones keep the stacked panel. */
+  .hm-panes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr); gap: 28px; margin-top: 19px; }
+  .hm-m { display: contents; }
+  .hm-r { align-items: center; }
+  .hm-kiki { margin: 0; }
+  .hm-w { display: flex; flex-direction: column; margin-top: 0; padding: 13px 18px 14px; }
+  .hm-wk { flex: 1; align-items: center; }
+  .hm-w > p { text-wrap: pretty; }
+  .hm-dy > span { font-size: 13px; }
+  .hm-o { width: 40px; height: 40px; }
 }
-@media (min-width: 1024px) {
-  .hm-panes { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; margin-top: 19px; }
-  .hm-m, .hm-w { margin-top: 0; }
+/* Tablets and small laptops: less room, so a smaller Kiki and smaller day circles keep all three on one line. */
+@media (min-width: 768px) and (max-width: 1199px) {
+  .hm-panes { gap: 16px; }
+  .hm-kiki { width: 104px; height: auto; }
+  .hm-g { font-size: 22px; }
+  .hm-w { padding: 11px 10px 12px; }
+  .hm-dy > span { font-size: 12px; }
+  .hm-o { width: 26px; height: 26px; }
+  .hm-o svg { width: 19px; height: 19px; }
 }
 @media (min-width: 1200px) { .hm-tiles { grid-template-columns: repeat(4, 1fr); } }
 } /* end @layer components */
