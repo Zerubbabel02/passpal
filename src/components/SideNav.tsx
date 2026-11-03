@@ -9,7 +9,7 @@ import { useInstall } from "./InstallApp";
 const EXTRA = [
   ["users", "Study buddies", "Buddies", "/buddies", "var(--grape)"],
   ["trophy", "Leaderboard", "Ranks", "/leaderboard", "var(--gold-d)"],
-  ["gear", "Settings", "Settings", "/me/settings", "var(--muted)"],
+  ["gear", "Settings", "Settings", "/me#settings", "var(--muted)"],
 ] as const;
 
 // Left-hand navigation on tablets (an icon rail) and computers (a full sidebar). Hidden on phones, which use

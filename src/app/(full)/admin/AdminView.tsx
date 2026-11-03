@@ -55,7 +55,7 @@ export default function AdminView({ data }: { data: AdminData }) {
     ["depts", "Departments", data.depts.length], ["tutors", "Tutors", data.tutors.length], ["reports", "Reports", data.reports.length]];
   return (
     <main className="pgf flex flex-col gap-4">
-      <PageHead title="Admin" back="/me/settings" />
+      <PageHead title="Admin" back="/me/settings/study" />
       <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", paddingBottom: 2 }}>
         {tabs.map(([t, l, n]) => <button key={t} className={`chip${tab === t ? " on" : ""}`} onClick={() => setTab(t)}>{l}{n ? ` (${n})` : ""}</button>)}
       </div>

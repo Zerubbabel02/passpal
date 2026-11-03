@@ -48,7 +48,7 @@ export default function Appearance() {
 
   return (
     <main className="pgf flex flex-col gap-4">
-      <PageHead title="Appearance" back="/me/settings" />
+      <PageHead title="Look and feel" back="/me" />
       <div>
         <p className="h3" style={{ marginBottom: 10 }}>Theme</p>
         <div className="grid grid-cols-3 gap-3">

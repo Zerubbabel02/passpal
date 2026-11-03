@@ -100,7 +100,7 @@ export default function Security() {
 
   return (
     <main className="pgf flex flex-col gap-4">
-      <PageHead title="Sign-in & security" back="/me/settings" />
+      <PageHead title="Sign-in & security" back="/me/settings/account" />
 
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>
         <button className="lrow" onClick={toggleKeep} role="switch" aria-checked={keep}>

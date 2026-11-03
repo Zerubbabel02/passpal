@@ -9,6 +9,7 @@ export type Profile = {
   daily_goal_minutes: number | null; streak_count: number | null; streak_best: number | null; last_practiced_date: string | null;
   xp: number | null; theme: string | null; accent: string | null; kiki_tone: string | null;
   greetings_on: boolean | null; sound_on: boolean | null; reminder_on: boolean | null;
+  show_on_leaderboard: boolean | null; share_online: boolean | null; notify_challenges: boolean | null; notify_buddies: boolean | null;
 };
 
 // The signed-in student and their profile. Cached so a page and its layout share one lookup per request.

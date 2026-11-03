@@ -6,10 +6,11 @@ import { liveStreak, lagosHour } from "@/lib/time";
 import { Avatar } from "@/components/Kiki";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import Badges from "./Badges";
+import MeSettings from "./MeSettings";
 import { myRoles, roleName } from "@/lib/classRep";
 import { levelLabel } from "@/lib/levels";
 
-// Profile (blueprint p.20): photo, name, stats, badges, then courses, buddies and settings.
+// Profile (blueprint p.20): photo, name, stats and badges, then MeSettings (Needs attention, My study, settings, Sign out).
 export default async function Me() {
   const { supabase, user, profile: p } = await getMe();
   const [attempts, essays, buddies, courses, roles] = await Promise.all([
@@ -42,11 +43,6 @@ export default async function Me() {
       <div className="mehead" style={{ height: 150, position: "relative", overflow: "hidden", background: "linear-gradient(140deg, var(--p), color-mix(in srgb, var(--p) 55%, var(--sky)))",
         padding: "calc(env(safe-area-inset-top,0px) + 14px) 20px 0" }}>
         <div style={{ position: "absolute", right: -40, top: -30, width: 170, height: 170, borderRadius: "50%", background: "rgba(255,255,255,.12)" }} />
-        <div className="flex justify-end" style={{ position: "relative" }}>
-          <Link href="/me/settings" className="ib" aria-label="Settings" style={{ width: 42, height: 42, background: "rgba(255,255,255,.2)", borderColor: "rgba(255,255,255,.35)", color: "#fff" }}>
-            <Icon name="gear" size={21} />
-          </Link>
-        </div>
       </div>
       <div style={{ padding: "0 20px" }}>
         <div className="flex items-end justify-between" style={{ marginTop: -52 }}>
@@ -75,27 +71,11 @@ export default async function Me() {
 
         <Badges badges={badges} />
 
-        <Link href="/me/courses" className="card flex items-center gap-3" style={{ marginTop: 16, padding: "12px 14px" }}>
-          <div className="ico-t f" style={{ background: "var(--p)", color: "var(--onp)", fontWeight: 700, fontSize: 13 }}>{stats[0] ? (stats[0].code.match(/\d+/)?.[0] ?? "").slice(0, 3) || "CS" : <Icon name="book" size={20} />}</div>
-          <div style={{ flex: 1 }}>
-            <p className="h3" style={{ fontSize: 16 }}>My courses</p>
-            <p className="xs mu">{stats.length ? `${stats.length} course${stats.length === 1 ? "" : "s"}, ${avg}% average readiness` : "Add the courses you're taking"}</p>
-          </div>
-          <Icon name="chev" size={18} sw={3} className="fa" />
-        </Link>
-
-        <div className="card" style={{ marginTop: 12, padding: 0, overflow: "hidden" }}>
-          {[["/leaderboard", "trophy", "Leaderboard", "var(--gold-d)"], ["/buddies", "users", "Study buddies", "var(--grape)"], ["/tutors/sessions", "calendar", "Tutor sessions", "var(--gold-d)"],
-            ["/me/appearance", "palette", "Appearance", "var(--sky)"], ["/me/settings", "gear", "Settings", "var(--muted)"]].map(([href, ic, label, col], i) => (
-            <div key={href}>
-              {i > 0 && <div className="sep" />}
-              <Link href={href} className="lrow">
-                <span className="ico-t" style={{ width: 38, height: 38, borderRadius: 12, background: `color-mix(in srgb, ${col} 15%, var(--card))`, color: col, boxShadow: "none" }}><Icon name={ic} size={19} /></span>
-                <span className="b8" style={{ flex: 1 }}>{label}</span><Icon name="chev" size={18} sw={3} className="fa" />
-              </Link>
-            </div>
-          ))}
-        </div>
+        <MeSettings goal={p.daily_goal_minutes} rep={roles[0] ? `${roleName(roles[0])} · ${levelLabel(roles[0].level)}` : ""} email={p.email ?? ""}
+          courses={stats.length ? `${stats.length} · ${avg}% ready` : "Add yours"} buddies={buddies.count ?? 0}
+          alerts={[p.notify_challenges, p.notify_buddies, p.reminder_on].filter((x) => x ?? true).length}
+          lb={p.show_on_leaderboard ?? true} online={p.share_online ?? true} tone={p.kiki_tone || "chill"}
+          greetings={p.greetings_on ?? true} sound={!!p.sound_on} theme={p.theme || "auto"} accent={p.accent || "green"} />
       </div>
     </main>
   );

@@ -91,19 +91,19 @@ export default function ClassRep() {
   const pending = apps?.find((a) => a.status === "pending");
   const lastNo = apps?.[0]?.status === "rejected" ? apps[0] : null;
   if (roles === null || !me) return (
-    <main className="pgf flex flex-col gap-4"><PageHead title="Class rep" back="/me/settings" /><div className="shim" style={{ height: 220, borderRadius: 22 }} /></main>
+    <main className="pgf flex flex-col gap-4"><PageHead title="Class rep" back="/me/settings/study" /><div className="shim" style={{ height: 220, borderRadius: 22 }} /></main>
   );
   // Approved: the class rep dashboard instead of the application form.
   if (roles.length) return (
     <main className="pgf flex flex-col gap-6">
-      <PageHead title="Class rep" back="/me/settings" />
+      <PageHead title="Class rep" back="/me/settings/study" />
       {roles.map((r) => <RepDashboard key={r.id} role={r} me={me.id} />)}
       <p className="xs mu b7 text-center">Your powers end on {untilLabel(roles[0].ends_at)}. For a new session, apply again here when it ends.</p>
     </main>
   );
   return (
     <main className="pgf flex flex-col gap-4">
-      <PageHead title="Class rep" back="/me/settings" />
+      <PageHead title="Class rep" back="/me/settings/study" />
       {pending ? (
         <div className="card flex flex-col gap-2" style={{ padding: 16 }}>
           <span className="tag y" style={{ alignSelf: "flex-start" }}>Waiting for review</span>

@@ -156,7 +156,7 @@ export default function Leaderboard() {
           {mine && mine.xp === 0 && <p className="xs mu text-center" style={{ marginTop: 10 }}>You haven&apos;t earned XP this week yet. One quiz puts you on the board.</p>}
         </>
       )}
-      {me?.hidden && <p className="xs mu text-center" style={{ marginTop: 14 }}>You&apos;re hidden from other students&apos; boards. Change this in <Link href="/me/settings" style={{ color: "var(--p)" }}>Settings</Link>.</p>}
+      {me?.hidden && <p className="xs mu text-center" style={{ marginTop: 14 }}>You&apos;re hidden from other students&apos; boards. Change this in <Link href="/me/settings/privacy" style={{ color: "var(--p)" }}>Privacy settings</Link>.</p>}
     </main>
   );
 }

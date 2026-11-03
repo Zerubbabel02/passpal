@@ -280,7 +280,7 @@ export default function HomeView(p: Props) {
               <span className="hm-nt-t"><span className="h3">Kiki says</span><span className="xs mu b7">Want a smaller goal?</span></span>
               <span className="hm-mini">
                 <button onClick={() => { try { localStorage.setItem("pp-goal-offer", weekKey(new Date())); } catch {} setNoOffer(true); }}>Keep it</button>
-                <Link href="/me/settings?goal=1" className="on">Change</Link>
+                <Link href="/me/settings/study?goal=1" className="on">Change</Link>
               </span>
             </div>
           )}

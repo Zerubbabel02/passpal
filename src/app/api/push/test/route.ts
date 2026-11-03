@@ -8,7 +8,7 @@ export async function POST() {
   if (!user) return NOT_SIGNED_IN();
   const sent = await pushTo([user.id], {
     kind: "test", title: "Kiki here! 🦜", body: "Notifications work. I'll tell you about challenges, buddies and your streak.",
-    url: "/me/settings", tag: "test",
+    url: "/me/settings/notifications", tag: "test",
   }, { ttl: 300, urgency: "high" });
   if (!sent) return fail("No phone got it. Turn notifications on first, then try again.", 404);
   return NextResponse.json({ ok: true, sent });
