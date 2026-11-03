@@ -1,24 +1,39 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar, Kiki, KikiFace } from "@/components/Kiki";
+import { BigFire, Fire, FireDefs } from "@/components/Fire";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import { bucket, ymd } from "@/lib/greetings";
-import { courseColor } from "@/lib/courses";
+import { shortCode } from "@/lib/courses";
 import PasskeyTip from "./PasskeyTip";
 import ChallengeTip from "./ChallengeTip";
 import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
 import { formatMins } from "@/lib/goals";
 import { flushStudy, pendingToday } from "@/lib/studyTime";
+import { createClient, localUser } from "@/lib/supabase/client";
+import { homeSignals, type HomeSignals } from "@/lib/homeSignals";
 
 type Props = {
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; pending: number; asks: number; unread: number; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; signals: HomeSignals; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
   days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
 };
 // Changes every Monday, so a dismissed offer can come back next week.
 const weekKey = (d: Date) => ymd(new Date(d.getTime() - ((d.getDay() + 6) % 7) * 86400000));
 const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
+const TONES = [["var(--p)", "var(--pd)", "var(--onp)"], ["var(--sky)", "var(--sky-d)", "var(--onc)"], ["var(--grape)", "var(--grape-d)", "var(--onc)"], ["var(--gold)", "var(--gold-d)", "var(--ink-on-gold)"], ["var(--tail)", "var(--tail-d)", "var(--onc)"]];
+const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x * t + b[i] * (1 - t)));
+
+// The phone's clock and battery strip takes the colour of the glass behind the greeting: the panel's top colour with the glass's tint over it.
+function paintStatusBar() {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  const pd = getComputedStyle(document.documentElement).getPropertyValue("--pd").trim();
+  if (!meta || !/^#[0-9a-f]{6}$/i.test(pd)) return;
+  const c = mix([255, 255, 255], mix(hex(pd), [3, 20, 12], 0.38), 0.17);
+  meta.setAttribute("content", `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`);
+}
 
 export default function HomeView(p: Props) {
   // Dates depend on the phone's clock, so they are worked out in the browser after the first render.
@@ -26,25 +41,104 @@ export default function HomeView(p: Props) {
   const [yesterday, setYesterday] = useState("");
   const [hi, setHi] = useState("Hello");
   const [resume, setResume] = useState<{ href: string; label: string } | null>(null);
-  // A new class rep sees this card until they open their class rep page once.
+  // A new class rep sees this card until they open their class rep page or dismiss it.
   const [repNew, setRepNew] = useState(false);
+  // Pick your school comes back a week after it's dismissed, because the class and courses depend on it.
+  const [noSchoolTip, setNoSchoolTip] = useState(true);
   // Study time still on its way from this phone, and whether the smaller-goal offer was dismissed this week.
   const [unsent, setUnsent] = useState(0);
   const [noOffer, setNoOffer] = useState(true);
+  // The right-hand box and the buddies count. Tab links can open a saved copy of this page, so they are asked for again from the phone.
+  const [sig, setSig] = useState(p.signals);
+  const [check, setCheck] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
+  const notices = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-    const n = new Date();
-    setToday(ymd(n));
+    const dates = () => {
+      const n = new Date();
+      setToday(ymd(n));
+      setYesterday(ymd(new Date(n.getTime() - 86400000)));
+      setHi(HI[bucket(n.getHours())]);
+      try { setNoOffer(localStorage.getItem("pp-goal-offer") === weekKey(n)); setNoSchoolTip(localStorage.getItem("pp-school-tip") === weekKey(n)); } catch {}
+    };
+    dates();
     setUnsent(pendingToday());
     flushStudy();
-    try { setNoOffer(localStorage.getItem("pp-goal-offer") === weekKey(n)); } catch {}
-    setYesterday(ymd(new Date(n.getTime() - 86400000)));
-    setHi(HI[bucket(n.getHours())]);
     try { const r = JSON.parse(localStorage.getItem("pp-resume") || "null"); if (r?.href) setResume(r); } catch {}
     try { if (p.rep && !localStorage.getItem(`pp-rep-seen-${p.rep.id}`)) setRepNew(true); } catch {}
+
+    // Checks when Home opens and whenever someone comes back. A failed check leaves the screen as it is. Not router.refresh():
+    // when that fails on a weak signal, Next moves the whole browser to a new page, which lands on the offline screen.
+    const sb = createClient();
+    let latest = 0, lastAt = 0;
+    const ask = async () => {
+      const mine = ++latest;
+      try {
+        const me = await localUser(sb);
+        const s = me && await homeSignals(sb, me.id);
+        if (s && mine === latest) setSig(s);
+      } catch {}
+    };
+    const back = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastAt < 1500) return; // Coming back fires several of these at once.
+      lastAt = Date.now();
+      dates();
+      setCheck((c) => c + 1);
+      ask();
+    };
+    const restored = (e: PageTransitionEvent) => { if (e.persisted) back(); };
+    ask();
+    document.addEventListener("visibilitychange", back);
+    addEventListener("focus", back);
+    addEventListener("pageshow", restored);
+    return () => {
+      latest = -1;
+      document.removeEventListener("visibilitychange", back);
+      removeEventListener("focus", back);
+      removeEventListener("pageshow", restored);
+    };
   }, []);
 
+  // Notices load one by one, and the swipe row would stay on whichever came first. Always start from the first one.
+  useEffect(() => {
+    const row = notices.current;
+    if (!row) return;
+    const watch = new MutationObserver(() => { row.scrollLeft = 0; });
+    watch.observe(row, { childList: true });
+    return () => watch.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!matchMedia("(max-width: 767px)").matches) return;
+    const h = document.documentElement;
+    paintStatusBar();
+    const watch = new MutationObserver(paintStatusBar);
+    watch.observe(h, { attributes: true, attributeFilter: ["data-theme", "data-accent"] });
+    return () => {
+      watch.disconnect();
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", h.dataset.theme === "dark" ? "#0D151B" : "#F2F5F8");
+    };
+  }, []);
+
+  // Flames only move while they're on screen, and never with reduce-motion.
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const still = document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const run = (on: boolean) => {
+      el.classList.toggle("hm-off", !on);
+      el.querySelectorAll<SVGSVGElement>("svg.hm-fl").forEach((s) => { if (on) s.unpauseAnimations(); else s.pauseAnimations(); });
+    };
+    if (still || !("IntersectionObserver" in window)) { run(!still); return; }
+    const io = new IntersectionObserver(([e]) => run(e.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, [today, p.last, p.days]);
+
   const alive = !!today && (p.last === today || p.last === yesterday);
-  const streak = alive ? p.streak : 0;
+  // Before the phone's date is known, trust the saved streak, so nobody sees "first flame" for a moment.
+  const streak = alive || !today ? p.streak : 0;
   const dayTotal = (d: string) => (p.days.find((x) => x.day === d)?.seconds ?? 0) + p.study.filter((x) => x.day === d).reduce((n, x) => n + x.seconds, 0);
   const secs = dayTotal(today) + unsent;
   const mins = Math.floor(secs / 60);
@@ -66,182 +160,190 @@ export default function HomeView(p: Props) {
   const usedLongEnough = !!today && [...p.days, ...p.study].some((d) => d.day <= lastWeek[6]);
   const offerSmaller = !noOffer && p.goal >= 50 && usedLongEnough && lastWeek.reduce((n, d) => n + dayTotal(d), 0) < 7 * p.goal * 60 * 0.25;
 
-  const tiles: [string, string, string, string, string][] = [
-    ["/practice/generate", "target", "Make a quiz", "Your notes or any topic", "var(--p)"],
-    ["/practice/essay", "pencil", "Essay marking", "Kiki grades you", "var(--grape)"],
-    ["/library?tab=school", "book", "Past questions", "From your class rep", "var(--sky)"],
-    ["/tutors", "user", "Find a tutor", "Book a session", "var(--gold)"],
+  const examIn = (exam: string | null) => {
+    if (!exam || !today) return "";
+    const n = Math.round((new Date(exam.slice(0, 10) + "T12:00:00").getTime() - new Date(today + "T12:00:00").getTime()) / 86400000);
+    return n < 0 ? "" : n === 0 ? " · Exam today" : n === 1 ? " · Exam tomorrow" : ` · Exam in ${n} days`;
+  };
+
+  const tiles: [string, string, string, string, string, string][] = [
+    ["/practice/generate", "target", "Make a quiz", "Notes or a topic", "var(--p)", "var(--onp)"],
+    ["/practice/essay", "pencil", "Essay marking", "Kiki grades you", "var(--grape)", "var(--onc)"],
+    ["/library?tab=school", "book", "Past questions", "By your class rep", "var(--sky)", "var(--onc)"],
+    ["/tutors", "user", "Find a tutor", "Book a session", "var(--gold)", "var(--ink-on-gold)"],
   ];
 
+  // One thing at a time: students waiting, then a new tutor message, then the Leaderboard.
+  const right = sig.asks > 0
+    ? { href: "/tutors/sessions", c: "var(--gold)", ink: "var(--ink-on-gold)", icon: "calendar", badge: sig.asks,
+        t: sig.asks === 1 ? "A student is waiting for you" : `${sig.asks} students are waiting for you`,
+        s: `Reply in the chat, or decline ${sig.asks === 1 ? "their request" : "their requests"}.` }
+    : sig.unread > 0
+    ? { href: "/tutors/sessions", c: "var(--p)", ink: "var(--onp)", icon: "send", badge: 0,
+        t: sig.unread === 1 ? "New message in a tutor chat" : `New messages in ${sig.unread} tutor chats`,
+        s: "Open My sessions to reply." }
+    : { href: "/leaderboard", c: "var(--sky)", ink: "var(--onc)", icon: "trophy", badge: 0, t: "Leaderboard", s: "See who's on top this week" };
+
   return (
-    <main className="pg">
-      <div className="flex items-center justify-between" style={{ gap: 8 }}>
-        <Link href="/me" className="flex items-center gap-3" style={{ minWidth: 0 }}>
-          {p.avatar ? <Avatar url={p.avatar} name={p.name} size={46} /> : <KikiFace size={46} ring="var(--p)" />}
-          <div style={{ minWidth: 0 }}>
-            <p className="xs mu b8">{hi}</p>
-            <p className="h2" style={{ fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</p>
-          </div>
-        </Link>
-        <div className="flex gap-2">
-          <Link href="/me" className="pill" aria-label={`${streak} day streak`}><Flame muted={!streak} />{streak}</Link>
-          <Link href="/leaderboard" className="pill" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt />{p.xp}</Link>
-        </div>
-      </div>
-
-      {/* Daily goal and this week: stacked on phones, side by side on wide screens. */}
-      <div className="grid gap-[14px] lg:grid-cols-2" style={{ marginTop: 14 }}>
-      <div style={{ borderRadius: 28, background: "linear-gradient(160deg, var(--p), var(--pd))", color: "var(--onp)",
-        padding: "18px 18px 16px", position: "relative", overflow: "hidden", boxShadow: "0 5px 0 color-mix(in srgb, var(--pd) 70%, #000)" }}>
-        <div style={{ position: "absolute", right: -16, bottom: -6 }}><Kiki mood={pct >= 100 ? "cheer" : "wave"} size={128} /></div>
-        <p className="xs b9" style={{ opacity: 0.85 }}>Daily goal</p>
-        <p className="f" style={{ fontSize: 32, fontWeight: 700, lineHeight: 1.05, marginTop: 2 }}>
-          {pct >= 100 ? "Goal smashed!" : mins < 60 && p.goal < 60 ? `${mins} of ${p.goal} min` : `${formatMins(mins)} of ${formatMins(p.goal)}`}
-        </p>
-        <div className="bar" style={{ width: 170, marginTop: 12, background: "rgba(0,0,0,.18)" }}><i style={{ width: `${pct}%`, background: "#fff" }} /></div>
-        <Link href={resume?.href || "/practice/generate"} className="btn white sm2" style={{ width: 150, marginTop: 14, marginBottom: 2 }}>
-          {resume ? "Resume quiz" : mins > 0 ? "Keep going" : "Start practising"}
-        </Link>
-      </div>
-
-      <Link href="/study" className="card flat flex items-center gap-3" style={{ marginTop: 10, padding: "10px 14px" }}>
-        <span className="ico-t" style={{ width: 36, height: 36, borderRadius: 12, background: "var(--sky)", color: "#fff" }}><Icon name="clock" size={18} /></span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span className="sm b9" style={{ display: "block" }}>Study timer</span>
-          <span className="xs mu b7">Paper notes and textbooks count too</span>
-        </span>
-        <Icon name="chev" size={18} className="fa" />
-      </Link>
-      {offerSmaller && (
-        <div className="card flex items-center gap-3" style={{ marginTop: 10, padding: "10px 14px" }}>
-          <p className="xs b8" style={{ flex: 1 }}>Kiki says: {formatMins(p.goal)} a day has been a stretch this week. Want a smaller goal for now?</p>
-          <button className="xs b8 mu" onClick={() => { try { localStorage.setItem("pp-goal-offer", weekKey(new Date())); } catch {} setNoOffer(true); }}>Keep it</button>
-          <Link href="/me/settings?goal=1" className="chip on" style={{ height: 34 }}>Change</Link>
-        </div>
-      )}
-
-      <div className="card" style={{ padding: "12px 14px 14px", borderRadius: 24 }}>
-        <div className="flex items-center justify-between" style={{ marginBottom: 10 }}>
-          <p className="h3" style={{ fontSize: 16 }}>This week</p>
-          <p className="xs mu b8">{weekDone ? `${weekDone} day${weekDone === 1 ? "" : "s"} strong` : "Start your week"}</p>
-        </div>
-        <div className="flex justify-between">
-          {week.map((d) => {
-            const ok = done.has(d), isT = d === today;
-            const letter = "SMTWTFS"[new Date(d + "T12:00:00").getDay()];
-            // Gold tick = practised. Today, not yet practised = an empty dashed ring (nothing lit yet).
-            return (
-              <div key={d} className="flex flex-col items-center gap-1">
-                <span className="xs b8" style={{ color: isT ? "var(--p)" : "var(--muted)" }}>{letter}</span>
-                <div className="av" aria-label={`${letter}: ${ok ? "practised" : isT ? "today, not practised yet" : "not practised"}`}
-                  style={{ width: 34, height: 34, color: "#fff",
-                    background: ok ? "linear-gradient(180deg,#FFC83D,#FF9F1C)" : isT ? "transparent" : "var(--track)",
-                    border: isT ? `2.5px ${ok ? "solid" : "dashed"} var(--p)` : undefined, boxShadow: ok ? "inset 0 -3px 0 rgba(0,0,0,.12)" : undefined }}>
-                  {ok ? <Icon name="check" size={18} sw={3.2} /> : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        {today && !done.has(today) && (
-          <p className="xs mu b7" style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 6 }}>
-            <Flame size={15} muted />
-            {streak ? `Finish a quiz, an essay or 3 questions with Kiki today to keep your ${streak} day streak.` : "Finish a quiz, an essay or 3 questions with Kiki to start your streak."}
-          </p>
-        )}
-      </div>
-      </div>
-
-      {repNew && p.rep && (
-        <Link href="/me/class-rep" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))",
-          background: "linear-gradient(135deg, color-mix(in srgb, var(--p) 16%, var(--card)), var(--card) 70%)" }}>
-          <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="shield" size={20} /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="h3" style={{ display: "block" }}>{p.rep.title}</span>
-            <span className="xs mu b7">{p.rep.sub}. See what you can do.</span>
-          </span>
-          <Icon name="chev" size={18} className="fa" />
-        </Link>
-      )}
-      {/* Tutors see waiting requests here too, because most haven't turned on phone notifications. */}
-      {p.asks === 0 && p.unread > 0 && (
-        <Link href="/tutors/sessions" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))" }}>
-          <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="send" size={20} /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="h3" style={{ display: "block" }}>{p.unread === 1 ? "New message in a tutor chat" : `New messages in ${p.unread} tutor chats`}</span>
-            <span className="xs mu b7">Open My sessions to reply.</span>
-          </span>
-          <Icon name="chev" size={18} sw={3} className="fa" />
-        </Link>
-      )}
-      {p.asks > 0 && (
-        <Link href="/tutors/sessions" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--gold) 55%, var(--cb))",
-          background: "linear-gradient(135deg, color-mix(in srgb, var(--gold) 18%, var(--card)), var(--card) 70%)" }}>
-          <span className="ico-t" style={{ background: "var(--gold)", color: "var(--ink-on-gold)" }}><Icon name="calendar" size={20} /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="h3" style={{ display: "block" }}>{p.asks === 1 ? "A student is waiting for you" : `${p.asks} students are waiting for you`}</span>
-            <span className="xs mu b7">Reply in the chat, or decline {p.asks === 1 ? "their request" : "their requests"}.</span>
-          </span>
-          <span className="av b9 xs" style={{ width: 24, height: 24, background: "var(--tail)", color: "#fff" }}>{p.asks}</span>
-          <Icon name="chev" size={18} sw={3} className="fa" />
-        </Link>
-      )}
-      {/* Students who signed up before the school list (or skipped it) pick their school once. */}
-      {p.needSchool && (
-        <Link href="/me/edit?pick=school" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--sky) 40%, var(--cb))" }}>
-          <span className="ico-t" style={{ background: "var(--sky)", color: "#fff" }}><Icon name="grad" size={20} /></span>
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <span className="h3" style={{ display: "block" }}>Pick your school</span>
-            <span className="xs mu b7">Choose it from the list once, so your class and courses match.</span>
-          </span>
-          <Icon name="chev" size={18} className="fa" />
-        </Link>
-      )}
-      <InstallTip />
-      <NotifyTip />
-      <ChallengeTip />
-      <PasskeyTip />
-
-      <Link href="/buddies" className="card flex items-center gap-3" style={{ marginTop: 14, padding: "12px 14px" }}>
-        <div className="ico-t" style={{ background: "var(--grape)", color: "#fff" }}><Icon name="users" size={22} /></div>
-        <div style={{ flex: 1 }}>
-          <p className="h3" style={{ fontSize: 16 }}>Study buddies</p>
-          <p className="xs mu">{p.pending ? "Someone wants to study with you" : "Keep each other's streaks alive"}</p>
-        </div>
-        {p.pending > 0 && <span className="av b9 xs" style={{ width: 24, height: 24, background: "var(--tail)", color: "#fff" }}>{p.pending}</span>}
-        <Icon name="chev" size={18} sw={3} className="fa" />
-      </Link>
-
-      <h2 className="h2" style={{ margin: "18px 0 10px" }}>Practice</h2>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {tiles.map(([href, ic, t, s, col]) => (
-          <Link key={t} href={href} className="card" style={{ padding: 14, minHeight: 112 }}>
-            <div className="ico-t" style={{ background: col, color: col === "var(--gold)" ? "var(--ink-on-gold)" : "#fff" }}><Icon name={ic} size={22} /></div>
-            <p className="h3" style={{ marginTop: 12 }}>{t}</p>
-            <p className="xs mu" style={{ marginTop: 2 }}>{s}</p>
+    <main className="hm">
+      <FireDefs />
+      <div className="hm-camp" ref={panel}>
+        <div className="hm-hd">
+          <Link href="/me" className="hm-who">
+            {p.avatar ? <Avatar url={p.avatar} name={p.name} size={46} /> : <KikiFace size={46} ring="#fff" />}
+            <span style={{ minWidth: 0 }}>
+              <span className="xs b8" style={{ display: "block", opacity: 0.85 }}>{hi}</span>
+              <span className="h2" style={{ display: "block", fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
+            </span>
           </Link>
-        ))}
+          <Link href="/leaderboard" className="pill hm-xp" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt size={21} color="#7CC4FF" />{p.xp.toLocaleString("en-US")}</Link>
+        </div>
+
+        {/* Daily goal and this week: stacked on phones, side by side on wide screens. */}
+        <div className="hm-panes">
+          <div className="hm-m">
+            <div style={{ minWidth: 0 }}>
+              {streak > 0 ? (
+                <Link href="/me" className="hm-s" aria-label={`${streak} day streak`}>
+                  <BigFire size={56} />
+                  <span><span className="f hm-n">{streak}</span><span className="xs b8" style={{ display: "block", opacity: 0.85 }}>day streak</span></span>
+                </Link>
+              ) : (
+                <Link href="/me" className="hm-s" style={{ minHeight: 56 }}>
+                  <Flame size={56} muted />
+                  <span className="f hm-first">Light your first flame today</span>
+                </Link>
+              )}
+              <p className="xs b9" style={{ marginTop: 7, opacity: 0.85 }}>Daily goal</p>
+              <p className="f hm-g">{pct >= 100 ? "Goal smashed!" : mins < 60 && p.goal < 60 ? `${mins} of ${p.goal} min` : `${formatMins(mins)} of ${formatMins(p.goal)}`}</p>
+              <div className="bar" style={{ height: 12, marginTop: 6, background: "rgba(255,255,255,.18)" }}><i style={{ width: `${pct}%`, background: "#FFC83D" }} /></div>
+              <Link href={resume?.href || "/practice/generate"} className="btn white hm-go">
+                {resume ? "Resume quiz" : mins > 0 ? "Keep going" : "Start practising"}
+              </Link>
+            </div>
+            <div className="hm-r">
+              <Link href="/study" className="hm-timer"><Icon name="clock" size={16} sw={2.6} />Study timer</Link>
+              <Kiki mood={pct >= 100 ? "cheer" : streak ? "streak" : "wave"} size={146} className="hm-kiki" />
+            </div>
+          </div>
+
+          <div className="hm-w">
+            <div className="flex items-center justify-between">
+              <p className="h3" style={{ fontSize: 15 }}>This week</p>
+              <p className="xs b8" style={{ opacity: 0.85 }}>{weekDone ? `${weekDone} day${weekDone === 1 ? "" : "s"} strong` : "Start your week"}</p>
+            </div>
+            <div className="hm-wk">
+              {week.map((d, i) => {
+                const ok = done.has(d), isT = d === today;
+                const letter = "SMTWTFS"[new Date(d + "T12:00:00").getDay()];
+                // A moving flame = practised. Today, not yet practised = an unlit flame in a dashed ring.
+                return (
+                  <div key={d} className={`hm-dy${isT ? " now" : ""}`}>
+                    <span>{letter}</span>
+                    <i className={`hm-o ${ok ? "lit" : isT ? "due" : "off"}`} aria-label={`${letter}: ${ok ? "practised" : isT ? "today, not practised yet" : "not practised"}`}>
+                      {ok ? <Fire size={26} n={i} /> : isT ? <Flame size={19} muted /> : null}
+                    </i>
+                  </div>
+                );
+              })}
+            </div>
+            {today && !done.has(today) && (
+              <p className="xs b7" style={{ marginTop: 7, lineHeight: 1.3, opacity: 0.85 }}>
+                {streak ? `Finish a quiz, an essay or 3 questions with Kiki today to keep your ${streak} day streak.` : "Finish a quiz, an essay or 3 questions with Kiki to start your streak."}
+              </p>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="flex items-baseline justify-between" style={{ margin: "18px 0 10px" }}>
-        <h2 className="h2">Your courses</h2>
-        <Link href="/me/courses" className="sm b9" style={{ color: "var(--p)" }}>See all</Link>
-      </div>
-      {p.courses.length === 0 ? (
-        <Link href="/me/courses" className="card flat flex items-center gap-3" style={{ padding: 14, borderStyle: "dashed" }}>
-          <Icon name="plus" size={20} sw={3} className="mu" /><p className="mu sm b8">Add your courses so Kiki and your quizzes match your class</p>
-        </Link>
-      ) : (
-        <div className="flex gap-3 noscroll bleed md:flex-wrap" style={{ overflowX: "auto", paddingBottom: 6 }}>
-          {p.courses.map((c, i) => (
-            <Link key={c.id} href={`/me/courses/${c.id}`} className="card" style={{ width: 128, flex: "none", padding: 12 }}>
-              <p className="xs b8 mu">{c.code}</p>
-              <p className="f" style={{ fontSize: 26, fontWeight: 700, marginTop: 2 }}>{c.pct}%</p>
-              <div className="bar thin" style={{ marginTop: 8 }}><i style={{ width: `${c.pct}%`, background: courseColor(i) }} /></div>
+      <div className="hm-body">
+        <div className="hm-two">
+          <Link href="/buddies" className="card hm-bx">
+            <span className="hm-bx-t"><span className="ico-t" style={{ background: "var(--grape)", color: "var(--onc)" }}><Icon name="users" size={20} /></span><span className="h3">Study buddies</span></span>
+            {sig.pending > 0 && <span className="hm-bdg">{sig.pending}</span>}
+            <span className="xs mu">{sig.pending ? "Someone wants to study with you" : "Keep each other's streaks alive"}</span>
+          </Link>
+          {/* Tutors see waiting requests here too, because most haven't turned on phone notifications. */}
+          <Link href={right.href} className="card hm-bx hm-tint" style={{ ["--c" as string]: right.c }}>
+            <span className="hm-bx-t"><span className="ico-t" style={{ background: right.c, color: right.ink }}><Icon name={right.icon} size={20} /></span><span className="h3">{right.t}</span></span>
+            {right.badge > 0 && <span className="hm-bdg">{right.badge}</span>}
+            <span className="xs mu">{right.s}</span>
+          </Link>
+        </div>
+
+        {/* The notices share one swipe row, and the row goes away when there are none. */}
+        <div className="hm-ns noscroll" ref={notices}>
+          <ChallengeTip check={check} />
+          {offerSmaller && (
+            <div className="card hm-nt" style={{ ["--c" as string]: "var(--p)" }}>
+              <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="target" size={19} /></span>
+              <span className="hm-nt-t"><span className="h3">Kiki says</span><span className="xs mu b7">Want a smaller goal?</span></span>
+              <span className="hm-mini">
+                <button onClick={() => { try { localStorage.setItem("pp-goal-offer", weekKey(new Date())); } catch {} setNoOffer(true); }}>Keep it</button>
+                <Link href="/me/settings?goal=1" className="on">Change</Link>
+              </span>
+            </div>
+          )}
+          {repNew && p.rep && (
+            <div className="card hm-nt" style={{ ["--c" as string]: "var(--p)" }}>
+              <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="shield" size={19} /></span>
+              <Link href="/me/class-rep" className="hm-nt-t"><span className="h3">{p.rep.title}</span><span className="xs mu b7">{p.rep.sub}</span></Link>
+              <button className="hm-x fa" aria-label="Not now" onClick={() => { try { localStorage.setItem(`pp-rep-seen-${p.rep!.id}`, "1"); } catch {} setRepNew(false); }}><Icon name="close" size={15} sw={3} /></button>
+            </div>
+          )}
+          {/* Students who signed up before the school list (or skipped it) pick their school once. */}
+          {p.needSchool && !noSchoolTip && (
+            <div className="card hm-nt" style={{ ["--c" as string]: "var(--sky)" }}>
+              <span className="ico-t" style={{ background: "var(--sky)", color: "var(--onc)" }}><Icon name="grad" size={19} /></span>
+              <Link href="/me/edit?pick=school" className="hm-nt-t"><span className="h3">Pick your school</span><span className="xs mu b7">So your class and courses match</span></Link>
+              <button className="hm-x fa" aria-label="Not now" onClick={() => { try { localStorage.setItem("pp-school-tip", weekKey(new Date())); } catch {} setNoSchoolTip(true); }}><Icon name="close" size={15} sw={3} /></button>
+            </div>
+          )}
+          <InstallTip />
+          <NotifyTip />
+          <PasskeyTip />
+        </div>
+
+        <h2 className="h2">Practice</h2>
+        <div className="hm-tiles">
+          {tiles.map(([href, ic, t, s, col, ink]) => (
+            <Link key={t} href={href} className="hm-pc" style={{ ["--c" as string]: col }}>
+              <span className="ico-t" style={{ background: col, color: ink }}><Icon name={ic} size={24} /></span>
+              <span style={{ minWidth: 0 }}>
+                <span className="h3">{t}</span>
+                <span className="xs mu b7">{s}</span>
+              </span>
             </Link>
           ))}
         </div>
-      )}
+
+        <div className="flex items-center justify-between">
+          <h2 className="h2">Your courses</h2>
+          <Link href="/me/courses" className="sm b9" style={{ color: "var(--p)" }}>See all</Link>
+        </div>
+        {p.courses.length === 0 ? (
+          <Link href="/me/courses" className="card flat flex items-center gap-3" style={{ padding: 14, borderStyle: "dashed" }}>
+            <Icon name="plus" size={20} sw={3} className="mu" /><p className="mu sm b8">Add your courses so Kiki and your quizzes match your class</p>
+          </Link>
+        ) : (
+          <div className="card hm-lst">
+            {p.courses.map((c, i) => {
+              const [col, deep, ink] = TONES[i % TONES.length];
+              return (
+                <Link key={c.id} href={`/me/courses/${c.id}`} className="hm-li">
+                  <span className="hm-lb" style={{ background: `linear-gradient(150deg, ${col}, ${deep})`, color: ink }}>{shortCode(c.code)}</span>
+                  <span className="hm-li-m">
+                    <span className="h3">{c.name || c.code}</span>
+                    <span className="xs mu b7">{c.code}{examIn(c.exam)}</span>
+                    <span className="bar thin" style={{ display: "block", height: 9 }}><i style={{ width: `${c.pct}%`, background: col }} /></span>
+                  </span>
+                  <span className="f hm-li-p">{c.pct}%</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </main>
   );
 }

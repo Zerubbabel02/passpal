@@ -21,13 +21,13 @@ export default function PasskeyTip() {
   if (!show) return null;
   const hide = () => { try { localStorage.setItem("pp-pk-tip", "1"); } catch {} setShow(false); };
   return (
-    <div className="card flex items-center gap-3 pop" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--grape) 45%, var(--cb))" }}>
-      <div className="ico-t" style={{ background: "var(--grape)", color: "#fff" }}><Icon name="fingerprint" size={22} /></div>
-      <Link href="/me/security" onClick={hide} style={{ flex: 1 }}>
-        <p className="h3" style={{ fontSize: 15.5 }}>Sign in with a tap next time</p>
-        <p className="xs mu">Add a passkey: your fingerprint or face, no email needed.</p>
+    <div className="card hm-nt" style={{ ["--c" as string]: "var(--grape)" }}>
+      <span className="ico-t" style={{ background: "var(--grape)", color: "#fff" }}><Icon name="fingerprint" size={19} /></span>
+      <Link href="/me/security" onClick={hide} className="hm-nt-t">
+        <span className="h3">Sign in with a tap next time</span>
+        <span className="xs mu b7">Add a passkey: fingerprint or face</span>
       </Link>
-      <button className="fa" onClick={hide} aria-label="Not now"><Icon name="close" size={20} sw={2.8} /></button>
+      <button className="hm-x fa" onClick={hide} aria-label="Not now"><Icon name="close" size={15} sw={3} /></button>
     </div>
   );
 }

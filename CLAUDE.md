@@ -118,6 +118,11 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - My library groups by file: a share of a file you own folds into your card ("Also shared by"), the same file from several buddies is one card; `/api/library/share` doesn't notify someone who already has that file.
 - Session requests: Accept / Decline / Cancel request ask "Are you sure?" first.
 
+## Home (Campfire design, 3 Nov 2026)
+- `HomeView.tsx` with the `.hm-*` classes in `globals.css`; flames are in `components/Fire.tsx` (SMIL, so iPhones animate them; paused off screen and on reduce-motion).
+- The right box shows one thing, with no swiping: students waiting, then an unread tutor chat, then Leaderboard. `lib/homeSignals.ts` is the one query, used by the page and again from the phone when Home opens and when someone comes back. Don't use `router.refresh()` for this: if it fails on a weak signal, Next navigates the whole browser and the student lands on the offline page.
+- While Home is open on a phone, it sets the `theme-color` to match the glass, and puts it back on leaving.
+
 ## Lessons already learned
 - Postgres regular expressions cap `{n,m}` at 255: use `\S{4,}` plus `char_length() <= 300`.
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.

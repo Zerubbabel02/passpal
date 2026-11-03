@@ -63,13 +63,13 @@ export function InstallTip() {
   const hide = () => { try { localStorage.setItem("pp-install-tip", "1"); } catch {} setHidden(true); };
   return (
     <>
-      <div className="card flex items-center gap-3 pop" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))" }}>
-        <div className="ico-t" style={{ background: "var(--p)", color: "#fff" }}><Icon name="phone" size={22} /></div>
-        <button onClick={install} style={{ flex: 1, textAlign: "left" }}>
-          <p className="h3" style={{ fontSize: 15.5 }}>Get the PassPal app</p>
-          <p className="xs mu">Its own icon, full screen, one tap to open. Free, no app store.</p>
+      <div className="card hm-nt" style={{ ["--c" as string]: "var(--p)" }}>
+        <span className="ico-t" style={{ background: "var(--p)", color: "var(--onp)" }}><Icon name="phone" size={19} /></span>
+        <button onClick={install} className="hm-nt-t">
+          <span className="h3">Get the PassPal app</span>
+          <span className="xs mu b7">Free, no app store</span>
         </button>
-        <button className="fa" onClick={hide} aria-label="Not now"><Icon name="close" size={20} sw={2.8} /></button>
+        <button className="hm-x fa" onClick={hide} aria-label="Not now"><Icon name="close" size={15} sw={3} /></button>
       </div>
       {sheet}
     </>

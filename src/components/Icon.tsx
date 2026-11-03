@@ -92,10 +92,10 @@ export function Flame({ size = 22, muted = false }: { size?: number; muted?: boo
   );
 }
 
-export function Bolt({ size = 22 }: { size?: number }) {
+export function Bolt({ size = 22, color = "var(--sky)" }: { size?: number; color?: string }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} style={{ flex: "none" }} aria-hidden>
-      <path d="M13.5 2L4.5 13.6H11l-1.2 8.4 9.2-12H12.6z" fill="var(--sky)" />
+      <path d="M13.5 2L4.5 13.6H11l-1.2 8.4 9.2-12H12.6z" fill={color} />
     </svg>
   );
 }

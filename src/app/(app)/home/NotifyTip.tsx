@@ -16,18 +16,18 @@ export default function NotifyTip() {
   const hide = () => { try { localStorage.setItem("pp-notify-tip", "1"); } catch {} setShow(false); };
   async function turnOn() {
     const s = await enablePush();
-    if (s === "on") { setMsg("Done! You'll hear about challenges, buddies and your streak."); setTimeout(hide, 2500); }
-    else if (s === "blocked") { setMsg("Notifications are blocked. You can allow them later in Settings."); setTimeout(hide, 3500); }
-    else setMsg("Not turned on. You can do it any time in Settings.");
+    if (s === "on") { setMsg("Done! Notifications are on."); setTimeout(hide, 2500); }
+    else if (s === "blocked") { setMsg("Blocked. Allow them in Settings."); setTimeout(hide, 3500); }
+    else setMsg("Not on. Try again in Settings.");
   }
   return (
-    <div className="card flex items-center gap-3 pop" style={{ marginTop: 14, padding: "12px 14px", borderColor: "color-mix(in srgb, var(--tail) 45%, var(--cb))" }}>
-      <div className="ico-t" style={{ background: "var(--tail)", color: "#fff" }}><Icon name="bell" size={22} /></div>
-      <button onClick={turnOn} style={{ flex: 1, textAlign: "left" }}>
-        <p className="h3" style={{ fontSize: 15.5 }}>Never miss a challenge</p>
-        <p className="xs mu">{msg || "Turn on notifications for buddy challenges and streak reminders."}</p>
+    <div className="card hm-nt" style={{ ["--c" as string]: "var(--tail)" }}>
+      <span className="ico-t" style={{ background: "var(--tail)", color: "#fff" }}><Icon name="bell" size={19} /></span>
+      <button onClick={turnOn} className="hm-nt-t">
+        <span className="h3">Never miss a challenge</span>
+        <span className="xs mu b7">{msg || "Turn on notifications"}</span>
       </button>
-      <button className="fa" onClick={hide} aria-label="Not now"><Icon name="close" size={20} sw={2.8} /></button>
+      <button className="hm-x fa" onClick={hide} aria-label="Not now"><Icon name="close" size={15} sw={3} /></button>
     </div>
   );
 }
