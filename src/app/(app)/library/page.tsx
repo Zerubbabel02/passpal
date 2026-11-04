@@ -1,22 +1,26 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
-import { TYPE, VERIFIED, recentSessions } from "@/lib/library";
+import { TYPE, VERIFIED, timeAgo } from "@/lib/library";
 import { loadDepartments, type Department } from "@/lib/schools";
 import type { TeamMember } from "@/lib/classRep";
 import { downloadFile } from "@/lib/files";
 import { FILE_TYPES } from "@/lib/fileRules";
-import { listOffline, offlineKeys, putOffline } from "@/lib/offline";
+import { listOffline, offlineKeys, putOffline, type OfflineItem } from "@/lib/offline";
 import { levelLabel, levelsFor } from "@/lib/levels";
 
+type Origin = "school" | "buddy" | null;
 type Row = {
-  id: string; k?: "h" | "p"; title: string; type: string; code: string | null; at: string; fileMime: string | null;
-  from?: string | null; shareId?: string; year?: string | null; session?: string | null; role?: string | null; hidden?: boolean;
-  fileId?: string | null; froms?: string[]; alsoFrom?: string[]; setId?: string | null; parts?: number; search?: string;
+  id: string; k?: "h" | "p"; title: string; type: string; code: string | null; courseId?: string | null; courseName?: string | null; at: string; fileMime: string | null;
+  from?: string | null; year?: string | null; session?: string | null; role?: string | null; hidden?: boolean;
+  fileId?: string | null; setId?: string | null; parts?: number; partIds?: string[]; search?: string;
+  origin?: Origin; copiedFrom?: string | null; sharedBy?: string | null;
+  mine?: string | null; // a buddy's file: your own saved copy of it
 };
 // "Anto", "Anto and Favour", "Anto and 2 others".
 const names = (l: string[]) => (l.length <= 1 ? l[0] ?? "a buddy" : l.length === 2 ? `${l[0]} and ${l[1]}` : `${l[0]} and ${l.length - 1} others`);
@@ -24,15 +28,24 @@ type Me = { id: string; school: string | null; schoolShort: string | null; dept:
 type Role = { role: string; department_id: string; level: string };
 // Supabase returns a joined row as an object or a one-item list, depending on the relationship.
 const one = <T,>(x: unknown) => ((Array.isArray(x) ? x[0] : x) ?? null) as T | null;
+const KINDS = ["past_question", "handout", "notes"] as const;
+const PLURAL: Record<string, [string, string]> = { past_question: ["past question", "past questions"], handout: ["handout", "handouts"], notes: ["note", "notes"] };
+const TABNAME: Record<string, string> = { past_question: "Past questions", handout: "Handouts", notes: "Notes" };
+// Text colour for each kind (TYPE's colour is for the icon tile).
+const INK: Record<string, string> = { past_question: "var(--sky-d)", handout: "var(--grape-d)", notes: "var(--gold-d)" };
+const WEEK = 7 * 864e5;
+const here = () => (typeof location === "undefined" ? "/library" : location.pathname + location.search);
+const itemHref = (id: string, k: "h" | "p") => `/library/item/${id}?k=${k}&from=${encodeURIComponent(here())}`;
 
-// Library: My library (private: what you uploaded or saved, plus what buddies shared with you) and the
+// Library: My library (private: what you uploaded, saved from the School library, or got from buddies) and the
 // School library (official handouts and past questions for your class, added only by class reps and admins).
-// The same file shows once in My library: shares of a file you already have fold into your own copy ("Also
-// shared by Anto"), and the same file from several buddies is one card ("Shared by Anto and Favour").
+// Both open on short lists: the School library on its courses (tap one for its files by type and year), My library
+// on three sections by where each file came from. Typing in search shows matching files as one plain list.
 // My library works offline: your own items are saved on the phone automatically.
-// Who you are and your list as last shown, kept while the app stays open: coming back shows them at once and fresh data replaces them.
+// Who you are and your lists as last shown, kept while the app stays open: coming back shows them at once and fresh data replaces them.
 let lastMe: Me | null = null;
-let lastList: { uid: string; own: Row[]; parts: Row[]; shared: Row[] } | null = null;
+let lastList: { uid: string; own: Row[]; shared: Row[]; sets: [string, { id: string; title: string; item_type: string }][] } | null = null;
+let lastItems: { key: string; rows: Row[] } | null = null;
 
 export default function Library() {
   const sb = createClient();
@@ -42,10 +55,30 @@ export default function Library() {
   const [offline, setOffline] = useState(false);
   const [saved, setSaved] = useState<Set<string>>(new Set());
   const [pick, setPick] = useState<{ dept: string; level: string } | null>(null);
+  // The open course ("shelf"), kept in the address (?c=) so Back from a file returns to it: a course id in the School
+  // library, a course code in My library.
+  const [shelf, setShelf] = useState<string | null>(null);
+  const pushed = useRef(false);
+
+  // The address is the source of truth for the tab and the open course (opening a course, phone back, the tab bar).
+  const fromUrl = useCallback((s: string) => {
+    const qs = new URLSearchParams(s);
+    setTab(qs.get("tab") === "school" ? "school" : "mine");
+    setShelf(qs.get("c"));
+    if (!qs.get("c")) pushed.current = false;
+  }, []);
+  const nav = useMemo(() => ({
+    open(url: string) { history.pushState(null, "", url); pushed.current = true; scrollTo(0, 0); },
+    // Back to the list: undo our own step if we made one, otherwise (opened from a file's Back) just change the address.
+    close(url: string) { if (pushed.current) { pushed.current = false; history.back(); } else history.replaceState(null, "", url); },
+  }), []);
+  function switchTab(t: "mine" | "school") {
+    if (t === tab) return;
+    history.replaceState(null, "", t === "school" ? "/library?tab=school" : "/library");
+  }
 
   useEffect(() => {
     const qs = new URLSearchParams(location.search);
-    if (qs.get("tab") === "school") setTab("school");
     // A class rep's dashboard links straight to their class (?dept=...&level=...).
     if (qs.get("dept") && /^\d{3}$/.test(qs.get("level") || "")) setPick({ dept: qs.get("dept")!, level: qs.get("level")! });
     offlineKeys().then(setSaved);
@@ -67,70 +100,105 @@ export default function Library() {
     })().catch(() => setOffline(true));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const notice = offline && (
+    <div className="card flat flex items-center gap-2" style={{ marginTop: 12, padding: "10px 12px", borderColor: "var(--gold)" }}>
+      <Icon name="wifi" size={18} style={{ color: "var(--gold-d)" }} />
+      <p className="xs b8" style={{ flex: 1 }}>You&apos;re offline. Showing what&apos;s saved on this device.</p>
+    </div>
+  );
   return (
     <main className="pg">
-      <div className="flex items-center justify-between">
-        <h1 className="h1">Library</h1>
-        {tab === "mine" && (
-          <Link href="/library/new" className="av" aria-label="Add to My library"
-            style={{ width: 44, height: 44, background: "var(--p)", color: "var(--onp)", boxShadow: "0 3px 0 var(--pd)" }}><Icon name="plus" size={24} sw={3} /></Link>
-        )}
-      </div>
-      <div className="seg" style={{ marginTop: 12 }}>
-        <button className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>My library</button>
-        <button className={tab === "school" ? "on" : ""} onClick={() => setTab("school")}>School library</button>
-      </div>
-      {offline && (
-        <div className="card flat flex items-center gap-2" style={{ marginTop: 12, padding: "10px 12px", borderColor: "var(--gold)" }}>
-          <Icon name="wifi" size={18} style={{ color: "var(--gold-d)" }} />
-          <p className="xs b8" style={{ flex: 1 }}>You&apos;re offline. Showing what&apos;s saved on this device.</p>
-        </div>
+      <Suspense fallback={null}><UrlWatch onChange={fromUrl} /></Suspense>
+      {!shelf && (
+        <>
+          <div className="flex items-center justify-between">
+            <h1 className="h1">Library</h1>
+            {tab === "mine" && (
+              <Link href="/library/new" className="av" aria-label="Add to My library"
+                style={{ width: 44, height: 44, background: "var(--p)", color: "var(--onp)", boxShadow: "0 3px 0 var(--pd)" }}><Icon name="plus" size={24} sw={3} /></Link>
+            )}
+          </div>
+          <div className="seg" style={{ marginTop: 12 }}>
+            <button className={tab === "mine" ? "on" : ""} onClick={() => switchTab("mine")}>My library</button>
+            <button className={tab === "school" ? "on" : ""} onClick={() => switchTab("school")}>School library</button>
+          </div>
+          {notice}
+          <div className="relative" style={{ marginTop: 12 }}>
+            <Icon name="search" size={18} className="fa" style={{ position: "absolute", left: 14, top: 17 }} />
+            <input className="inp" style={{ paddingLeft: 40 }} placeholder={tab === "mine" ? "Search your files" : "Search by title, course or year"} value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </>
       )}
-      <div className="relative" style={{ marginTop: 12 }}>
-        <Icon name="search" size={18} className="fa" style={{ position: "absolute", left: 14, top: 17 }} />
-        <input className="inp" style={{ paddingLeft: 40 }} placeholder="Search by title, course or year" value={q} onChange={(e) => setQ(e.target.value)} />
-      </div>
+      {shelf && notice}
       {tab === "mine"
-        ? <MyLibrary me={me} q={q} saved={saved} setSaved={setSaved} offline={offline} setOffline={setOffline} />
-        : <SchoolLibrary me={me} q={q} saved={saved} offline={offline} start={pick} />}
+        ? <MyLibrary me={me} q={q} setSaved={setSaved} offline={offline} setOffline={setOffline} shelf={shelf} nav={nav} />
+        : <SchoolLibrary me={me} q={q} offline={offline} start={pick} shelf={shelf} nav={nav} toMine={() => switchTab("mine")} />}
     </main>
   );
 }
+
+// Tells the page when the address changes (opening a course, phone back, tapping Library in the tab bar). Kept in its
+// own Suspense so the rest of the page is still drawn ahead of time.
+function UrlWatch({ onChange }: { onChange: (s: string) => void }) {
+  const s = useSearchParams().toString();
+  useEffect(() => { onChange(s); }, [s, onChange]);
+  return null;
+}
+type Nav = { open: (url: string) => void; close: (url: string) => void };
 
 // Saves your own items for offline in the background. One run at a time, even when the Library is opened again
 // while it's still going.
 let syncing: Promise<void> | null = null;
 
-function ItemCard({ r, href, saved, extra }: { r: Row; href: string; saved: boolean; extra?: React.ReactNode }) {
-  const [label, tc, col] = TYPE[r.type] ?? TYPE.handout;
-  const pdf = r.fileMime === "application/pdf", photo = !!r.fileMime?.startsWith("image/");
-  const tag = pdf ? "PDF" : r.fileMime && !photo ? (FILE_TYPES[r.fileMime] ?? "").slice(0, 3).toUpperCase() : "";
+// One compact row: the file's tile (PDF/DOC badge), its title and one line about it. `end` sits on the right (a Save
+// button); without it the row shows a chevron.
+function FileRow({ r, href, meta, end }: { r: Row; href: string; meta: React.ReactNode; end?: React.ReactNode }) {
+  const col = (TYPE[r.type] ?? TYPE.handout)[2];
+  const photo = !!r.fileMime?.startsWith("image/");
+  const tag = r.fileMime === "application/pdf" ? "PDF" : r.fileMime && !photo ? (FILE_TYPES[r.fileMime] ?? "").slice(0, 3).toUpperCase() : "";
   return (
-    <Link href={href} className="card flex items-center gap-3" style={{ padding: 12, minWidth: 0, opacity: r.hidden ? 0.65 : 1 }}>
-      <span className="ico-t" style={{ width: 46, height: 46, background: `color-mix(in srgb, ${col} 16%, var(--card))`, color: col, boxShadow: "none", position: "relative" }}>
-        <Icon name={photo ? "image" : "book"} size={21} />
-        {tag && <span className="libpdf">{tag}</span>}
-      </span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p className="h3" style={{ fontSize: 15.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.title}</p>
-        <div className="flex gap-1 flex-wrap" style={{ marginTop: 5 }}>
-          <span className={`tag ${tc}`}>{label}</span>
-          {!!r.parts && <span className="tag s">{r.parts} {r.parts === 1 ? "part" : "parts"}</span>}
-          {r.code && <span className="tag">{r.code}</span>}
-          {(r.year || r.session) && <span className="tag">{r.year || r.session}</span>}
-          {r.hidden && <span className="tag r">Hidden</span>}
-        </div>
-        {extra}
+    <div className="lb-row" style={{ ["--c" as string]: col, ["--ci" as string]: INK[r.type] ?? INK.handout, opacity: r.hidden ? 0.65 : 1 }}>
+      <Link href={href} className="lb-main">
+        <span className="lb-ic"><Icon name={photo ? "image" : "book"} size={18} />{tag && <i>{tag}</i>}</span>
+        <span className="lb-tx"><b>{r.title}</b><span>{meta}</span></span>
+        {!end && <Icon name="chev" size={16} sw={3} className="fa" />}
+      </Link>
+      {end}
+    </div>
+  );
+}
+function CourseRow({ code, name, sub, fresh, onClick }: { code: string; name?: string | null; sub: string; fresh?: boolean; onClick: () => void }) {
+  const badge = code.match(/\d{2,}/)?.[0] ?? code.slice(0, 3);
+  return (
+    <button className="lb-row lb-main" onClick={onClick}>
+      <span className="lb-ic lb-cc">{badge}</span>
+      <span className="lb-tx"><b>{code}{name ? ` · ${name}` : ""}</b><span>{sub}</span></span>
+      {fresh && <span className="lb-new">New</span>}
+      <Icon name="chev" size={16} sw={3} className="fa" />
+    </button>
+  );
+}
+const List = ({ children }: { children: React.ReactNode }) => <div className="lb-list">{children}</div>;
+const Head = ({ title, sub }: { title: string; sub?: string }) => <div className="lb-sh"><b>{title}</b>{sub && <span>{sub}</span>}</div>;
+const Shim = () => <div className="lb-list">{[0, 1, 2].map((i) => <div key={i} className="lb-main"><span className="shim" style={{ display: "block", width: 36, height: 36, borderRadius: 11 }} /><span className="shim" style={{ display: "block", flex: 1, height: 14, borderRadius: 7 }} /></div>)}</div>;
+const kindLine = (r: Row, extra = "") => <><u>{(TYPE[r.type] ?? TYPE.handout)[0]}</u>{r.code ? ` · ${r.code}` : ""}{extra}</>;
+const counts = (n: Record<string, number>) => KINDS.filter((k) => n[k]).map((k) => `${n[k]} ${PLURAL[k][n[k] === 1 ? 0 : 1]}`).join(" · ");
+// A back arrow with the course's code and a line under it, at the top of a course.
+function ShelfHead({ title, sub, onBack }: { title: string; sub: string; onBack: () => void }) {
+  return (
+    <div className="flex items-center gap-3" style={{ minHeight: 48 }}>
+      <button className="ib" style={{ width: 40, height: 40 }} onClick={onBack} aria-label="Back"><Icon name="chevl" size={20} sw={3} /></button>
+      <div style={{ minWidth: 0 }}>
+        <h1 className="h1" style={{ fontSize: 24, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</h1>
+        <p className="xs mu b8" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sub}</p>
       </div>
-      {saved && <span title="Saved offline" aria-label="Saved offline" style={{ color: "var(--p)", display: "flex" }}><Icon name="check" size={18} sw={3} /></span>}
-      <Icon name="chev" size={18} sw={3} className="fa" />
-    </Link>
+    </div>
   );
 }
 
 function Empty({ title, body, cta }: { title: string; body: string; cta?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center text-center col-span-full" style={{ marginTop: 26 }}>
+    <div className="flex flex-col items-center text-center" style={{ marginTop: 26 }}>
       <Kiki mood="sleep" size={130} />
       <p className="h2" style={{ marginTop: 6 }}>{title}</p>
       <p className="mu sm" style={{ margin: "6px 0 16px", maxWidth: 290 }}>{body}</p>
@@ -138,151 +206,225 @@ function Empty({ title, body, cta }: { title: string; body: string; cta?: React.
     </div>
   );
 }
-
-const Grid = ({ children }: { children: React.ReactNode }) => <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" style={{ marginTop: 14 }}>{children}</div>;
-const match = (r: Row, q: string) => !q || `${r.title} ${r.code ?? ""} ${r.year ?? ""} ${r.session ?? ""} ${r.from ?? ""} ${r.search ?? ""}`.toLowerCase().includes(q);
+const Hint = ({ children }: { children: React.ReactNode }) => <p className="lb-hint">{children}</p>;
+const match = (r: Row, q: string) => !q || `${r.title} ${r.code ?? ""} ${r.courseName ?? ""} ${r.year ?? ""} ${r.session ?? ""} ${r.from ?? ""} ${r.search ?? ""}`.toLowerCase().includes(q);
 
 // ---------- My library ----------
-function MyLibrary({ me, q, saved, setSaved, offline, setOffline }: {
-  me: Me | null; q: string; saved: Set<string>; setSaved: (s: Set<string>) => void; offline: boolean; setOffline: (o: boolean) => void;
+type SetInfo = { id: string; title: string; item_type: string };
+function MyLibrary({ me, q, setSaved, offline, setOffline, shelf, nav }: {
+  me: Me | null; q: string; setSaved: (s: Set<string>) => void; offline: boolean; setOffline: (o: boolean) => void; shelf: string | null; nav: Nav;
 }) {
   const sb = createClient();
-  const [own, setOwn] = useState<Row[] | null>(null);
-  const [ownParts, setOwnParts] = useState<Row[]>([]);
-  const [shared, setShared] = useState<Row[]>([]);
-  const [filter, setFilter] = useState<"all" | "shared" | "offline">("all");
-  const [schoolSaved, setSchoolSaved] = useState<Row[]>([]);
+  const [own, setOwn] = useState<Row[] | null>(null);     // all your handouts, each part on its own
+  const [shared, setShared] = useState<Row[]>([]);        // buddies' files shared with you, one per file
+  const [sets, setSets] = useState<Map<string, SetInfo>>(new Map());
+  const [local, setLocal] = useState<OfflineItem[]>([]);  // what's on this phone
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState("");
+  const [tick, setTick] = useState(0);     // the phone's copies changed
+  const [reload, setReload] = useState(0); // fetch the lists again (after a Save)
 
   const fromLocal = useCallback(async () => {
     const all = await listOffline();
-    setOwn(all.filter((x) => x.k === "h" && x.own).map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null })));
-    setShared(all.filter((x) => x.k === "h" && !x.own).map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null, from: x.from })));
+    setLocal(all);
+    setOwn(all.filter((x) => x.k === "h" && x.own).map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null,
+      fileId: x.fileId ?? null, origin: x.origin ?? null, from: x.from ?? null })));
+    setShared(all.filter((x) => x.k === "h" && !x.own).map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null, from: x.from ?? null })));
   }, []);
 
-  // School library items saved for offline show under "Saved offline" too.
-  useEffect(() => {
-    listOffline().then((all) => setSchoolSaved(all.filter((x) => x.k === "p").map((x) => ({ id: x.id, k: "p" as const, title: x.title, type: x.type || "past_question",
-      code: x.code ?? null, at: "", fileMime: x.mime ?? null }))));
-  }, [saved]);
+  // School library files saved on this phone with the older Save offline button still show, under their course.
+  useEffect(() => { listOffline().then(setLocal); }, [tick]);
 
   useEffect(() => {
     if (!me) { if (offline) fromLocal(); return; }
-    if (lastList?.uid === me.id && own === null && !offline) { setOwn(lastList.own); setOwnParts(lastList.parts); setShared(lastList.shared); }
+    if (lastList?.uid === me.id && own === null && !offline) { setOwn(lastList.own); setShared(lastList.shared); setSets(new Map(lastList.sets)); }
     (async () => {
       const [{ data: h, error }, { data: s }, { data: sts }] = await Promise.all([
-        sb.from("handouts").select("id,title,item_type,created_at,file_id,set_id,courses(code),files(mime)").eq("user_id", me.id).order("created_at", { ascending: false }).limit(200),
-        sb.from("handout_shares").select("id,created_at,from_user,handouts(id,title,item_type,created_at,file_id,set_id,courses(code),files(mime))").eq("to_user", me.id).order("created_at", { ascending: false }).limit(100),
+        sb.from("handouts").select("id,title,item_type,created_at,file_id,set_id,copied_from,saved_from,shared_by,course_id,courses(code,name),files(mime)").eq("user_id", me.id).order("created_at", { ascending: false }).limit(300),
+        sb.from("handout_shares").select("id,created_at,from_user,handouts(id,title,item_type,created_at,file_id,set_id,courses(code,name),files(mime))").eq("to_user", me.id).order("created_at", { ascending: false }).limit(100),
         sb.from("handout_sets").select("id,title,item_type"),
       ]);
       if (error) throw error;
-      const rows: Row[] = (h ?? []).map((x) => ({ id: x.id, title: x.title, type: x.item_type, code: one<{ code: string }>(x.courses)?.code ?? null, at: x.created_at,
-        fileMime: one<{ mime: string }>(x.files)?.mime ?? null, fileId: x.file_id as string | null, setId: x.set_id as string | null }));
-      // The parts of a set show as one card; each file still syncs for offline on its own.
-      const sets = new Map((sts ?? []).map((x) => [x.id as string, x]));
-      const toCards = (list: Row[]) => {
-        const out: Row[] = [], seen = new Map<string, Row>();
-        for (const r of list) {
-          const st = r.setId ? sets.get(r.setId) : undefined;
-          if (!st) { out.push(r); continue; }
-          const g = seen.get(st.id);
-          if (g) { g.parts!++; g.search += ` ${r.title}`; continue; }
-          const card: Row = { id: st.id, title: st.title, type: st.item_type, code: r.code, at: r.at, fileMime: null, parts: 1, search: r.title, from: r.from, froms: r.froms };
-          seen.set(st.id, card);
-          out.push(card);
-        }
-        return out;
-      };
-      setOwnParts(rows.filter((r) => r.setId && sets.has(r.setId)));
-      setOwn(toCards(rows));
-      const senders = [...new Set((s ?? []).map((x) => x.from_user))];
+      const senders = [...new Set([...(s ?? []).map((x) => x.from_user as string), ...(h ?? []).flatMap((x) => (x.shared_by ? [x.shared_by as string] : []))])];
       const { data: ps } = senders.length ? await sb.from("public_profiles").select("id,display_name,full_name").in("id", senders) : { data: [] };
-      const nm = (id: string) => { const p = (ps ?? []).find((x) => x.id === id); return p?.display_name || (p?.full_name || "").split(" ")[0] || "A buddy"; };
-      // One card per file: newest share first, everyone who sent it listed.
-      const groups = new Map<string, Row>();
+      const nm = (id: string | null) => { const p = (ps ?? []).find((x) => x.id === id); return p?.display_name || (p?.full_name || "").split(" ")[0] || "A buddy"; };
+      const rows: Row[] = (h ?? []).map((x) => {
+        const c = one<{ code: string; name: string | null }>(x.courses);
+        const origin = (x.saved_from as Origin) ?? (x.copied_from ? "buddy" : null);
+        return { id: x.id, title: x.title, type: x.item_type, code: c?.code ?? null, courseName: c?.name ?? null, at: x.created_at,
+          fileMime: one<{ mime: string }>(x.files)?.mime ?? null, fileId: x.file_id as string | null, setId: x.set_id as string | null,
+          origin, copiedFrom: x.copied_from as string | null, sharedBy: x.shared_by as string | null, from: origin === "buddy" ? nm(x.shared_by as string | null) : null };
+      });
+      // One row per shared file: newest share first, everyone who sent it listed.
+      const groups = new Map<string, Row & { froms: string[] }>();
       for (const x of s ?? []) {
         const hh = one<Record<string, unknown>>(x.handouts);
         if (!hh) continue;
         const fileId = (hh.file_id as string | null) ?? null, key = fileId ?? String(hh.id), who = nm(x.from_user);
         const g = groups.get(key);
-        if (g) { if (!g.froms!.includes(who)) g.froms!.push(who); continue; }
-        groups.set(key, { id: String(hh.id), title: String(hh.title), type: String(hh.item_type), code: one<{ code: string }>(hh.courses)?.code ?? null, at: x.created_at,
-          fileMime: one<{ mime: string }>(hh.files)?.mime ?? null, from: who, froms: [who], shareId: x.id, fileId, setId: (hh.set_id as string | null) ?? null });
+        if (g) { if (!g.froms.includes(who)) g.froms.push(who); continue; }
+        const c = one<{ code: string; name: string | null }>(hh.courses);
+        groups.set(key, { id: String(hh.id), title: String(hh.title), type: String(hh.item_type), code: c?.code ?? null, courseName: c?.name ?? null, at: x.created_at,
+          fileMime: one<{ mime: string }>(hh.files)?.mime ?? null, froms: [who], fileId, setId: (hh.set_id as string | null) ?? null });
       }
-      const ownFiles = new Map(rows.filter((r) => r.fileId).map((r) => [r.fileId!, r]));
-      for (const g of groups.values()) { const mineToo = g.fileId ? ownFiles.get(g.fileId) : undefined; if (mineToo) mineToo.alsoFrom = [...(mineToo.alsoFrom ?? []), ...g.froms!]; }
-      const cards = toCards(rows), sharedCards = toCards([...groups.values()].map((g) => ({ ...g, from: names(g.froms!) })));
-      setOwn(cards);
-      setShared(sharedCards);
-      lastList = { uid: me.id, own: cards, parts: rows.filter((r) => r.setId && sets.has(r.setId)), shared: sharedCards };
-      if (!syncing) syncing = syncOwn(rows).finally(() => { syncing = null; });
+      const sharedRows = [...groups.values()].map(({ froms, ...g }) => ({ ...g, from: names(froms) }));
+      const setMap = new Map((sts ?? []).map((x) => [x.id as string, x as SetInfo]));
+      setOwn(rows); setShared(sharedRows); setSets(setMap);
+      lastList = { uid: me.id, own: rows, shared: sharedRows, sets: [...setMap] };
+      if (!syncing) syncing = syncOwn(rows).finally(() => { syncing = null; setTick((t) => t + 1); });
     })().catch(() => { setOffline(true); fromLocal(); });
-  }, [me, offline]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [me, offline, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Your own items are kept on this phone: anything not saved yet is fetched quietly in the background, newest
-  // first (up to 40), skipping big files on "data saver".
-  async function syncOwn(rows: (Row & { fileId?: string | null })[]) {
-    const have = await offlineKeys();
+  // first (up to 40), skipping big files on "data saver". Where each came from is kept with it, so My library
+  // shows the right sections with no data.
+  async function syncOwn(rows: Row[]) {
+    const have = new Map((await listOffline()).map((x) => [x.key, x]));
+    const keys = new Set(have.keys());
     const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     for (const r of rows.slice(0, 40)) {
-      if (have.has(`h:${r.id}`)) continue;
+      const l = have.get(`h:${r.id}`);
+      if (l) {
+        if ((l.origin ?? null) !== (r.origin ?? null) || l.title !== r.title) await putOffline({ ...l, title: r.title, origin: r.origin ?? null, from: r.from ?? l.from ?? null });
+        continue;
+      }
       const { data } = await sb.from("handouts").select("extracted_text").eq("id", r.id).maybeSingle();
       let blob: Blob | null = null;
       if (r.fileId && !saveData) blob = await downloadFile(r.fileId).catch(() => null);
       if (r.fileId && !blob && !saveData) continue; // try again next time
       const ok = await putOffline({ id: r.id, k: "h", title: r.title, text: data?.extracted_text ?? "", code: r.code, type: r.type, own: true,
-        fileId: r.fileId ?? null, mime: r.fileMime, blob });
+        fileId: r.fileId ?? null, mime: r.fileMime, blob, origin: r.origin ?? null, from: r.from ?? null });
       if (!ok) break; // the phone is out of space: stop, and try again another time
-      have.add(`h:${r.id}`);
-      setSaved(new Set(have));
+      keys.add(`h:${r.id}`);
+      setSaved(new Set(keys));
     }
   }
 
+  // A buddy's file (or every part of a shared set) becomes your own copy.
+  async function save(r: Row) {
+    setBusy(r.id); setNote("");
+    const copies = new Map<string, string>();
+    for (const id of r.partIds ?? [r.id]) {
+      const { data, error } = await sb.rpc("save_shared_handout", { p_handout: id });
+      if (error || !data) break;
+      copies.set(id, data as string);
+    }
+    setBusy("");
+    if (copies.size < (r.partIds?.length ?? 1)) setNote("Couldn't save it. Check your connection and try again.");
+    if (!copies.size) return;
+    setShared((l) => l.map((x) => (copies.has(x.id) ? { ...x, mine: copies.get(x.id) } : x)));
+    setReload((n) => n + 1);
+  }
+
+  // Sets show as one card; each part still syncs for offline on its own.
+  const toCards = (list: Row[]) => {
+    const out: Row[] = [], seen = new Map<string, Row>();
+    for (const r of list) {
+      const st = r.setId ? sets.get(r.setId) : undefined;
+      if (!st) { out.push(r); continue; }
+      const g = seen.get(st.id);
+      if (g) { g.parts!++; g.partIds!.push(r.id); g.search += ` ${r.title}`; if (!r.mine) g.mine = null; continue; }
+      const card: Row = { ...r, id: st.id, title: st.title, type: st.item_type, fileMime: null, parts: 1, partIds: [r.id], search: r.title };
+      seen.set(st.id, card);
+      out.push(card);
+    }
+    return out;
+  };
+
+  const mineList = own ?? [];
+  const uploads = toCards(mineList.filter((r) => !r.origin));
+  // Saved from the School library: your copies, plus School files kept on the phone with the older Save offline button.
+  const schoolCopies = mineList.filter((r) => r.origin === "school");
+  const copyFiles = new Set(schoolCopies.flatMap((r) => (r.fileId ? [r.fileId] : [])));
+  const phoneOnly: Row[] = local.filter((x) => x.k === "p" && !(x.fileId && copyFiles.has(x.fileId)))
+    .map((x) => ({ id: x.id, k: "p", title: x.title, type: x.type || "past_question", code: x.code ?? null, at: "", fileMime: x.mime ?? null, fileId: x.fileId ?? null, origin: "school" }));
+  const schoolSaved = [...schoolCopies, ...phoneOnly];
+  const shelves = new Map<string, { code: string; name: string | null; rows: Row[] }>();
+  for (const r of schoolSaved) {
+    const key = r.code ?? "Other";
+    const g = shelves.get(key) ?? { code: key, name: r.courseName ?? null, rows: [] };
+    g.rows.push(r); shelves.set(key, g);
+  }
+  const shelfList = [...shelves.values()].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  // Shared by buddies: each shared file, ticked once you have your own copy; copies whose share has since gone stay too.
+  const buddyCopies = mineList.filter((r) => r.origin === "buddy");
+  const byCopied = new Map(buddyCopies.flatMap((c) => (c.copiedFrom ? [[c.copiedFrom, c.id] as const] : [])));
+  const ownByFile = new Map(mineList.flatMap((r) => (r.fileId ? [[r.fileId, r.id] as const] : [])));
+  const withMine = shared.map((r) => ({ ...r, mine: r.mine ?? byCopied.get(r.id) ?? (r.fileId ? ownByFile.get(r.fileId) : undefined) ?? null }));
+  const sharedIds = new Set(shared.map((r) => r.id)), sharedFiles = new Set(shared.flatMap((r) => (r.fileId ? [r.fileId] : [])));
+  const orphans = buddyCopies.filter((c) => !(c.copiedFrom && sharedIds.has(c.copiedFrom)) && !(c.fileId && sharedFiles.has(c.fileId))).map((c) => ({ ...c, mine: c.id }));
+  const buddies = [...toCards(withMine), ...orphans].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+
   const needle = q.trim().toLowerCase();
-  // "All": your own items (with any buddies who sent the same file), then up to 3 shared files you don't have.
-  const ownFileIds = new Set((own ?? []).flatMap((r) => (r.fileId ? [r.fileId] : [])));
-  const sharedNew = shared.filter((r) => !r.fileId || !ownFileIds.has(r.fileId));
-  const rows = filter === "shared" ? shared : filter === "offline" ? [...(own ?? []), ...ownParts, ...shared, ...schoolSaved].filter((r) => saved.has(`${r.k ?? "h"}:${r.id}`)) : [...sharedNew.slice(0, 3), ...(own ?? [])];
-  const shown = rows.filter((r) => match(r, needle));
-  const seenIds = new Set<string>();
-  const unique = shown.filter((r) => (seenIds.has(r.id) ? false : (seenIds.add(r.id), true)));
+  const buddyHref = (r: Row) => (r.parts ? `/library/set/${r.setId}` : r.mine ? itemHref(r.mine, "h") : itemHref(r.id, "h"));
+  const savedHref = (r: Row) => itemHref(r.id, r.k ?? "h");
+  const buddyEnd = (r: Row) => (r.mine
+    ? <span className="lb-ok" title="Saved to My library" aria-label="Saved to My library"><Icon name="check" size={17} sw={3} /></span>
+    : offline || !me ? undefined
+    : <button className="lb-save" disabled={!!busy} onClick={() => save(r)}>{busy === r.id ? "Saving..." : <><Icon name="plus" size={13} sw={3.2} />Save</>}</button>);
+  const buddyMeta = (r: Row) => <><span className="lb-by">From {r.from || "a buddy"}</span> · {kindLine(r, r.parts ? ` · ${r.parts} parts` : "")}</>;
+
+  // One course of your School library saves.
+  if (shelf) {
+    const g = shelves.get(shelf);
+    return (
+      <>
+        <ShelfHead title={shelf} sub={`${g?.name ? `${g.name} · ` : ""}Saved · ${g?.rows.length ?? 0} ${g?.rows.length === 1 ? "file" : "files"}`} onBack={() => nav.close("/library")} />
+        {own === null && !g ? <div style={{ marginTop: 12 }}><Shim /></div> : !g ? <div style={{ marginTop: 12 }}><Hint>Nothing saved for this course any more.</Hint></div> : (
+          <div style={{ marginTop: 12 }}>
+            <List>{g.rows.map((r) => <FileRow key={`${r.k ?? "h"}${r.id}`} r={r} href={savedHref(r)} meta={kindLine({ ...r, code: null }, " · From School library")} />)}</List>
+          </div>
+        )}
+      </>
+    );
+  }
+
+  if (own === null) return <div style={{ marginTop: 14 }}><Shim /></div>;
+  if (!uploads.length && !schoolSaved.length && !buddies.length) return (
+    <Empty title="Your library is empty" body="Add your handouts, past questions and notes. Kiki can quiz you from them any time, even offline."
+      cta={!offline && <Link href="/library/new" className="btn" style={{ width: "auto", padding: "0 22px" }}>Add your first item</Link>} />
+  );
+
+  // Search: every file in My library that matches, as one list.
+  if (needle) {
+    const seen = new Set<string>();
+    const hits = [...uploads.map((r) => ({ r, href: r.parts ? `/library/set/${r.id}` : savedHref(r), meta: kindLine(r, r.parts ? ` · ${r.parts} parts` : "") })),
+      ...schoolSaved.map((r) => ({ r, href: savedHref(r), meta: kindLine(r, " · From School library") })),
+      ...buddies.map((r) => ({ r, href: buddyHref(r), meta: buddyMeta(r) }))]
+      .filter(({ r }) => match(r, needle) && !seen.has(r.id) && !!seen.add(r.id));
+    return hits.length ? <div style={{ marginTop: 14 }}><List>{hits.map(({ r, href, meta }) => <FileRow key={`${r.k ?? "h"}${r.id}`} r={r} href={href} meta={meta} />)}</List></div>
+      : <Empty title="Nothing matches that" body="Try another word, or the course code." />;
+  }
+
   return (
     <>
-      <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 12, paddingBottom: 2 }}>
-        <button className={`chip${filter === "all" ? " on" : ""}`} onClick={() => setFilter("all")}>All</button>
-        <button className={`chip${filter === "shared" ? " on" : ""}`} onClick={() => setFilter("shared")}>
-          <Icon name="users" size={15} sw={2.6} />Shared with me{shared.length ? ` (${shared.length})` : ""}
-        </button>
-        <button className={`chip${filter === "offline" ? " on" : ""}`} onClick={() => setFilter("offline")}><Icon name="check" size={15} sw={3} />Saved offline</button>
-      </div>
-      <Grid>
-        {own === null && [0, 1, 2].map((i) => <div key={i} className="shim" style={{ height: 80, borderRadius: 22 }} />)}
-        {own && unique.length === 0 && (needle ? <Empty title="Nothing matches that" body="Try another word, or the course code." />
-          : filter === "shared" ? <Empty title="Nothing shared yet" body="When a buddy shares a handout with you, it appears here. Only you can see it." />
-          : filter === "offline" ? <Empty title="Nothing saved offline yet" body="Your own uploads are saved for offline automatically. Open anything else and tap Save offline." />
-          : <Empty title="Your library is empty" body="Add your handouts, past questions and notes. Kiki can quiz you from them any time, even offline."
-              cta={!offline && <Link href="/library/new" className="btn" style={{ width: "auto", padding: "0 22px" }}>Add your first item</Link>} />)}
-        {unique.map((r) => (
-          <ItemCard key={`${r.k ?? "h"}${r.id}`} r={r} href={r.parts ? `/library/set/${r.id}` : `/library/item/${r.id}?k=${r.k ?? "h"}`} saved={saved.has(`${r.k ?? "h"}:${r.id}`)}
-            extra={r.from ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--sky-d)" }}><Icon name="users" size={12} sw={2.6} />Shared by {r.from}{r.fileId && ownFileIds.has(r.fileId) ? " · you have it too" : ""}</p>
-              : r.alsoFrom?.length ? <p className="xs b8 flex items-center gap-1" style={{ marginTop: 5, color: "var(--sky-d)" }}><Icon name="users" size={12} sw={2.6} />Also shared by {names([...new Set(r.alsoFrom)])}</p> : undefined} />
-        ))}
-      </Grid>
-      {filter === "all" && sharedNew.length > 3 && (
-        <button className="chip" style={{ margin: "14px auto 0", display: "flex" }} onClick={() => setFilter("shared")}>See all {shared.length} shared with you</button>
-      )}
+      <Head title="Saved from School library" sub={shelfList.length ? "By course" : undefined} />
+      {shelfList.length ? (
+        <List>{shelfList.map((g) => <CourseRow key={g.code} code={g.code} name={g.name} sub={`${g.rows.length} ${g.rows.length === 1 ? "file" : "files"}`} onClick={() => nav.open(`/library?c=${encodeURIComponent(g.code)}`)} />)}</List>
+      ) : <Hint>Files you save from the School library show here, by course.</Hint>}
+
+      <Head title="Your uploads" sub={uploads.length ? "Newest first" : undefined} />
+      {uploads.length ? (
+        <List>{uploads.map((r) => <FileRow key={r.id} r={r} href={r.parts ? `/library/set/${r.id}` : savedHref(r)} meta={kindLine(r, r.parts ? ` · ${r.parts} parts` : "")} />)}</List>
+      ) : <Hint>Nothing yet. Tap + to add a handout, past question or notes.</Hint>}
+
+      <Head title="Shared by buddies" sub={buddies.some((r) => !r.mine) ? "Save to keep them" : undefined} />
+      {note && <p className="xs b8" style={{ color: "var(--tail)", margin: "0 4px 8px" }}>{note}</p>}
+      {buddies.length ? (
+        <List>{buddies.map((r) => <FileRow key={`b${r.id}`} r={r} href={buddyHref(r)} meta={buddyMeta(r)} end={buddyEnd(r)} />)}</List>
+      ) : <Hint>When a buddy shares a file with you, it shows here. Only you can see it.</Hint>}
     </>
   );
 }
 
 // ---------- School library ----------
-function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: string; saved: Set<string>; offline: boolean; start: { dept: string; level: string } | null }) {
+type Course = { id: string; code: string; name: string | null; n: Record<string, number>; total: number; fresh: boolean };
+function SchoolLibrary({ me, q, offline, start, shelf, nav, toMine }: {
+  me: Me | null; q: string; offline: boolean; start: { dept: string; level: string } | null; shelf: string | null; nav: Nav; toMine: () => void;
+}) {
   const sb = createClient();
   const [dept, setDept] = useState<{ id: string; name: string } | null>(null);
   const [level, setLevel] = useState("");
-  const [session, setSession] = useState("");
-  const [cid, setCid] = useState("");
-  const [courses, setCourses] = useState<{ id: string; code: string }[]>([]);
-  const [classCids, setClassCids] = useState<Set<string>>(new Set());
   const [items, setItems] = useState<Row[] | null>(null);
   const [roles, setRoles] = useState<Role[]>([]);
   const [admin, setAdmin] = useState(false);
@@ -307,33 +449,68 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
       if (me.dept && me.deptName && !dept) setDept({ id: me.dept, name: me.deptName });
       if (me.level && !level) setLevel(me.level);
     }
-    sb.rpc("school_courses").select("id,code").then(({ data }) => setCourses((data ?? []) as { id: string; code: string }[]));
     sb.from("class_roles").select("role,department_id,level").eq("user_id", me.id).eq("status", "active").gt("ends_at", new Date().toISOString())
       .then(({ data }) => setRoles((data ?? []) as Role[]));
     sb.rpc("is_admin").then(({ data }) => setAdmin(!!data));
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Every file of the class in one go: the course list, each course and search are all made from it.
   useEffect(() => {
     if (!me?.school || !dept || !level) return;
-    setItems(null);
-    let r = sb.from("library_items").select("id,title,item_type,year,session,uploader_role,status,created_at,courses(code),files(mime)")
-      .eq("school_id", me.school).eq("department_id", dept.id).eq("level", level).neq("status", "removed").order("created_at", { ascending: false }).limit(200);
-    if (cid) r = r.eq("course_id", cid);
-    if (session) r = r.eq("session", session);
-    // The filter chips only offer courses this class actually has items for.
-    if (!cid && !session) sb.from("library_items").select("course_id").eq("school_id", me.school).eq("department_id", dept.id).eq("level", level).neq("status", "removed")
-      .then(({ data }) => setClassCids(new Set((data ?? []).map((x) => x.course_id as string))));
-    r.then(({ data }) => setItems((data ?? []).map((x) => ({ id: x.id, title: x.title, type: x.item_type || "past_question", code: one<{ code: string }>(x.courses)?.code ?? null,
-      at: x.created_at, fileMime: one<{ mime: string }>(x.files)?.mime ?? null, year: x.year, session: x.session, role: x.uploader_role, hidden: x.status === "hidden" }))));
-  }, [me, dept, level, cid, session]); // eslint-disable-line react-hooks/exhaustive-deps
+    // The class goes in the address too, so Back from a file returns to it.
+    const qs = new URLSearchParams(location.search);
+    qs.set("tab", "school"); qs.set("dept", dept.id); qs.set("level", level);
+    if (`?${qs}` !== location.search) history.replaceState(null, "", `/library?${qs}`);
+    const key = `${me.school}:${dept.id}:${level}`;
+    setItems(lastItems?.key === key ? lastItems.rows : null);
+    sb.from("library_items").select("id,title,item_type,year,session,uploader_role,status,created_at,course_id,courses(code,name),files(mime)")
+      .eq("school_id", me.school).eq("department_id", dept.id).eq("level", level).neq("status", "removed").order("created_at", { ascending: false }).limit(500)
+      .then(({ data, error }) => {
+        if (error) { setItems((x) => x ?? []); return; }
+        const rows: Row[] = (data ?? []).map((x) => {
+          const c = one<{ code: string; name: string | null }>(x.courses);
+          return { id: x.id, k: "p", title: x.title, type: x.item_type || "past_question", code: c?.code ?? null, courseName: c?.name ?? null, courseId: x.course_id,
+            at: x.created_at, fileMime: one<{ mime: string }>(x.files)?.mime ?? null, year: x.year, session: x.session, role: x.uploader_role, hidden: x.status === "hidden" };
+        });
+        lastItems = { key, rows };
+        setItems(rows);
+      });
+  }, [me, dept, level]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const courses = useMemo(() => {
+    const m = new Map<string, Course>();
+    for (const r of items ?? []) {
+      const id = r.courseId ?? "none";
+      const c = m.get(id) ?? { id, code: r.code ?? "Other", name: r.courseName ?? null, n: {}, total: 0, fresh: false };
+      c.n[r.type] = (c.n[r.type] ?? 0) + 1; c.total++;
+      if (!r.hidden && Date.now() - new Date(r.at).getTime() < WEEK) c.fresh = true;
+      m.set(id, c);
+    }
+    return [...m.values()].sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  }, [items]);
 
   const isRep = roles.some((r) => r.department_id === dept?.id && r.level === level);
-  if (offline) return <Empty title="The School library needs a connection" body="Items you saved offline are in My library, under Saved offline." />;
+  if (offline) return <Empty title="The School library needs a connection" body="Files you saved are in My library, and they open with no data."
+    cta={<button className="btn" style={{ width: "auto", padding: "0 22px" }} onClick={toMine}>Go to My library</button>} />;
   if (me && !me.school) return <Empty title="Pick your school first" body="The School library shows official handouts for your school and class."
     cta={<Link href="/me/edit?pick=school" className="btn" style={{ width: "auto", padding: "0 22px" }}>Pick your school</Link>} />;
-  const needle = q.trim().toLowerCase();
-  const shown = (items ?? []).filter((r) => match(r, needle));
+  const listUrl = () => { const qs = new URLSearchParams(location.search); qs.delete("c"); return `/library?${qs}`; };
 
+  if (shelf) {
+    const c = courses.find((x) => x.id === shelf);
+    return (
+      <>
+        <ShelfHead title={c?.code ?? "Course"} sub={`${c?.name ? `${c.name} · ` : ""}${level ? levelLabel(level) : ""}${c ? ` · ${c.total} ${c.total === 1 ? "file" : "files"}` : ""}`}
+          onBack={() => nav.close(listUrl())} />
+        {items === null ? <div style={{ marginTop: 12 }}><Shim /></div>
+          : !c ? <div style={{ marginTop: 12 }}><Hint>Nothing here any more. Your class rep may have moved or hidden these files.</Hint></div>
+          : <CoursePage key={c.id} course={c} items={items.filter((r) => (r.courseId ?? "none") === c.id)} />}
+      </>
+    );
+  }
+
+  const needle = q.trim().toLowerCase();
+  const verified = (r: Row) => !!(r.role && VERIFIED[r.role]);
   return (
     <>
       <button type="button" className="card flex items-center gap-3" style={{ marginTop: 12, padding: "10px 14px", width: "100%" }}
@@ -354,39 +531,39 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
           {team.some((t) => t.role === "assistant") && `${team.some((t) => t.role === "rep") ? " · " : ""}Assistant${team.filter((t) => t.role === "assistant").length > 1 ? "s" : ""}: ${team.filter((t) => t.role === "assistant").map((t) => t.name).join(", ")}`}
         </p>
       )}
-
-      {(isRep || admin) ? (
+      {(isRep || admin) && (
         <Link href={`/library/school/new?dept=${dept?.id ?? ""}&level=${level}`} className="card flex items-center gap-3"
           style={{ marginTop: 10, padding: "10px 14px", borderColor: "color-mix(in srgb, var(--p) 45%, var(--cb))", background: "var(--pt)" }}>
           <Icon name="shield" size={20} style={{ color: "var(--p)" }} />
           <span className="sm b8" style={{ flex: 1 }}>{isRep ? "You're a class rep here." : "You're an admin."} Add an official handout or past question.</span>
           <Icon name="plus" size={20} sw={3} style={{ color: "var(--p)" }} />
         </Link>
-      ) : (
-        <Link href="/me/class-rep" className="xs b8" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 10, color: "var(--p)" }}>
+      )}
+
+      {me && (!dept || !level) ? <Empty title="Choose a class" body="Tap the box above to pick a department and level, and see its official handouts and past questions." />
+        : items === null ? <div style={{ marginTop: 14 }}><Shim /></div>
+        : needle ? (() => {
+          const hits = items.filter((r) => match(r, needle));
+          return hits.length ? <div style={{ marginTop: 14 }}><List>{hits.map((r) => (
+            <FileRow key={r.id} r={r} href={itemHref(r.id, "p")} meta={<>{verified(r) && <Verified size={13} />}{kindLine(r, `${r.session || r.year ? ` · ${r.session || r.year}` : ""}${r.hidden ? " · Hidden" : ""}`)}</>} />
+          ))}</List></div> : <Empty title="Nothing matches that" body="Try another word, or the course code." />;
+        })()
+        : !items.length ? <Empty title="Nothing here yet" body="When your class rep adds handouts and past questions for this class, they appear here." />
+        : (
+          <>
+            <Head title="Courses" sub={`${courses.length} with files`} />
+            <List>{courses.map((c) => (
+              <CourseRow key={c.id} code={c.code} name={c.name} sub={counts(c.n)} fresh={c.fresh}
+                onClick={() => { const qs = new URLSearchParams(location.search); qs.set("c", c.id); nav.open(`/library?${qs}`); }} />
+            ))}</List>
+          </>
+        )}
+
+      {!isRep && !admin && (
+        <Link href="/me/class-rep" className="xs b8" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, color: "var(--p)" }}>
           <Icon name="shield" size={14} />Are you a class rep? Apply to add official handouts
         </Link>
       )}
-
-      <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 12, paddingBottom: 2 }}>
-        <button className={`chip${!cid ? " on" : ""}`} onClick={() => setCid("")}>All courses</button>
-        {courses.filter((c) => classCids.has(c.id) || cid === c.id).map((c) => <button key={c.id} className={`chip${cid === c.id ? " on" : ""}`} onClick={() => setCid(c.id)}>{c.code}</button>)}
-      </div>
-      <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 8, paddingBottom: 2 }}>
-        <button className={`chip${!session ? " on" : ""}`} onClick={() => setSession("")}>Every session</button>
-        {recentSessions(5).map((s) => <button key={s} className={`chip${session === s ? " on" : ""}`} onClick={() => setSession(s)}>{s}</button>)}
-      </div>
-
-      <Grid>
-        {items === null && dept && level && [0, 1, 2].map((i) => <div key={i} className="shim" style={{ height: 80, borderRadius: 22 }} />)}
-        {me && (!dept || !level) && <Empty title="Choose a class" body="Tap the box above to pick a department and level, and see its official handouts and past questions." />}
-        {items && shown.length === 0 && <Empty title={needle ? "Nothing matches that" : "Nothing here yet"}
-          body={needle ? "Try another word, or the course code." : "When your class rep adds handouts and past questions for this class, they appear here."} />}
-        {shown.map((r) => (
-          <ItemCard key={r.id} r={r} href={`/library/item/${r.id}?k=p`} saved={saved.has(`p:${r.id}`)}
-            extra={r.role && VERIFIED[r.role] ? <p className="vlabel" style={{ marginTop: 5 }}><Verified size={17} />{VERIFIED[r.role]}</p> : undefined} />
-        ))}
-      </Grid>
 
       <BottomSheet open={pick} onClose={() => setPick(false)}>
         <p className="h2" style={{ marginBottom: 12 }}>Which class?</p>
@@ -399,6 +576,40 @@ function SchoolLibrary({ me, q, saved, offline, start }: { me: Me | null; q: str
         </select>
         <button className="btn" style={{ marginTop: 18 }} onClick={() => setPick(false)}>Show this class</button>
       </BottomSheet>
+    </>
+  );
+}
+
+// One course of the School library: Past questions, Handouts and Notes tabs, a row of years, and the files grouped
+// by year, newest first.
+function CoursePage({ course, items }: { course: Course; items: Row[] }) {
+  const yearOf = (r: Row) => r.session || r.year || "Other years";
+  const [kind, setKind] = useState<string>(KINDS.find((k) => course.n[k]) ?? "past_question");
+  const [year, setYear] = useState("");
+  const years = [...new Set(items.map(yearOf))].sort((a, b) => (a === "Other years" ? 1 : b === "Other years" ? -1 : b.localeCompare(a)));
+  const shown = items.filter((r) => r.type === kind && (!year || yearOf(r) === year));
+  const groups = years.map((y) => [y, shown.filter((r) => yearOf(r) === y)] as const).filter(([, l]) => l.length);
+  return (
+    <>
+      <div className="seg lb-seg3" style={{ marginTop: 10 }}>
+        {KINDS.map((k) => <button key={k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{TABNAME[k]} <span className="lb-n">{course.n[k] ?? 0}</span></button>)}
+      </div>
+      {years.length > 0 && (
+        <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", marginTop: 10, paddingBottom: 2 }}>
+          <button className={`chip lb-chip${!year ? " on" : ""}`} onClick={() => setYear("")}>All years</button>
+          {years.map((y) => <button key={y} className={`chip lb-chip${year === y ? " on" : ""}`} onClick={() => setYear(y)}>{y}</button>)}
+        </div>
+      )}
+      {groups.length ? groups.map(([y, l]) => (
+        <div key={y}>
+          <p className="lb-gh">{y}</p>
+          <List>{l.map((r) => (
+            <FileRow key={r.id} r={r} href={itemHref(r.id, "p")}
+              meta={<>{r.role && VERIFIED[r.role] ? <><Verified size={13} /><span className="lb-v">{VERIFIED[r.role]}</span></> : <u>{(TYPE[r.type] ?? TYPE.handout)[0]}</u>}
+                {` · ${timeAgo(r.at)}`}{r.hidden && <span className="lb-hid"> · Hidden</span>}</>} />
+          ))}</List>
+        </div>
+      )) : <div style={{ marginTop: 12 }}><Hint>No {PLURAL[kind][1]} {year ? `from ${year}` : `for ${course.code}`} yet.</Hint></div>}
     </>
   );
 }

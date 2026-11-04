@@ -43,10 +43,15 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const [mod, setMod] = useState({ rep: false, admin: false });
   const [notes, setNotes] = useState("");
   const [inSet, setInSet] = useState<string | null>(null);
+  const [from, setFrom] = useState("");
 
   useEffect(() => {
-    const kk = new URLSearchParams(location.search).get("k") === "p" ? "p" : "h";
+    const qs = new URLSearchParams(location.search);
+    const kk = qs.get("k") === "p" ? "p" : "h";
     setK(kk);
+    // Opened from a Library list (a course, a search): Back returns there.
+    const f = qs.get("from") || "";
+    if (f.startsWith("/library") && !f.startsWith("/library/")) setFrom(f);
     (async () => {
       const local = await getOffline(kk, id);
       if (local) { setOnPhone(true); if (local.blob) setBlob(local.blob); }
@@ -163,7 +168,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   }
   async function addNotes() { const e = await saveText(notes); if (e) setMsg(e); }
 
-  const back = k === "p" ? "/library?tab=school" : "/library";
+  const back = from || (k === "p" ? "/library?tab=school" : "/library");
   if (missing) return (
     <main className="pgf"><PageHead title="" back={back} />
       <p className="mu text-center" style={{ marginTop: 60 }}>{missing === "offline"

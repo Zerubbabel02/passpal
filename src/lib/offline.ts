@@ -5,6 +5,7 @@
 export type OfflineItem = {
   key: string; id: string; k: "h" | "p"; title: string; text: string; code?: string | null; type?: string | null;
   from?: string | null; own: boolean; fileId?: string | null; mime?: string | null; blob?: Blob | null; size: number; savedAt: number;
+  origin?: "school" | "buddy" | null; // your copy came from the School library or a buddy (null: your own upload)
 };
 const DB = "passpal", STORE = "items";
 export const offlineKey = (k: string, id: string) => `${k}:${id}`;
