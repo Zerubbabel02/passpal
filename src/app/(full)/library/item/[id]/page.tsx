@@ -11,6 +11,7 @@ import { SUPPORT_EMAIL, TYPE, VERIFIED, timeAgo } from "@/lib/library";
 import { downloadFile } from "@/lib/files";
 import { fileLabel } from "@/lib/fileRules";
 import { getOffline, mb, putOffline, removeOffline } from "@/lib/offline";
+import { dropRecent, moveRecent } from "@/lib/recent";
 import StudyClock from "@/components/StudyClock";
 
 // One library item. k=h: an item in My library (your own, or one a buddy shared with you). k=p: a School
@@ -20,7 +21,7 @@ import StudyClock from "@/components/StudyClock";
 type Item = {
   title: string; text: string; type: string; code: string | null; courseId: string | null; at: string | null;
   fileId: string | null; mime: string | null; size: number | null;
-  own: boolean; from: string | null; shareId: string | null;
+  own: boolean; from: string | null; shareId: string | null; origin?: "school" | "buddy" | null;
   year?: string | null; session?: string | null; role?: string | null; status?: string; hiddenReason?: string | null;
   school?: string | null; dept?: string | null; level?: string | null;
 };
@@ -44,6 +45,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const [notes, setNotes] = useState("");
   const [inSet, setInSet] = useState<string | null>(null);
   const [from, setFrom] = useState("");
+  const [startAt, setStartAt] = useState<number | undefined>();
 
   useEffect(() => {
     const qs = new URLSearchParams(location.search);
@@ -52,15 +54,18 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
     // Opened from a Library list (a course, a search): Back returns there.
     const f = qs.get("from") || "";
     if (f.startsWith("/library") && !f.startsWith("/library/")) setFrom(f);
+    // From a Recent card: straight into the reader (on the saved page, or page 1 once finished).
+    const read = qs.get("read") === "1";
+    if (qs.get("page") === "1") setStartAt(1);
     (async () => {
       const local = await getOffline(kk, id);
-      if (local) { setOnPhone(true); if (local.blob) setBlob(local.blob); }
+      if (local) { setOnPhone(true); if (local.blob) setBlob(local.blob); if (read && local.blob) setOpenNow(true); }
       try {
         const { data: { user } } = await sb.auth.getUser();
         if (!user) throw new Error("offline");
         let item: Item | null = null;
         if (kk === "h") {
-          const { data, error } = await sb.from("handouts").select("user_id,title,item_type,extracted_text,created_at,course_id,file_id,set_id,courses(code),files(mime,size)").eq("id", id).maybeSingle();
+          const { data, error } = await sb.from("handouts").select("user_id,title,item_type,extracted_text,created_at,course_id,file_id,set_id,saved_from,courses(code),files(mime,size)").eq("id", id).maybeSingle();
           if (error) throw error;
           if (data) {
             const own = data.user_id === user.id;
@@ -73,7 +78,8 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
             }
             const f = one<{ mime: string; size: number }>(data.files);
             item = { title: data.title, text: data.extracted_text ?? "", type: data.item_type || "handout", code: one<{ code: string }>(data.courses)?.code ?? null,
-              courseId: data.course_id, at: data.created_at, fileId: data.file_id, mime: f?.mime ?? null, size: f?.size ?? null, own, from, shareId };
+              courseId: data.course_id, at: data.created_at, fileId: data.file_id, mime: f?.mime ?? null, size: f?.size ?? null, own, from, shareId,
+              origin: (data.saved_from as "school" | "buddy" | null) ?? null };
           }
         } else {
           const { data, error } = await sb.from("library_items").select("title,item_type,content,year,session,uploader_role,status,hidden_reason,created_at,course_id,file_id,school_id,department_id,level,courses(code),files(mime,size)").eq("id", id).maybeSingle();
@@ -91,7 +97,8 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
             setMod({ rep: !!rep, admin: !!admin });
           }
         }
-        if (!item) { if (local) await removeOffline(kk, id); setMissing("gone"); return; }
+        if (!item) { if (local) await removeOffline(kk, id); dropRecent([`${kk}:${id}`]); setMissing("gone"); return; }
+        if (read && !local?.blob && item.fileId) downloadFile(item.fileId).then((b) => { setOpenNow(true); setBlob(b); }).catch(() => {});
         setIt(item);
         // Your own items always live on the phone too.
         if (item.own && (!local || (item.fileId && !local.blob))) keep(kk, item, local?.blob ?? null, true);
@@ -112,25 +119,35 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       let b = have;
       if (item.fileId && !b) { b = await downloadFile(item.fileId); setBlob(b); }
       const ok = await putOffline({ id, k: kk, title: item.title, text: item.text, code: item.code, type: item.type, from: item.from, own: item.own,
-        fileId: item.fileId, mime: item.mime, blob: b });
+        fileId: item.fileId, mime: item.mime, blob: b, origin: item.origin ?? null });
       setOnPhone(ok);
       if (!quiet) setMsg(ok ? "Saved. It opens even with no connection." : "Your phone has no space left for this.");
     } catch (e) { if (!quiet) setMsg((e as Error).message); }
     setBusy("");
   }
-  async function forget() { await removeOffline(k, id); setOnPhone(false); setMsg("Offline copy removed."); }
   async function showOriginal() {
     if (!it?.fileId) return;
     setBusy("Opening...");
     try { const b = await downloadFile(it.fileId); setOpenNow(true); setBlob(b); } catch (e) { setMsg((e as Error).message); }
     setBusy("");
   }
+  // One Save: the file becomes your own copy in My library, and that copy is kept on this phone straight away,
+  // so it opens with no data. Recent and the page you're on move across to the copy.
   async function saveToMine() {
+    if (!it) return;
     setBusy("Saving to My library...");
     const { data, error } = k === "p" ? await sb.rpc("save_school_item", { p_item: id }) : await sb.rpc("save_shared_handout", { p_handout: id });
+    if (error || !data) { setBusy(""); setMsg("Couldn't save it. Try again."); return; }
+    const copy = data as string;
+    try {
+      const b = blob ?? (it.fileId ? await downloadFile(it.fileId) : null);
+      const ok = await putOffline({ id: copy, k: "h", title: it.title, text: it.text, code: it.code, type: it.type, from: it.from, own: true,
+        fileId: it.fileId, mime: it.mime, blob: b, origin: k === "p" ? "school" : "buddy" });
+      if (ok && onPhone) await removeOffline(k, id); // an older "Save offline" copy of the same file
+    } catch {} // the Library keeps your newest files on the phone anyway, next time it opens
+    moveRecent(`${k}:${id}`, `h:${copy}`);
     setBusy("");
-    if (error || !data) { setMsg("Couldn't save it. Try again."); return; }
-    router.push(`/library/item/${data}?k=h`);
+    router.push(`/library/item/${copy}?k=h`);
   }
   async function del() {
     setBusy("Deleting...");
@@ -138,12 +155,14 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
     setBusy(""); setSheet("");
     if (error) { setMsg("Couldn't delete it. Check your connection and try again."); return; }
     await removeOffline("h", id);
+    dropRecent([`h:${id}`]);
     router.push("/library");
     router.refresh();
   }
   async function leaveShare() {
     if (it?.shareId) await sb.from("handout_shares").delete().eq("id", it.shareId);
     await removeOffline("h", id);
+    dropRecent([`h:${id}`]);
     router.push("/library");
   }
   async function moderate(action: "hide" | "restore" | "remove", reason = "") {
@@ -182,7 +201,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
   const [label, tc] = TYPE[it.type] ?? TYPE.handout;
   const q = `${k === "p" ? `paper=${id}` : `handout=${id}`}${it.courseId ? `&course=${it.courseId}` : ""}`;
   const words = it.text.trim() ? it.text.trim().split(/\s+/).length : 0;
-  const by = k === "p" ? (it.role && VERIFIED[it.role]) || "Shared by a student" : it.own ? "In your library" : `Shared by ${it.from || "a buddy"}`;
+  const by = k === "p" ? (it.role && VERIFIED[it.role]) || "Shared by a student" : it.own ? (it.origin === "school" ? "Saved from School library" : it.origin === "buddy" ? "Saved from a buddy" : "In your library") : `Shared by ${it.from || "a buddy"}`;
   return (
     <main className="pgf flex flex-col gap-4">
       <PageHead title="" back={back} right={it.own && !offline ? (
@@ -223,7 +242,7 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       <StudyClock source="read" />
       {/* The original file */}
       {it.fileId && it.mime && (blob ? (
-        <FileView blob={blob} mime={it.mime} title={it.title} readKey={`${k}:${id}`} startOpen={openNow} text={it.text}
+        <FileView blob={blob} mime={it.mime} title={it.title} readKey={`${k}:${id}`} startOpen={openNow} startPage={startAt} kind={it.type} text={it.text}
           quizHref={words > 0 && !offline ? `/practice/generate?${q}` : null} onKikiText={words > 0 ? () => setSheet("text") : undefined} />
       ) : offline ? (
         <p className="xs mu b7">The original isn&apos;t saved offline. Open it again when you&apos;re online.</p>
@@ -257,11 +276,11 @@ export default function ItemPage({ params }: { params: Promise<{ id: string }> }
       {!offline && (
         <div className="flex flex-col gap-2">
           {!it.own && (it.status ?? "active") === "active" && (
-            <button className="btn sec" onClick={saveToMine} disabled={!!busy}><Icon name="plus" size={19} sw={3} />Save to My library</button>
+            <>
+              <button className="btn sec" onClick={saveToMine} disabled={!!busy}><Icon name="plus" size={19} sw={3} />Save to My library</button>
+              <p className="xs mu b7 text-center">It goes into your account, and it opens with no data on this phone.</p>
+            </>
           )}
-          {!it.own && (onPhone
-            ? <button className="btn sec" onClick={forget}><Icon name="trash" size={18} />Remove offline copy</button>
-            : <button className="btn sec" onClick={() => keep(k, it, blob)} disabled={!!busy}><Icon name="check" size={19} sw={3} />Save offline</button>)}
           {it.shareId && <button className="btn sec" style={{ color: "var(--tail)" }} onClick={leaveShare}>Remove from my list</button>}
           {it.own && <button className="btn sec" style={{ color: "var(--tail)" }} onClick={() => setSheet("delete")}><Icon name="trash" size={19} />Delete</button>}
           {k === "p" && (mod.rep || mod.admin) && it.status === "active" && (

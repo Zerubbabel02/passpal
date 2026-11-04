@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
@@ -10,8 +10,9 @@ import { TYPE, VERIFIED, timeAgo } from "@/lib/library";
 import { loadDepartments, type Department } from "@/lib/schools";
 import type { TeamMember } from "@/lib/classRep";
 import { downloadFile } from "@/lib/files";
-import { FILE_TYPES } from "@/lib/fileRules";
-import { listOffline, offlineKeys, putOffline, type OfflineItem } from "@/lib/offline";
+import { FILE_TYPES, fileLabel } from "@/lib/fileRules";
+import { listOffline, offlineKeys, putOffline, removeOffline, type OfflineItem } from "@/lib/offline";
+import { dropRecent, finished, moveRecent, recentList, type RecentItem } from "@/lib/recent";
 import { levelLabel, levelsFor } from "@/lib/levels";
 
 type Origin = "school" | "buddy" | null;
@@ -21,6 +22,7 @@ type Row = {
   fileId?: string | null; setId?: string | null; parts?: number; partIds?: string[]; search?: string;
   origin?: Origin; copiedFrom?: string | null; sharedBy?: string | null;
   mine?: string | null; // a buddy's file: your own saved copy of it
+  phone?: boolean;      // only on this phone (kept with the older Save offline button)
 };
 // "Anto", "Anto and Favour", "Anto and 2 others".
 const names = (l: string[]) => (l.length <= 1 ? l[0] ?? "a buddy" : l.length === 2 ? `${l[0]} and ${l[1]}` : `${l[0]} and ${l.length - 1} others`);
@@ -127,6 +129,7 @@ export default function Library() {
             <Icon name="search" size={18} className="fa" style={{ position: "absolute", left: 14, top: 17 }} />
             <input className="inp" style={{ paddingLeft: 40 }} placeholder={tab === "mine" ? "Search your files" : "Search by title, course or year"} value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
+          {!q.trim() && <Recent me={me} offline={offline} saved={saved} />}
         </>
       )}
       {shelf && notice}
@@ -146,9 +149,59 @@ function UrlWatch({ onChange }: { onChange: (s: string) => void }) {
 }
 type Nav = { open: (url: string) => void; close: (url: string) => void };
 
+// Recent: the last 2 files read, newest on the left, on both tabs. A tap goes straight into the reader on the page
+// you stopped on (page 1 again once finished). With no data, files that aren't on this phone are greyed out.
+// Deleted or hidden files drop out. Hidden when empty.
+function Recent({ me, offline, saved }: { me: Me | null; offline: boolean; saved: Set<string> }) {
+  const sb = createClient();
+  const router = useRouter();
+  const [list, setList] = useState<RecentItem[]>([]);
+  useEffect(() => { setList(recentList()); }, []);
+  useEffect(() => {
+    if (!me || offline) return;
+    const all = recentList();
+    const ids = (k: string) => all.filter((x) => x.key.startsWith(`${k}:`)).map((x) => x.key.slice(2));
+    const h = ids("h"), p = ids("p");
+    if (!h.length && !p.length) return;
+    (async () => {
+      const [a, b] = await Promise.all([h.length ? sb.from("handouts").select("id").in("id", h) : null, p.length ? sb.from("library_items").select("id,status").in("id", p) : null]);
+      if (a?.error || b?.error) return;
+      const keep = new Set([...(a?.data ?? []).map((x) => `h:${x.id}`), ...(b?.data ?? []).filter((x) => x.status === "active").map((x) => `p:${x.id}`)]);
+      const gone = all.filter((x) => !keep.has(x.key)).map((x) => x.key);
+      if (gone.length) { dropRecent(gone); setList(recentList()); }
+    })().catch(() => {});
+  }, [me, offline]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const two = list.slice(0, 2);
+  if (!two.length) return null;
+  return (
+    <>
+      <div className="lb-rh"><b>Recent</b><span>{offline ? "Saved files open with no data" : "Picks up where you stopped"}</span></div>
+      <div className="lb-rk2">
+        {two.map((x) => {
+          const k = x.key.slice(0, 1), id = x.key.slice(2);
+          const nd = offline && !saved.has(x.key), done = finished(x);
+          const bar = x.mime === "application/pdf" && x.pages > 0;
+          const pct = done ? 100 : Math.round((Math.min(x.page, x.pages) / Math.max(x.pages, 1)) * 100);
+          const what = x.mime.startsWith("image/") ? "Photo" : bar ? `p.${Math.min(x.page, x.pages)}/${x.pages}` : fileLabel(x.mime);
+          return (
+            <button key={x.key} className={`lb-rk${nd ? " nd" : ""}`} style={{ ["--c" as string]: (TYPE[x.type] ?? TYPE.handout)[2] }} disabled={nd}
+              aria-label={`${x.title}, ${nd ? "needs data" : done ? "finished" : what}`}
+              onClick={() => router.push(`/library/item/${id}?k=${k}&read=1${done ? "&page=1" : ""}&from=${encodeURIComponent(here())}`)}>
+              <b>{x.title}</b>
+              <span>{bar && !nd && <span className="pbar"><i style={{ width: `${pct}%` }} /></span>}<small>{nd ? "Needs data" : done ? "Finished" : what}</small></span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 // Saves your own items for offline in the background. One run at a time, even when the Library is opened again
-// while it's still going.
+// while it's still going. `tried`: older offline copies already offered to My library this time the app is open.
 let syncing: Promise<void> | null = null;
+const tried = new Set<string>();
 
 // One compact row: the file's tile (PDF/DOC badge), its title and one line about it. `end` sits on the right (a Save
 // button); without it the row shows a chevron.
@@ -271,36 +324,60 @@ function MyLibrary({ me, q, setSaved, offline, setOffline, shelf, nav }: {
       const setMap = new Map((sts ?? []).map((x) => [x.id as string, x as SetInfo]));
       setOwn(rows); setShared(sharedRows); setSets(setMap);
       lastList = { uid: me.id, own: rows, shared: sharedRows, sets: [...setMap] };
-      if (!syncing) syncing = syncOwn(rows).finally(() => { syncing = null; setTick((t) => t + 1); });
+      if (!syncing) syncing = adoptOld().then((changed) => { if (changed) setReload((n) => n + 1); return syncOwn(rows); })
+        .finally(() => { syncing = null; setTick((t) => t + 1); });
     })().catch(() => { setOffline(true); fromLocal(); });
   }, [me, offline, reload]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keeps one of your own items on this phone (its text and original). null: not this time (no connection).
+  async function keepOne(r: Row) {
+    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+    const { data } = await sb.from("handouts").select("extracted_text").eq("id", r.id).maybeSingle();
+    let blob: Blob | null = null;
+    if (r.fileId && !saveData) blob = await downloadFile(r.fileId).catch(() => null);
+    if (r.fileId && !blob && !saveData) return null; // try again next time
+    return putOffline({ id: r.id, k: "h", title: r.title, text: data?.extracted_text ?? "", code: r.code, type: r.type, own: true,
+      fileId: r.fileId ?? null, mime: r.fileMime, blob, origin: r.origin ?? null, from: r.from ?? null });
+  }
   // Your own items are kept on this phone: anything not saved yet is fetched quietly in the background, newest
   // first (up to 40), skipping big files on "data saver". Where each came from is kept with it, so My library
   // shows the right sections with no data.
   async function syncOwn(rows: Row[]) {
     const have = new Map((await listOffline()).map((x) => [x.key, x]));
     const keys = new Set(have.keys());
-    const saveData = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
     for (const r of rows.slice(0, 40)) {
       const l = have.get(`h:${r.id}`);
       if (l) {
         if ((l.origin ?? null) !== (r.origin ?? null) || l.title !== r.title) await putOffline({ ...l, title: r.title, origin: r.origin ?? null, from: r.from ?? l.from ?? null });
         continue;
       }
-      const { data } = await sb.from("handouts").select("extracted_text").eq("id", r.id).maybeSingle();
-      let blob: Blob | null = null;
-      if (r.fileId && !saveData) blob = await downloadFile(r.fileId).catch(() => null);
-      if (r.fileId && !blob && !saveData) continue; // try again next time
-      const ok = await putOffline({ id: r.id, k: "h", title: r.title, text: data?.extracted_text ?? "", code: r.code, type: r.type, own: true,
-        fileId: r.fileId ?? null, mime: r.fileMime, blob, origin: r.origin ?? null, from: r.from ?? null });
+      const ok = await keepOne(r);
+      if (ok === null) continue;
       if (!ok) break; // the phone is out of space: stop, and try again another time
       keys.add(`h:${r.id}`);
       setSaved(new Set(keys));
     }
   }
+  // Files kept with the older "Save offline" button (School files, buddies' files) become My library saves once
+  // online, as if Save were tapped. One that can't be saved any more (removed, or no longer shared) stays on the
+  // phone and still shows in its section.
+  async function adoptOld() {
+    let changed = false;
+    for (const x of (await listOffline()).filter((l) => !l.own && !tried.has(l.key))) {
+      tried.add(x.key);
+      const { data } = x.k === "p" ? await sb.rpc("save_school_item", { p_item: x.id }) : await sb.rpc("save_shared_handout", { p_handout: x.id });
+      if (!data) continue;
+      const copy = data as string;
+      if (!(await putOffline({ ...x, id: copy, k: "h", own: true, origin: x.k === "p" ? "school" : "buddy" }))) break;
+      await removeOffline(x.k, x.id);
+      moveRecent(x.key, `h:${copy}`);
+      changed = true;
+    }
+    if (changed) setSaved(await offlineKeys());
+    return changed;
+  }
 
-  // A buddy's file (or every part of a shared set) becomes your own copy.
+  // One Save: a buddy's file (or every part of a shared set) becomes your own copy, kept on this phone at once.
   async function save(r: Row) {
     setBusy(r.id); setNote("");
     const copies = new Map<string, string>();
@@ -309,10 +386,16 @@ function MyLibrary({ me, q, setSaved, offline, setOffline, shelf, nav }: {
       if (error || !data) break;
       copies.set(id, data as string);
     }
-    setBusy("");
     if (copies.size < (r.partIds?.length ?? 1)) setNote("Couldn't save it. Check your connection and try again.");
-    if (!copies.size) return;
+    if (!copies.size) { setBusy(""); return; }
     setShared((l) => l.map((x) => (copies.has(x.id) ? { ...x, mine: copies.get(x.id) } : x)));
+    for (const [orig, copy] of copies) {
+      const part = shared.find((x) => x.id === orig);
+      if (part) await keepOne({ ...part, id: copy, origin: "buddy" }).catch(() => null);
+      moveRecent(`h:${orig}`, `h:${copy}`);
+    }
+    setSaved(await offlineKeys());
+    setBusy("");
     setReload((n) => n + 1);
   }
 
@@ -353,14 +436,17 @@ function MyLibrary({ me, q, setSaved, offline, setOffline, shelf, nav }: {
   const withMine = shared.map((r) => ({ ...r, mine: r.mine ?? byCopied.get(r.id) ?? (r.fileId ? ownByFile.get(r.fileId) : undefined) ?? null }));
   const sharedIds = new Set(shared.map((r) => r.id)), sharedFiles = new Set(shared.flatMap((r) => (r.fileId ? [r.fileId] : [])));
   const orphans = buddyCopies.filter((c) => !(c.copiedFrom && sharedIds.has(c.copiedFrom)) && !(c.fileId && sharedFiles.has(c.fileId))).map((c) => ({ ...c, mine: c.id }));
-  const buddies = [...toCards(withMine), ...orphans].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
+  // A buddy's file kept with the older Save offline button that can't be saved any more still shows, from the phone.
+  const phoneShares: Row[] = local.filter((x) => x.k === "h" && !x.own && !sharedIds.has(x.id))
+    .map((x) => ({ id: x.id, title: x.title, type: x.type || "handout", code: x.code ?? null, at: "", fileMime: x.mime ?? null, from: x.from ?? null, phone: true }));
+  const buddies = [...toCards(withMine), ...orphans, ...phoneShares].sort((a, b) => (b.at || "").localeCompare(a.at || ""));
 
   const needle = q.trim().toLowerCase();
   const buddyHref = (r: Row) => (r.parts ? `/library/set/${r.setId}` : r.mine ? itemHref(r.mine, "h") : itemHref(r.id, "h"));
   const savedHref = (r: Row) => itemHref(r.id, r.k ?? "h");
   const buddyEnd = (r: Row) => (r.mine
     ? <span className="lb-ok" title="Saved to My library" aria-label="Saved to My library"><Icon name="check" size={17} sw={3} /></span>
-    : offline || !me ? undefined
+    : offline || !me || r.phone ? undefined
     : <button className="lb-save" disabled={!!busy} onClick={() => save(r)}>{busy === r.id ? "Saving..." : <><Icon name="plus" size={13} sw={3.2} />Save</>}</button>);
   const buddyMeta = (r: Row) => <><span className="lb-by">From {r.from || "a buddy"}</span> · {kindLine(r, r.parts ? ` · ${r.parts} parts` : "")}</>;
 

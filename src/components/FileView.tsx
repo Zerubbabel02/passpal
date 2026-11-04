@@ -7,14 +7,16 @@ import { FILE_TYPES, fileLabel } from "@/lib/fileRules";
 
 // An original file on an item page: the top of page 1 (or the photo) as a card. Tapping it opens the
 // full-screen reader. Drawn on the phone with pdf.js, so it works offline and on phones without a PDF viewer.
-// "Save to phone" keeps a copy in Downloads.
-export default function FileView({ blob, mime, title, readKey, quizHref, onKikiText, startOpen = false, text }: {
+// "Download a copy" (the reader's ⋯ menu) keeps a copy in Downloads; Word and PowerPoint files keep a visible
+// button, since the phone's office app opens the original.
+export default function FileView({ blob, mime, title, readKey, quizHref, onKikiText, startOpen = false, startPage, text, kind }: {
   blob: Blob; mime: string; title: string; readKey: string;
-  quizHref?: string | null; onKikiText?: () => void; startOpen?: boolean; text?: string;
+  quizHref?: string | null; onKikiText?: () => void; startOpen?: boolean; startPage?: number; text?: string; kind?: string;
 }) {
   const isPdf = mime === "application/pdf";
   const [url, setUrl] = useState("");
   const [open, setOpen] = useState(startOpen);
+  const [first, setFirst] = useState(startOpen); // opened straight away (from Recent): only that first open uses startPage
   const [pages, setPages] = useState(0);
   const [err, setErr] = useState("");
   const thumb = useRef<HTMLSpanElement>(null);
@@ -43,7 +45,7 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
         await page.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport: v }).promise;
         if (!dead) el.replaceChildren(c);
       } finally { d.destroy(); }
-    })().catch((e) => { console.error("PDF preview failed:", e); setErr("Couldn't show this PDF here. Use Save to phone to open it in a PDF app."); });
+    })().catch((e) => { console.error("PDF preview failed:", e); setErr("Couldn't show this PDF here. Download a copy to open it in a PDF app."); });
     return () => { dead = true; };
   }, [blob, isPdf]);
 
@@ -68,11 +70,11 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
         <span className="ico-t" style={{ width: 42, height: 42, background: "var(--grape)", color: "#fff" }}><Icon name="book" size={20} /></span>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span className="sm b9 fx" style={{ display: "block" }}>The original {fileLabel(mime)}</span>
-          <span className="xs mu b7">Save it to open it in your phone&apos;s office app</span>
+          <span className="xs mu b7">Download it to open it in your phone&apos;s office app</span>
         </span>
       </div>
-      {url && <a href={url} download={name} className="chip" style={{ alignSelf: "flex-start" }}><Icon name="download" size={15} sw={2.6} />Save to phone</a>}
-      {open && text?.trim() && <Reader blob={blob} mime={mime} text={text} title={title} saveName={name} memKey={readKey} quizHref={quizHref} onKikiText={onKikiText} onClose={() => setOpen(false)} />}
+      {url && <a href={url} download={name} className="chip" style={{ alignSelf: "flex-start" }}><Icon name="download" size={15} sw={2.6} />Download a copy</a>}
+      {open && text?.trim() && <Reader blob={blob} mime={mime} text={text} title={title} saveName={name} memKey={readKey} quizHref={quizHref} onKikiText={onKikiText} kind={kind} onClose={() => setOpen(false)} />}
     </div>
   );
   return (
@@ -88,18 +90,20 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
               <Icon name={isPdf ? "book" : "image"} size={19} /></span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="sm b9 fx" style={{ display: "block" }}>{at > 1 ? `Continue reading · page ${at}` : "Read full screen"}</span>
-              <span className="xs mu b7">{isPdf ? (pages ? `${pages} page${pages === 1 ? "" : "s"} · pinch to zoom` : "Opening...") : "Photo · pinch to zoom"}</span>
+              <span className="xs mu b7">{isPdf ? (pages ? `${pages} page${pages === 1 ? "" : "s"} · ${at > 1 ? `you stopped on page ${at}` : "pinch to zoom"}` : "Opening...") : "Photo · pinch to zoom"}</span>
+              {isPdf && at > 1 && pages > 1 && <span className="pbar"><i style={{ width: `${Math.round((Math.min(at, pages) / pages) * 100)}%` }} /></span>}
             </span>
             <Icon name="expand" size={20} sw={2.6} className="fa" />
           </span>
         </button>
       )}
-      {url && (
+      {/* The reader's ⋯ menu has Download a copy; when the preview fails, the button stays here instead. */}
+      {url && err && (
         <a href={url} download={name} className="chip" style={{ alignSelf: "flex-start" }}>
-          <Icon name="download" size={15} sw={2.6} />Save to phone
+          <Icon name="download" size={15} sw={2.6} />Download a copy
         </a>
       )}
-      {open && <Reader blob={blob} mime={mime} title={title} saveName={name} memKey={readKey} quizHref={quizHref} onKikiText={onKikiText} onClose={() => setOpen(false)} />}
+      {open && <Reader blob={blob} mime={mime} title={title} saveName={name} memKey={readKey} quizHref={quizHref} onKikiText={onKikiText} startPage={first ? startPage : undefined} kind={kind} onClose={() => { setOpen(false); setFirst(false); }} />}
     </div>
   );
 }

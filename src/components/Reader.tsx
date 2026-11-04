@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { BottomSheet } from "./Sheet";
 import { openPdf } from "@/lib/pdf";
+import { addRecent, updateRecent } from "@/lib/recent";
 
 type Doc = Awaited<ReturnType<typeof openPdf>>;
 type Props = {
@@ -22,6 +23,7 @@ type Props = {
   extraBar?: React.ReactNode;
   onNearEnd?: () => void;         // 3 pages from the end: get the next part ready
   onPastEnd?: () => void;         // scrolled right past the end
+  kind?: string;                  // a Library item's kind (handout, past_question, notes): the file joins Recent
 };
 const MAXZ = 4;
 const BUDGET = 6_000_000;  // most pixels one page may use (keeps memory low on cheap phones)
@@ -34,7 +36,7 @@ export function lastPage(k: string) { try { return Number(localStorage.getItem(P
 // to zoom, "3 of 12" with a jump to any page, tap the page to hide the bars, night mode, and it reopens where
 // you stopped. Pages are drawn on the phone (pdf.js) only when they're near the screen, so big PDFs stay light,
 // and it all works offline. Phone back button closes it.
-export default function Reader({ blob, mime, title, saveName, memKey, quizHref, onKikiText, onClose, text, canSave = true, embedded, startPage, banner, before, after, extraBar, onNearEnd, onPastEnd }: Props) {
+export default function Reader({ blob, mime, title, saveName, memKey, quizHref, onKikiText, onClose, text, canSave = true, embedded, startPage, banner, before, after, extraBar, onNearEnd, onPastEnd, kind }: Props) {
   const router = useRouter();
   const isPdf = mime === "application/pdf";
   const isText = !isPdf && !mime.startsWith("image/");
@@ -83,6 +85,17 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
     return () => URL.revokeObjectURL(u);
   }, [blob]);
 
+  // Recent: the file goes to the front of the Library's Recent row, and keeps its page count there.
+  useEffect(() => {
+    if (startPage === 1) remember(1);
+    if (kind) addRecent({ key: memKey, title, type: kind, mime, page: startPage === 1 ? 1 : lastPage(memKey), pages: isPdf ? 0 : 1 });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (kind && n) updateRecent(memKey, { pages: isPdf ? n : 1 }); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
+  function remember(p: number) {
+    try { localStorage.setItem(PAGE_KEY(memKey), String(p)); } catch {}
+    if (kind) updateRecent(memKey, { page: p });
+  }
+
   useEffect(() => { if (isText) setN(1); }, [isText]);
   useEffect(() => { if (banner) flash(banner); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (n && n < 4) onNearEnd?.(); }, [n]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,7 +110,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
       const v = (await d.getPage(1)).getViewport({ scale: 1 });
       setRatio(v.height / v.width);
       setN(d.numPages);
-    }).catch((e) => { console.error("PDF open failed:", e); setErr("Couldn't open this PDF here. Use Save to phone (the ⋯ menu) to open it in another app."); });
+    }).catch((e) => { console.error("PDF open failed:", e); setErr("Couldn't open this PDF here. Use Download a copy (the ⋯ menu) to open it in another app."); });
     return () => { dead = true; doc.current?.destroy(); doc.current = null; };
   }, [blob, isPdf]);
 
@@ -186,7 +199,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
     if (p > 1 && p <= n) {
       requestAnimationFrame(() => scrollToPage(p));
       curRef.current = p; setCur(p);
-      if (startPage === undefined) flash(`Page ${p}, where you stopped`);
+      if (startPage === undefined) flash(`Back where you stopped: page ${p}`);
     }
   }, [n, fitW]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -209,7 +222,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
       if (p >= n - 3) onNearEnd?.();
       if (p !== curRef.current) {
         curRef.current = p; setCur(p);
-        try { localStorage.setItem(PAGE_KEY(memKey), String(p)); } catch {}
+        remember(p);
       }
     });
   }
@@ -222,7 +235,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
     const q = clamp(Math.round(p) || 1, 1, n);
     scrollToPage(q);
     curRef.current = q; setCur(q);
-    try { localStorage.setItem(PAGE_KEY(memKey), String(q)); } catch {}
+    remember(q);
   }
 
   // Zoom around a point on the screen (pinch centre, double-tap spot, or the mouse with Ctrl + wheel).
@@ -317,7 +330,7 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
           {before}
           {isText ? (
             <div className="rdr-text" style={{ fontSize: 16 * zoom }}>
-              <p className="xs b7" style={{ opacity: 0.7, marginBottom: 14 }}>This is what Kiki read from the file, with pictures described in words.{canSave ? " For the original, use Save to phone in the ⋯ menu." : ""}</p>
+              <p className="xs b7" style={{ opacity: 0.7, marginBottom: 14 }}>This is what Kiki read from the file, with pictures described in words.{canSave ? " For the original, use Download a copy in the ⋯ menu." : ""}</p>
               {text}
             </div>
           ) : isPdf ? (
@@ -348,13 +361,14 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
           <div className="rdr-catch" onClick={() => setMenu(false)} />
           <div className="rdr-menu card flat">
             {onKikiText && <button className="lrow" onClick={() => { setMenu(false); onKikiText(); }}><Icon name="eye" size={19} />See what Kiki read</button>}
-            {url && canSave && <a className="lrow" href={url} download={saveName} onClick={() => setMenu(false)}><Icon name="download" size={19} />Save to phone</a>}
+            {url && canSave && <a className="lrow" href={url} download={saveName} onClick={() => setMenu(false)}><Icon name="download" size={19} />Download a copy</a>}
             <button className="lrow" onClick={() => { toggleNight(); setMenu(false); }}><Icon name={night ? "sun" : "moon"} size={19} />{night ? "Day mode" : "Night mode"}</button>
           </div>
         </>
       )}
 
       <div className="rdr-bar rdr-bot">
+        {isPdf && n > 1 && <span className="rdr-prog" aria-hidden="true"><i style={{ width: `${Math.round((cur / n) * 100)}%` }} /></span>}
         {isPdf && n > 0 ? (
           <button className="rdr-pill" onClick={() => setJump(true)} aria-label={`Page ${cur} of ${n}. Go to another page`}>
             <span className="fx">{cur}</span><span className="mu" style={{ fontWeight: 700 }}>of {n}</span><Icon name="chevu" size={14} sw={3} />

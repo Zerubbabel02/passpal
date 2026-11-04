@@ -131,6 +131,15 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - Each group is `/me/settings/[group]`; Look and feel stays `/me/appearance`. `/me/settings` only redirects (`?goal=1` opens the Study screen's goal picker, otherwise `/me#settings`).
 - Every icon on the tab's lower half is used once. The gear, Redo setup and the Leaderboard, Tutor sessions and Appearance rows were removed on purpose (Home, Study buddies and the Tutors tab already open them).
 
+## Library (Course Shelves, 4 Nov 2026, migration 032)
+- Both tabs: title (+ on My library), switch, search, Recent, then the content. Typing in search shows matching files as one plain list (Recent hides).
+- School library: the class card and rep line, then one row per course with files (code badge, counts, New for files from the last 7 days), all made from one `library_items` query per class (`lastItems` keeps it). A course opens in the same page: Past questions / Handouts / Notes tabs, year chips, files grouped by session.
+- My library: Saved from School library (by course code), Your uploads (sets as one card), Shared by buddies (Save button, or a tick once you have your own copy; saved copies stay here). `handouts.saved_from` ('school' | 'buddy') and `shared_by` (032) are set by `save_school_item` / `save_shared_handout`; uploads are null. The offline store keeps `origin` too, so the sections work with no data.
+- One Save (file page, and the buddies' Save button): the copy goes into the account and onto the phone at once. There's no Save offline button any more; copies kept with it (non-own IndexedDB items) are saved to My library the next time the Library opens online (`adoptOld`), or still show in their section if that fails.
+- Downloads: "Download a copy" in the reader's ⋯ menu; Word/PowerPoint keep a visible button; PDFs and photos show one only if the preview fails.
+- Recent (`lib/recent.ts`, localStorage `pp-recent`): a file joins when the Reader opens it with `kind` (item page only, not set parts), newest first, no duplicates, with page and page count. A card opens `/library/item/<id>?k=..&read=1` (plus `&page=1` once Finished), which goes straight into the reader. Saving moves the card and page to the new copy (`moveRecent`). The Library drops deleted or hidden files when online. Sign-out clears it with `pp-page-*` and `pp-set-*`.
+- The address holds the tab, the class (`dept`, `level`) and the open course (`c`: a course id on School library, a code on My library). `UrlWatch` (useSearchParams in its own Suspense) follows it, so phone back and the tab bar work; file links carry `from=` so the item page's Back returns to the course.
+
 ## Lessons already learned
 - Postgres regular expressions cap `{n,m}` at 255: use `\S{4,}` plus `char_length() <= 300`.
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
