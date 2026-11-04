@@ -212,9 +212,9 @@ function FileRow({ r, href, meta, end }: { r: Row; href: string; meta: React.Rea
   return (
     <div className="lb-row" style={{ ["--c" as string]: col, ["--ci" as string]: INK[r.type] ?? INK.handout, opacity: r.hidden ? 0.65 : 1 }}>
       <Link href={href} className="lb-main">
-        <span className="lb-ic"><Icon name={photo ? "image" : "book"} size={18} />{tag && <i>{tag}</i>}</span>
+        <span className="lb-ic"><Icon name={photo ? "image" : "book"} size={21} />{tag && <i>{tag}</i>}</span>
         <span className="lb-tx"><b>{r.title}</b><span>{meta}</span></span>
-        {!end && <Icon name="chev" size={16} sw={3} className="fa" />}
+        {!end && <Icon name="chev" size={18} sw={3} className="fa" />}
       </Link>
       {end}
     </div>
@@ -227,13 +227,13 @@ function CourseRow({ code, name, sub, fresh, onClick }: { code: string; name?: s
       <span className="lb-ic lb-cc">{badge}</span>
       <span className="lb-tx"><b>{code}{name ? ` · ${name}` : ""}</b><span>{sub}</span></span>
       {fresh && <span className="lb-new">New</span>}
-      <Icon name="chev" size={16} sw={3} className="fa" />
+      <Icon name="chev" size={18} sw={3} className="fa" />
     </button>
   );
 }
 const List = ({ children }: { children: React.ReactNode }) => <div className="lb-list">{children}</div>;
 const Head = ({ title, sub }: { title: string; sub?: string }) => <div className="lb-sh"><b>{title}</b>{sub && <span>{sub}</span>}</div>;
-const Shim = () => <div className="lb-list">{[0, 1, 2].map((i) => <div key={i} className="lb-main"><span className="shim" style={{ display: "block", width: 36, height: 36, borderRadius: 11 }} /><span className="shim" style={{ display: "block", flex: 1, height: 14, borderRadius: 7 }} /></div>)}</div>;
+const Shim = () => <div className="lb-list">{[0, 1, 2].map((i) => <div key={i} className="lb-main"><span className="shim" style={{ display: "block", width: 42, height: 42, borderRadius: 13 }} /><span className="shim" style={{ display: "block", flex: 1, height: 14, borderRadius: 7 }} /></div>)}</div>;
 const kindLine = (r: Row, extra = "") => <><u>{(TYPE[r.type] ?? TYPE.handout)[0]}</u>{r.code ? ` · ${r.code}` : ""}{extra}</>;
 const counts = (n: Record<string, number>) => KINDS.filter((k) => n[k]).map((k) => `${n[k]} ${PLURAL[k][n[k] === 1 ? 0 : 1]}`).join(" · ");
 // A back arrow with the course's code and a line under it, at the top of a course.
@@ -631,7 +631,7 @@ function SchoolLibrary({ me, q, offline, start, shelf, nav, toMine }: {
         : needle ? (() => {
           const hits = items.filter((r) => match(r, needle));
           return hits.length ? <div style={{ marginTop: 14 }}><List>{hits.map((r) => (
-            <FileRow key={r.id} r={r} href={itemHref(r.id, "p")} meta={<>{verified(r) && <Verified size={13} />}{kindLine(r, `${r.session || r.year ? ` · ${r.session || r.year}` : ""}${r.hidden ? " · Hidden" : ""}`)}</>} />
+            <FileRow key={r.id} r={r} href={itemHref(r.id, "p")} meta={<>{verified(r) && <Verified size={15} />}{kindLine(r, `${r.session || r.year ? ` · ${r.session || r.year}` : ""}${r.hidden ? " · Hidden" : ""}`)}</>} />
           ))}</List></div> : <Empty title="Nothing matches that" body="Try another word, or the course code." />;
         })()
         : !items.length ? <Empty title="Nothing here yet" body="When your class rep adds handouts and past questions for this class, they appear here." />
@@ -691,7 +691,7 @@ function CoursePage({ course, items }: { course: Course; items: Row[] }) {
           <p className="lb-gh">{y}</p>
           <List>{l.map((r) => (
             <FileRow key={r.id} r={r} href={itemHref(r.id, "p")}
-              meta={<>{r.role && VERIFIED[r.role] ? <><Verified size={13} /><span className="lb-v">{VERIFIED[r.role]}</span></> : <u>{(TYPE[r.type] ?? TYPE.handout)[0]}</u>}
+              meta={<>{r.role && VERIFIED[r.role] ? <><Verified size={15} /><span className="lb-v">{VERIFIED[r.role]}</span></> : <u>{(TYPE[r.type] ?? TYPE.handout)[0]}</u>}
                 {` · ${timeAgo(r.at)}`}{r.hidden && <span className="lb-hid"> · Hidden</span>}</>} />
           ))}</List>
         </div>
