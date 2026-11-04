@@ -3,7 +3,7 @@ import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
 import { broadcast, pushTo } from "@/lib/push";
 import { firstName } from "@/lib/me";
-import { BOOKING_COLS, chatOpen, lengthText, MAX_MESSAGES_PER_MINUTE, MAX_OPEN_REQUESTS, maskContacts, meetLink, modeText, priceText, RATE_WINDOW_MS, whenText, type Booking, type Offer } from "@/lib/sessions";
+import { BOOKING_COLS, chatOpen, lengthText, MAX_MESSAGES_PER_MINUTE, MAX_OPEN_REQUESTS, maskContacts, meetLink, modeText, priceText, RATE_WINDOW_MS, REQUEST_LENGTHS, requestPrice, whenText, type Booking, type Offer } from "@/lib/sessions";
 
 type Row = Booking & { first_reply_at: string | null; student_read_at: string | null; tutor_read_at: string | null };
 const OK = (extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...extra });
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const body = maskContacts(text(a.message, 2000));
     if (!body.text) return fail("Tell the tutor what you need help with.");
     if (tutorId === user.id) return fail("That's your own tutor profile.");
-    const { data: tutor } = await db.from("tutors").select("id,hourly_rate,verification_status,left_at").eq("id", tutorId).maybeSingle();
+    const { data: tutor } = await db.from("tutors").select("id,hourly_rate,verification_status,left_at,teach_mode").eq("id", tutorId).maybeSingle();
     if (!tutor || tutor.left_at || tutor.verification_status === "rejected") return fail("This tutor is no longer listed.", 404);
     if (await blockedBetween(user.id, tutorId)) return fail("You can't send this tutor a request.", 403);
     const { data: open } = await db.from("bookings").select("id,tutor_id").eq("student_id", user.id).eq("status", "requested");
@@ -39,16 +39,20 @@ export async function POST(request: Request) {
     if (same) return OK({ bookingId: same.id, existing: true });
     if ((open ?? []).length >= MAX_OPEN_REQUESTS) return fail(`You have ${MAX_OPEN_REQUESTS} open requests. Wait for an answer or cancel one first.`, 429);
     const preferred = typeof a.preferredAt === "string" && !Number.isNaN(Date.parse(a.preferredAt)) ? new Date(a.preferredAt).toISOString() : null;
-    const mode = a.mode === "online" ? "online" : "in_person";
+    // Only a way the tutor teaches; the length (from the new request screen) prices the session from their rate.
+    const mode = tutor.teach_mode === "online" ? "online" : tutor.teach_mode === "both" && a.mode === "online" ? "online" : "in_person";
+    const minutes = Math.round(Number(a.minutes)) || 0;
+    if (minutes && !REQUEST_LENGTHS.includes(minutes)) return fail("Pick how long the session lasts.");
+    if (minutes && (!preferred || Date.parse(preferred) < Date.now())) return fail("Pick a day and time that hasn't passed yet.");
     const courseId = typeof a.courseId === "string" && a.courseId ? a.courseId : null;
     const now = new Date().toISOString();
-    const { data: made, error } = await db.from("bookings").insert({ student_id: user.id, tutor_id: tutorId, course_id: courseId, amount: tutor.hourly_rate ?? null, status: "requested",
-      message: body.text, mode, preferred_at: preferred, expires_at: new Date(Date.now() + 3 * 86400000).toISOString(), last_message_at: now, student_read_at: now }).select("id,courses(code)").single();
+    const { data: made, error } = await db.from("bookings").insert({ student_id: user.id, tutor_id: tutorId, course_id: courseId, amount: minutes ? requestPrice(tutor.hourly_rate, minutes) : tutor.hourly_rate ?? null,
+      status: "requested", message: body.text, mode, preferred_at: preferred, minutes: minutes || null, expires_at: new Date(Date.now() + 3 * 86400000).toISOString(), last_message_at: now, student_read_at: now }).select("id,courses(code)").single();
     if (error || !made) return fail("Couldn't send your request. Try again.", 502);
     await db.from("booking_messages").insert({ booking_id: made.id, sender_id: user.id, body: body.text, masked: body.masked });
     const course = (Array.isArray(made.courses) ? made.courses[0] : made.courses) as { code: string } | null | undefined;
     await pushTo([tutorId], { kind: "session", url: `/tutors/sessions/${made.id}`, tag: `chat-${made.id}`, title: `${myName} wants a session`,
-      body: `${course?.code ?? "General"} · ${modeText(mode)}. Open the chat to reply.` }, { ttl: 86400 }).catch(() => 0);
+      body: `${course?.code ?? "General"} · ${modeText(mode)}${minutes && preferred ? ` · ${whenText(preferred)} · ${lengthText(minutes)}` : ""}. Open the chat to reply.` }, { ttl: 86400 }).catch(() => 0);
     return OK({ bookingId: made.id });
   }
 
@@ -135,6 +139,28 @@ export async function POST(request: Request) {
       await say({ system: true, body: `Session agreed: ${whenText(offer.starts_at)}, ${lengthText(offer.minutes)}, ${modeText(offer.mode).toLowerCase()}.` });
       await changed();
       await ping(`${myName} accepted your offer`, `${whenText(offer.starts_at)} · ${lengthText(offer.minutes)}`);
+      return OK();
+    }
+
+    // The tutor books the request as the student asked: time, length, way and price, with no offer in between.
+    case "accept": {
+      if (!isTutor || b.status !== "requested" || !chatOpen(b)) return refuse();
+      if (!b.preferred_at || !b.minutes) return refuse("This request has no time set. Send an offer instead.");
+      if (Date.parse(b.preferred_at) < Date.now()) return refuse("That time has passed. Suggest a change instead.");
+      const place = b.mode === "in_person" ? maskContacts(text(a.place, 120)).text || null : null;
+      const { data: done } = await db.from("bookings").update({ status: "accepted", agreed_at: stamp(), starts_at: b.preferred_at, place, expires_at: null, ...(b.first_reply_at ? {} : { first_reply_at: stamp() }) })
+        .eq("id", b.id).eq("status", "requested").select("id");
+      if (!done?.length) return refuse();
+      await closeOffers();
+      await say({ system: true, body: `Session agreed: ${whenText(b.preferred_at)}, ${lengthText(b.minutes)}, ${modeText(b.mode).toLowerCase()}.` });
+      await changed();
+      await ping(`${myName} accepted your request`, `${whenText(b.preferred_at)} · ${lengthText(b.minutes)}`);
+      return OK();
+    }
+
+    // Closing the "Session booked" pop-up, so each person sees it once.
+    case "seen_booked": {
+      await db.from("bookings").update({ [isTutor ? "tutor_seen_booked_at" : "student_seen_booked_at"]: stamp() }).eq("id", b.id);
       return OK();
     }
 

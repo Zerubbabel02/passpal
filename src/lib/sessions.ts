@@ -39,6 +39,14 @@ export function sessionEnd(b: Pick<Booking, "starts_at" | "minutes">) {
 export function roomWindowOpen(b: Pick<Booking, "starts_at" | "minutes">, now = Date.now()) {
   return !!b.starts_at && now >= Date.parse(b.starts_at) - JOIN_BEFORE_MS && now <= sessionEnd(b) + ROOM_AFTER_MS;
 }
+// When the call can be joined and when it closes, for telling people in advance.
+export const roomTimes = (b: Pick<Booking, "starts_at" | "minutes">) => ({ joinFrom: Date.parse(b.starts_at ?? "") - JOIN_BEFORE_MS, closesAt: sessionEnd(b) + ROOM_AFTER_MS });
+
+// A request now carries the day, time and length, priced from the tutor's rate, so the tutor can accept it as it is.
+// Older requests have no length and still go through an offer.
+export const REQUEST_LENGTHS = [60, 90, 120];
+export const requestPrice = (rate: number | null | undefined, minutes: number) => Math.round(((rate ?? 0) * minutes) / 60);
+export const hasRequestedTime = (b: Pick<Booking, "status" | "preferred_at" | "minutes">) => b.status === "requested" && !!b.preferred_at && !!b.minutes;
 
 const DATE_LIKE = /^\d{1,2}[-.]\d{1,2}[-.]\d{2,4}$/;
 // Conversations stay in the app: numbers, links, emails and @usernames are hidden before a message is saved, so the
@@ -64,7 +72,8 @@ export function meetLink(raw: string) {
 }
 
 export const whenText = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
-export const lengthText = (mins: number) => (mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ""}`);
+export const clockText = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+export const lengthText =(mins: number) => (mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ""}`);
 export const modeText = (m: string | null) => (m === "online" ? "Online" : m === "in_person" ? "In person" : "");
 export const priceText = (n: number | null | undefined) => (n ? `₦${n.toLocaleString()}` : "Free");
 export function replyText(mins: number) {

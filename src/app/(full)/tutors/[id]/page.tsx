@@ -8,15 +8,22 @@ import { Avatar, Kiki } from "@/components/Kiki";
 import { BottomSheet } from "@/components/Sheet";
 import { levelLabel } from "@/lib/levels";
 import { modeTags } from "@/lib/tutorMode";
-import { modeText, replyText, type TutorStats } from "@/lib/sessions";
+import { lengthText, modeText, priceText, replyText, REQUEST_LENGTHS, requestPrice, type TutorStats } from "@/lib/sessions";
 
 type Course = { id: string; code: string };
 type Tutor = { bio: string | null; hourly_rate: number | null; subjects: string | null; verification_status: string | null; teach_mode: string | null; left_at: string | null };
 type Review = { stars: number; comment: string; name: string; created_at: string };
 type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null; department: string | null; level: string | null; school_short: string | null } | null;
 
-// Tutor profile (blueprint p.19), with the tutor's numbers. Requesting opens a sheet that asks for a course, in person
-// or online, a time and a message, then goes straight to the chat, where the two agree everything else.
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// The next two weeks, and start times every half hour from 6 AM to 10 PM.
+const DAYS = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d; });
+const SLOTS = Array.from({ length: 33 }, (_, i) => `${String(6 + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+const slotText = (s: string) => new Date(`2000-01-01T${s}`).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+// Tutor profile (blueprint p.19), with the tutor's numbers. Requesting opens a sheet that asks for a course, the day,
+// start time and length, in person or online, and a message, and shows the price from the tutor's rate. The tutor
+// can accept that as it is, or suggest a change in the chat.
 export default function TutorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const sb = createClient();
@@ -28,7 +35,9 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
   const [me, setMe] = useState("");
   const [open, setOpen] = useState(false);
   const [cid, setCid] = useState("");
-  const [when, setWhen] = useState("");
+  const [day, setDay] = useState(() => ymd(DAYS[1]));
+  const [time, setTime] = useState("");
+  const [minutes, setMinutes] = useState(60);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -61,10 +70,13 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function request() {
+    if (!time) { setErr("Pick a start time."); return; }
+    const at = new Date(`${day}T${time}`);
+    if (at.getTime() < Date.now()) { setErr("That time has passed. Pick a later one."); return; }
     if (!msg.trim()) { setErr("Tell the tutor what you need help with."); return; }
     setBusy(true); setErr("");
     const r = await fetch("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-      action: "request", tutorId: id, courseId: cid || null, mode, preferredAt: when ? new Date(when).toISOString() : null, message: msg.trim(),
+      action: "request", tutorId: id, courseId: cid || null, mode, preferredAt: at.toISOString(), minutes, message: msg.trim(),
     }) }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : {};
     setBusy(false);
@@ -162,17 +174,32 @@ export default function TutorPage({ params }: { params: Promise<{ id: string }> 
         <p className="h2">Request a session</p>
         <p className="xs mu b7" style={{ marginTop: 4 }}>with {name}</p>
         <div className="flex flex-col gap-3" style={{ marginTop: 14 }}>
+          <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Course</p>
+            <select className="inp" value={cid} onChange={(e) => setCid(e.target.value)}>
+              <option value="">General</option>
+              {codes.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+            </select></label>
+          <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Day</p>
+            <div className="flex gap-2 noscroll" style={{ overflowX: "auto" }}>{DAYS.map((d, i) => (
+              <button key={i} className={`chip${day === ymd(d) ? " on" : ""}`} style={{ flex: "none" }} onClick={() => setDay(ymd(d))}>
+                {i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</button>))}</div></div>
           <div className="flex gap-3">
-            <label style={{ flex: 1 }}><p className="xs mu b8" style={{ marginBottom: 6 }}>Course</p>
-              <select className="inp" value={cid} onChange={(e) => setCid(e.target.value)}>
-                <option value="">General</option>
-                {codes.map((c) => <option key={c.id} value={c.id}>{c.code}</option>)}
+            <label style={{ flex: 1 }}><p className="xs mu b8" style={{ marginBottom: 6 }}>Start time</p>
+              <select className="inp" value={time} onChange={(e) => setTime(e.target.value)}>
+                <option value="">Pick a time</option>
+                {SLOTS.filter((s) => new Date(`${day}T${s}`).getTime() > Date.now()).map((s) => <option key={s} value={s}>{slotText(s)}</option>)}
               </select></label>
-            <label style={{ flex: 1.3 }}><p className="xs mu b8" style={{ marginBottom: 6 }}>Preferred time</p>
-              <input className="inp" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} style={{ fontSize: 14 }} /></label>
+            <div style={{ flex: 1.2 }}><p className="xs mu b8" style={{ marginBottom: 6 }}>Length</p>
+              <div className="flex gap-2">{REQUEST_LENGTHS.map((m) => <button key={m} className={`chip${minutes === m ? " on" : ""}`} onClick={() => setMinutes(m)}>{lengthText(m)}</button>)}</div></div>
           </div>
-          {t.teach_mode === "both" && <div><p className="xs mu b8" style={{ marginBottom: 6 }}>How</p>
-            <div className="flex gap-2">{["in_person", "online"].map((m) => <button key={m} className={`chip${mode === m ? " on" : ""}`} onClick={() => setMode(m)}>{modeText(m)}</button>)}</div></div>}
+          <div><p className="xs mu b8" style={{ marginBottom: 6 }}>How</p>
+            <div className="flex gap-2">{(t.teach_mode === "both" ? ["in_person", "online"] : [t.teach_mode === "online" ? "online" : "in_person"]).map((m) => <button key={m} className={`chip${mode === m ? " on" : ""}`} onClick={() => setMode(m)}>{modeText(m)}</button>)}</div>
+            {t.teach_mode !== "both" && <p className="xs mu b7" style={{ marginTop: 4 }}>{name} teaches {t.teach_mode === "online" ? "online" : "in person"} only.</p>}</div>
+          <div className="card flat flex items-center justify-between gap-2" style={{ padding: "10px 12px", background: "var(--pt)", borderColor: "transparent" }}>
+            <span className="sm mu b7">{t.hourly_rate ? `₦${t.hourly_rate.toLocaleString()} an hour × ${lengthText(minutes)}` : "This tutor is free"}</span>
+            <span className="h3" style={{ fontSize: 17 }}>{priceText(requestPrice(t.hourly_rate, minutes))}</span>
+          </div>
+          {!!t.hourly_rate && <p className="xs mu b7" style={{ marginTop: -6 }}>Payment coming soon. If {name} accepts, the session is booked at this time and price.</p>}
           <textarea className="inp" style={{ minHeight: 100 }} placeholder="What do you need help with?" value={msg} onChange={(e) => setMsg(e.target.value)} />
           {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
           <button className="btn" disabled={busy} onClick={request}>{busy ? "Sending..." : "Send request"}</button>

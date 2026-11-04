@@ -6,17 +6,18 @@ import { BottomSheet, PageHead } from "@/components/Sheet";
 import { Avatar } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { channel, liveAuth } from "@/lib/live";
-import { BOOKING_COLS, chatOpen, JOIN_BEFORE_MS, lengthText, modeText, priceText, RATE_WINDOW_MS, roomWindowOpen, STATUS, whenText, type Booking, type ChatMessage, type Offer } from "@/lib/sessions";
+import { BOOKING_COLS, chatOpen, hasRequestedTime, JOIN_BEFORE_MS, lengthText, modeText, priceText, RATE_WINDOW_MS, roomWindowOpen, STATUS, whenText, type Booking, type ChatMessage, type Offer } from "@/lib/sessions";
 
 type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null };
 type Lib = { id: string; title: string; isSet: boolean };
-type Ask = "decline" | "cancel" | "done" | "block" | null;
+type Ask = "accept" | "decline" | "cancel" | "done" | "block" | null;
 
 const localNow = (plusHours = 24) => {
   const d = new Date(Date.now() + plusHours * 3600000);
   d.setMinutes(0, 0, 0);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
+const toLocal = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
 // One tutor session: the chat, offer cards, the agreed details, joining online, then Done, confirm and rate.
 // Everything changes through /api/sessions; this page only reads, and refreshes when the other person does something.
@@ -42,11 +43,13 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
   const [lib, setLib] = useState<Lib[] | null>(null);
   const [o, setO] = useState({ when: localNow(), minutes: 60, mode: "in_person", place: "", amount: 0 });
   const [meet, setMeet] = useState("");
+  const [place, setPlace] = useState("");
   const [reason, setReason] = useState("");
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const seen = useRef(0);
+  const wasAccepted = useRef(false);
 
   async function load() {
     const { data: { user } } = await sb.auth.getUser();
@@ -56,6 +59,9 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
     const bk = raw as unknown as Booking | null;
     if (!bk) { setMissing(true); return; }
     setB(bk);
+    // Just agreed (or opened for the first time since): the "Session booked" pop-up checks whether to show.
+    if (bk.status === "accepted" && !wasAccepted.current) window.dispatchEvent(new Event("pp-booked"));
+    wasAccepted.current = bk.status === "accepted";
     const [{ data: ms }, { data: os }, { data: other }, { data: blocks }, { data: rate }] = await Promise.all([
       sb.from("booking_messages").select("*").eq("booking_id", id).order("created_at"),
       sb.from("booking_offers").select("*").eq("booking_id", id),
@@ -177,14 +183,31 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
           </div>
         </div>
       )}
-      {b.status === "requested" && (
+      {b.status === "requested" && (hasRequestedTime(b) ? (
+        <div className="card flat flex flex-col gap-2" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)" }}>
+          <p className="xs mu b8">{asTutor ? `${name} asked for` : "You asked for"}</p>
+          <p className="sm b8"><Icon name="calendar" size={15} style={{ display: "inline-block", verticalAlign: -2, marginRight: 5 }} />{whenText(b.preferred_at!)} · {lengthText(b.minutes!)}</p>
+          <p className="sm mu b7">{modeText(b.mode)} · {priceText(b.amount)}</p>
+          {!!b.amount && <p className="xs mu b7">Payment coming soon.</p>}
+          {Date.parse(b.preferred_at!) < Date.now()
+            ? <p className="xs b8" style={{ color: "var(--tail)" }}>That time has passed. {asTutor ? "Suggest a new time." : "Your tutor can suggest a new time."}</p>
+            : <p className="xs mu b7">{asTutor ? "Accept to book it as it is, or suggest a different time, length or price." : `Waiting for ${name} to accept, or to suggest a change.`}{b.expires_at ? ` No answer by ${whenText(b.expires_at)} and this request expires.` : ""}</p>}
+          {asTutor ? <>
+            {Date.parse(b.preferred_at!) >= Date.now() && <button className="btn sm2" disabled={busy} onClick={() => { setPlace(""); setErr(""); setAsk("accept"); }}>Accept</button>}
+            <div className="flex gap-2">
+              <button className="btn sec sm2" style={{ flex: 1.5, whiteSpace: "nowrap" }} disabled={busy} onClick={() => { setO({ when: Date.parse(b.preferred_at!) > Date.now() ? toLocal(b.preferred_at!) : localNow(), minutes: b.minutes!, mode: b.mode === "online" ? "online" : "in_person", place: "", amount: b.amount ?? 0 }); setSheet("offer"); }}>Suggest a change</button>
+              <button className="btn sec sm2" style={{ flex: 1 }} disabled={busy} onClick={() => setAsk("decline")}>Decline</button>
+            </div>
+          </> : <button className="btn sec sm2" disabled={busy} onClick={() => setAsk("cancel")}>Cancel request</button>}
+        </div>
+      ) : (
         <div className="card flat flex flex-col gap-2" style={{ marginTop: 12, padding: 12 }}>
           <p className="xs mu b7">{b.preferred_at ? `Asked for ${whenText(b.preferred_at)}. ` : ""}{asTutor ? "Talk it over, then send an offer with the date, time and price." : "Talk it over. The tutor sends an offer when you've agreed."}{b.expires_at ? ` No agreement by ${whenText(b.expires_at)} and this request expires.` : ""}</p>
           {asTutor
             ? <button className="btn sec sm2" disabled={busy} onClick={() => setAsk("decline")}>Decline request</button>
             : <button className="btn sec sm2" disabled={busy} onClick={() => setAsk("cancel")}>Cancel request</button>}
         </div>
-      )}
+      ))}
       {!asTutor && b.status === "completed" && !b.confirmed_at && (
         <div className="card flat flex flex-col gap-2" style={{ marginTop: 12, padding: 12, borderColor: "var(--gold)" }}>
           <p className="h3" style={{ fontSize: 15.5 }}>Did the session happen?</p>
@@ -245,7 +268,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
         {note && <p className="xs mu b7" style={{ marginBottom: 6 }}>{note}</p>}
         {canWrite ? <>
           <div className="flex gap-2 noscroll" style={{ overflowX: "auto", marginBottom: 8 }}>
-            {asTutor && ["requested", "accepted"].includes(b.status) && <button className="chip on" onClick={() => { setO({ when: localNow(), minutes: 60, mode: b.mode === "online" ? "online" : "in_person", place: "", amount: b.amount ?? 0 }); setSheet("offer"); }}><Icon name="calendar" size={15} />Send an offer</button>}
+            {asTutor && ["requested", "accepted"].includes(b.status) && !hasRequestedTime(b) && <button className="chip on" onClick={() => { setO({ when: localNow(), minutes: 60, mode: b.mode === "online" ? "online" : "in_person", place: "", amount: b.amount ?? 0 }); setSheet("offer"); }}><Icon name="calendar" size={15} />Send an offer</button>}
             <button className="chip" onClick={openShare}><Icon name="book" size={15} />Share from My library</button>
           </div>
           <div className="flex gap-2 items-end">
@@ -273,14 +296,18 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
 
       <BottomSheet open={!!ask} onClose={() => setAsk(null)}>
         {ask && <>
-          <p className="h2">{ask === "decline" ? `Decline ${name}'s request?` : ask === "cancel" ? (b.status === "accepted" ? "Cancel this session?" : "Cancel your request?") : ask === "done" ? "Mark this session as done?" : `Block ${name}?`}</p>
-          <p className="sm mu b7" style={{ margin: "8px 0 18px", lineHeight: 1.45 }}>{ask === "decline" ? `${name} will see that you declined, and the chat closes. You can't undo this.`
+          <p className="h2">{ask === "accept" ? "Book this session?" : ask === "decline" ? `Decline ${name}'s request?` : ask === "cancel" ? (b.status === "accepted" ? "Cancel this session?" : "Cancel your request?") : ask === "done" ? "Mark this session as done?" : `Block ${name}?`}</p>
+          <p className="sm mu b7" style={{ margin: "8px 0 18px", lineHeight: 1.45 }}>{ask === "accept" ? `${whenText(b.preferred_at!)}, ${lengthText(b.minutes ?? 60)}, ${modeText(b.mode).toLowerCase()}, ${priceText(b.amount)}. ${name} will see it's booked.`
+            : ask === "decline" ? `${name} will see that you declined, and the chat closes. You can't undo this.`
             : ask === "cancel" ? `${name} will see it, and the chat closes. You can't undo this.${asTutor && b.status === "accepted" ? " Cancelling a session you agreed lowers your completed rate." : ""}`
             : ask === "done" ? `${name} will be asked if the session happened. The chat stays open for 48 hours.`
             : `You won't be able to message each other in this chat, and ${name} can't send you new requests.`}</p>
+          {ask === "accept" && b.mode === "in_person" && <label style={{ display: "block", marginTop: -8, marginBottom: 16 }}><p className="xs mu b8" style={{ marginBottom: 6 }}>Where will you meet? (optional, you can agree it in the chat)</p>
+            <input className="inp" maxLength={120} placeholder="e.g. Faculty of Science library" value={place} onChange={(e) => setPlace(e.target.value)} /></label>}
+          {ask === "accept" && err && <p className="xs b8" style={{ color: "var(--tail)", marginBottom: 10 }}>{err}</p>}
           <div className="flex gap-2">
             <button className="btn sec" onClick={() => setAsk(null)}>Not now</button>
-            <button className={`btn${ask === "done" ? "" : " tail"}`} disabled={busy} onClick={() => doit({ action: ask })}>{ask === "decline" ? "Yes, decline" : ask === "cancel" ? "Yes, cancel" : ask === "done" ? "Yes, it's done" : "Yes, block"}</button>
+            <button className={`btn${ask === "done" || ask === "accept" ? "" : " tail"}`} disabled={busy} onClick={() => doit({ action: ask, ...(ask === "accept" ? { place } : {}) })}>{ask === "accept" ? "Yes, book it" : ask === "decline" ? "Yes, decline" : ask === "cancel" ? "Yes, cancel" : ask === "done" ? "Yes, it's done" : "Yes, block"}</button>
           </div>
         </>}
       </BottomSheet>
@@ -315,7 +342,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
       </BottomSheet>
 
       <BottomSheet open={sheet === "offer"} onClose={() => setSheet("")}>
-        <p className="h2">Send an offer</p>
+        <p className="h2">{hasRequestedTime(b) ? "Suggest a change" : "Send an offer"}</p>
         <div className="flex flex-col gap-3" style={{ marginTop: 14 }}>
           <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Date and time</p><input className="inp" type="datetime-local" value={o.when} onChange={(e) => setO({ ...o, when: e.target.value })} /></label>
           <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Length</p>
