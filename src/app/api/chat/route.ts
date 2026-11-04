@@ -9,8 +9,8 @@ import { NO_QUIZ_TEXT, challengeQuestions, declined, hasMaterial, practiceQuesti
 import { sendChallenge } from "@/lib/challenge";
 import { cleanAttachments, fileWord, type ChatAttachment, type ChatCard, type FileText } from "@/lib/chat";
 
-// Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), and big challenges are
-// written in parallel batches.
+// Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), big challenges are
+// written in parallel batches, and questions about recent events are looked up on the web.
 export const maxDuration = 120;
 
 type Row = { role: string; content: string; attachments: ChatAttachment[] | null; files_text: FileText[] | null; card: ChatCard | null };
@@ -46,9 +46,25 @@ const TOOLS: Anthropic.Tool[] = [
   },
 ];
 
+// The web, only for questions that need recent or live information (news, results, stats, prices) or a link
+// the student shares: at most 3 searches (about 1 US cent each) and 2 opened pages per question. Kept apart
+// from TOOLS so a free plan can leave it out later.
+const WEB_TOOLS: Anthropic.ToolUnion[] = [
+  { type: "web_search_20250305", name: "web_search", max_uses: 3 },
+  { type: "web_fetch_20250910", name: "web_fetch", max_uses: 2, max_content_tokens: 20_000 },
+];
+
+// Kiki's answer is the text after its last web lookup; anything before it was "let me check" chatter.
+function answerOf(msg: Anthropic.Message) {
+  let from = 0;
+  msg.content.forEach((b, i) => { if (b.type === "web_search_tool_result" || b.type === "web_fetch_tool_result") from = i + 1; });
+  return textOf({ ...msg, content: msg.content.slice(from) });
+}
+
 // Kiki chat. Each conversation is a chat (migration 016); the history panel lists them. A message can carry up
 // to 5 files: Kiki reads typed PDFs (their text), photos and scanned PDFs (it looks at them). Kiki can also build
-// a practice quiz or send a buddy challenge from those files (tools above); the result shows as a card.
+// a practice quiz or send a buddy challenge from those files (tools above); the result shows as a card. For
+// recent events, results and stats it looks things up on the web (WEB_TOOLS).
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
   if (!user) return NOT_SIGNED_IN();
@@ -100,17 +116,24 @@ export async function POST(request: Request) {
   const style = tone === "naija"
     ? " You may sprinkle light, friendly Nigerian pidgin (like 'oya', 'no wahala'), but keep explanations in clear English."
     : tone === "focused" ? " Be brief and to the point. No small talk." : " Be warm and encouraging.";
-  const system = `You are Kiki, PassPal's African grey parrot study buddy, helping a Nigerian university student.${label ? ` The student is studying ${label}; keep answers relevant to that course.` : ""}
+  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Lagos" });
+  const system = `You are Kiki, PassPal's African grey parrot study buddy, helping a Nigerian university student. Today is ${today}.${label ? ` The student is studying ${label}; keep study answers relevant to that course.` : ""}
 Explain clearly and simply, like a patient senior student. Use short paragraphs, **bold** for key terms and lists where they help. For small diagrams (automata, tables, worked steps) use a short code block.
 The student can attach files (PDF, Word, PowerPoint, Excel, text) and photos: lecture notes, slides, past questions, handwritten work. A file's words come to you as a document, where [Picture N] marks where each picture sits; its pictures follow, each labelled with where it is (page, slide or sheet). Diagrams, chemical structures, charts and tables in the pictures matter as much as the words, so look at them carefully and use them. The student doesn't see the picture numbers: mention a picture by what it shows or where it is ("the flow diagram on slide 3"), never as "Picture 2". Answer from the files when the student asks about them.
 If asked to quiz the student here in the chat, ask one question at a time and wait for their answer. If they want a quiz to take in PassPal (or say "make me a quiz", "set a CBT"), use make_quiz: from their files, or on any topic they name even with no files (put it in topic). If they want a quiz for them and a friend, use challenge_buddy; their study buddies are: ${buddies.length ? buddies.map((b) => `${b.name}${b.username ? ` (@${b.username})` : ""}`).join(", ") : "none yet (they can add buddies in Study buddies)"}. If they didn't say which buddy, ask. PassPal shows what a tool made, so don't list the questions yourself.
+You can also chat about everyday things (sport, news, entertainment, life), not only study. What you know yourself stops at a date in the past, so for anything recent or live (news, match results, fixtures, league tables, player or team stats, who holds an office now, prices, exchange rates, anything "latest" or "today") search the web first, and open a page when you need the full details or the student shares a link. Give the date of time-sensitive facts and say where they came from in plain words (like "BBC Sport, 3 November"), without pasting links. Don't use the web for anything else: explaining course work, answering from the student's files and quizzes from their files never need it, and make_quiz and challenge_buddy research a topic themselves. When asked for a prediction (a match result, a trend, what will likely happen), give your best guess with the reasons from recent facts, and say plainly that it's a guess, not a sure thing.
 Never invent facts; say so if you're unsure. Refer to other students by name; don't guess whether someone is "he" or "she".${style}`;
 
   let reply = "", card: ChatCard | null = null;
   try {
-    const msg = await ai.messages.create({ model: MODEL, max_tokens: 4000, system, messages, tools: TOOLS, tool_choice: { type: "auto" },
-      cache_control: { type: "ephemeral" }, output_config: { ...effort("low") } });
-    reply = textOf(msg);
+    let msg: Anthropic.Message;
+    for (let i = 0; ; i++) { // a web lookup can pause the turn; carry on where it stopped
+      msg = await ai.messages.create({ model: MODEL, max_tokens: 4000, system, messages, tools: [...TOOLS, ...WEB_TOOLS], tool_choice: { type: "auto" },
+        cache_control: { type: "ephemeral" }, output_config: { ...effort("low") } });
+      if (msg.stop_reason !== "pause_turn" || i === 2) break;
+      messages.push({ role: "assistant", content: msg.content });
+    }
+    reply = answerOf(msg);
     const call = msg.stop_reason === "tool_use" ? msg.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use") : undefined;
     if (call) {
       const r = await runTool(call, { ai, supabase, userId: user.id, courseId: chat.course_id, material, buddies });
