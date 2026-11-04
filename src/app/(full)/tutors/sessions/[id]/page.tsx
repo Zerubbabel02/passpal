@@ -6,7 +6,7 @@ import { BottomSheet, PageHead } from "@/components/Sheet";
 import { Avatar } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { channel, liveAuth } from "@/lib/live";
-import { BOOKING_COLS, chatOpen, hasRequestedTime, JOIN_BEFORE_MS, lengthText, modeText, priceText, RATE_WINDOW_MS, roomWindowOpen, STATUS, whenText, type Booking, type ChatMessage, type Offer } from "@/lib/sessions";
+import { BOOKING_COLS, chatOpen, hasRequestedTime, JOIN_BEFORE_MS, lengthText, maxPrice, modeText, priceText, RATE_WINDOW_MS, roomWindowOpen, STATUS, whenText, type Booking, type ChatMessage, type Offer } from "@/lib/sessions";
 
 type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null };
 type Lib = { id: string; title: string; isSet: boolean };
@@ -234,6 +234,17 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
                   {f.status !== "open" && <span className="tag">{f.status === "accepted" ? "Accepted" : f.status === "declined" ? "Declined" : "No longer open"}</span>}</div>
                 <p className="sm b8" style={{ marginTop: 4 }}>{whenText(f.starts_at)} · {lengthText(f.minutes)}</p>
                 <p className="sm mu b7">{modeText(f.mode)}{f.place ? ` · ${f.place}` : ""} · {priceText(f.amount)}</p>
+                {f.status === "open" && (() => {
+                  // What the tutor changed from the request, and any discount, so the student sees it before accepting.
+                  const asked = hasRequestedTime(b), usual = maxPrice(b, f.minutes);
+                  const notes = [
+                    asked && Date.parse(b.preferred_at!) !== Date.parse(f.starts_at) && `Time changed: ${asTutor ? "they" : "you"} asked for ${whenText(b.preferred_at!)}`,
+                    asked && b.minutes !== f.minutes && `Length changed: ${asTutor ? "they" : "you"} asked for ${lengthText(b.minutes!)}`,
+                    asked && b.mode !== f.mode && `Changed to ${modeText(f.mode).toLowerCase()}: ${asTutor ? "they" : "you"} asked for ${modeText(b.mode).toLowerCase()}`,
+                    f.amount < usual && `Discount: the usual price is ${priceText(usual)}`,
+                  ].filter(Boolean) as string[];
+                  return notes.map((t) => <p key={t} className="xs b8" style={{ marginTop: 2, color: t.startsWith("Discount") ? "var(--p)" : "var(--gold-d)" }}>{t}</p>);
+                })()}
                 {!!f.amount && <p className="xs mu b7" style={{ marginTop: 2 }}>Payment coming soon.</p>}
                 {!asTutor && f.status === "open" && open && (
                   <div className="flex gap-2" style={{ marginTop: 10 }}>
@@ -346,14 +357,16 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
         <div className="flex flex-col gap-3" style={{ marginTop: 14 }}>
           <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Date and time</p><input className="inp" type="datetime-local" value={o.when} onChange={(e) => setO({ ...o, when: e.target.value })} /></label>
           <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Length</p>
-            <div className="flex gap-2 flex-wrap">{[30, 60, 90, 120, 180].map((m) => <button key={m} className={`chip${o.minutes === m ? " on" : ""}`} onClick={() => setO({ ...o, minutes: m })}>{lengthText(m)}</button>)}</div></div>
+            <div className="flex gap-2 flex-wrap">{[30, 60, 90, 120, 180].map((m) => <button key={m} className={`chip${o.minutes === m ? " on" : ""}`} onClick={() => setO({ ...o, minutes: m, amount: maxPrice(b, m) })}>{lengthText(m)}</button>)}</div></div>
           <div><p className="xs mu b8" style={{ marginBottom: 6 }}>How</p>
             <div className="flex gap-2">{["in_person", "online"].map((m) => <button key={m} className={`chip${o.mode === m ? " on" : ""}`} onClick={() => setO({ ...o, mode: m })}>{modeText(m)}</button>)}</div></div>
           {o.mode === "in_person" && <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Where</p><input className="inp" maxLength={120} placeholder="e.g. Faculty of Science library" value={o.place} onChange={(e) => setO({ ...o, place: e.target.value })} /></label>}
-          <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Price (₦, 0 for free)</p><input className="inp" inputMode="numeric" value={o.amount || ""} placeholder="0" onChange={(e) => setO({ ...o, amount: Number(e.target.value.replace(/\D/g, "")) || 0 })} /></label>
+          <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Price (₦, 0 for free)</p><input className="inp" inputMode="numeric" value={o.amount || ""} placeholder="0" onChange={(e) => setO({ ...o, amount: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+            <p className="xs b7" style={{ marginTop: 6, color: o.amount > maxPrice(b, o.minutes) ? "var(--tail)" : "var(--muted)" }}>
+              {o.amount > maxPrice(b, o.minutes) ? `The most for ${lengthText(o.minutes)} is ${priceText(maxPrice(b, o.minutes))}. To charge more, raise your rate on your tutor listing.` : `The most for ${lengthText(o.minutes)} is ${priceText(maxPrice(b, o.minutes))}. Lower it to give a discount.`}</p></label>
           <p className="xs mu b7">Payment coming soon. The student accepts or declines this offer, and a new offer replaces it.</p>
           {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
-          <button className="btn" disabled={busy} onClick={() => doit({ action: "offer", startsAt: o.when ? new Date(o.when).toISOString() : "", minutes: o.minutes, mode: o.mode, place: o.place, amount: o.amount })}>Send offer</button>
+          <button className="btn" disabled={busy || o.amount > maxPrice(b, o.minutes)} onClick={() => doit({ action: "offer", startsAt: o.when ? new Date(o.when).toISOString() : "", minutes: o.minutes, mode: o.mode, place: o.place, amount: o.amount })}>Send offer</button>
         </div>
       </BottomSheet>
 

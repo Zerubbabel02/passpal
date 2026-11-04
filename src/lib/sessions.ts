@@ -46,6 +46,10 @@ export const roomTimes = (b: Pick<Booking, "starts_at" | "minutes">) => ({ joinF
 // Older requests have no length and still go through an offer.
 export const REQUEST_LENGTHS = [60, 90, 120];
 export const requestPrice = (rate: number | null | undefined, minutes: number) => Math.round(((rate ?? 0) * minutes) / 60);
+// An offer can't cost more than the rate the student saw when they asked (or agreed since) × its length; only discounts.
+// A raise has to go on the tutor's listing, where students see it before they ask. A null rate shows as Free.
+export const bookingRate = (b: Pick<Booking, "amount" | "minutes">) => (b.minutes ? ((b.amount ?? 0) * 60) / b.minutes : b.amount ?? 0);
+export const maxPrice = (b: Pick<Booking, "amount" | "minutes">, minutes: number) => requestPrice(bookingRate(b), minutes);
 export const hasRequestedTime = (b: Pick<Booking, "status" | "preferred_at" | "minutes">) => b.status === "requested" && !!b.preferred_at && !!b.minutes;
 
 const DATE_LIKE = /^\d{1,2}[-.]\d{1,2}[-.]\d{2,4}$/;

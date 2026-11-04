@@ -3,7 +3,7 @@ import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
 import { broadcast, pushTo } from "@/lib/push";
 import { firstName } from "@/lib/me";
-import { BOOKING_COLS, chatOpen, lengthText, MAX_MESSAGES_PER_MINUTE, MAX_OPEN_REQUESTS, maskContacts, meetLink, modeText, priceText, RATE_WINDOW_MS, REQUEST_LENGTHS, requestPrice, whenText, type Booking, type Offer } from "@/lib/sessions";
+import { BOOKING_COLS, chatOpen, lengthText, MAX_MESSAGES_PER_MINUTE, MAX_OPEN_REQUESTS, maskContacts, maxPrice, meetLink, modeText, priceText, RATE_WINDOW_MS, REQUEST_LENGTHS, requestPrice, whenText, type Booking, type Offer } from "@/lib/sessions";
 
 type Row = Booking & { first_reply_at: string | null; student_read_at: string | null; tutor_read_at: string | null };
 const OK = (extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...extra });
@@ -110,6 +110,8 @@ export async function POST(request: Request) {
       if (Number.isNaN(startsAt) || startsAt < Date.now()) return fail("Pick a date and time that hasn't passed yet.");
       if (!(minutes >= 15 && minutes <= 480)) return fail("A session lasts between 15 minutes and 8 hours.");
       if (amount < 0 || amount > 1000000) return fail("Check the price.");
+      const most = maxPrice(b, minutes);
+      if (amount > most) return fail(`The most you can charge for ${lengthText(minutes)} is ${priceText(most)}. To charge more, raise your rate on your tutor listing.`);
       if (mode === "in_person" && !place) return fail("Say where you'll meet.");
       await db.from("booking_offers").update({ status: "replaced" }).eq("booking_id", b.id).eq("status", "open");
       const { data: offer, error } = await db.from("booking_offers").insert({ booking_id: b.id, starts_at: new Date(startsAt).toISOString(), minutes, mode, place: mode === "online" ? null : place, amount }).select("id").single();
