@@ -75,8 +75,9 @@ export function meetLink(raw: string) {
   return m ? `https://meet.google.com/${m[1].toLowerCase()}` : null;
 }
 
-export const whenText = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
-export const clockText = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+// Always Nigerian time (WAT): the server runs on UTC, and it writes the "Session agreed" notes, notifications and reminders.
+export const whenText = (iso: string) => new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });
+export const clockText = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Africa/Lagos" });
 export const lengthText =(mins: number) => (mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60}` : ""}`);
 export const modeText = (m: string | null) => (m === "online" ? "Online" : m === "in_person" ? "In person" : "");
 export const priceText = (n: number | null | undefined) => (n ? `₦${n.toLocaleString()}` : "Free");
