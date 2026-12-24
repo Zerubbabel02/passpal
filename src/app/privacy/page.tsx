@@ -52,7 +52,7 @@ export default function Privacy() {
 
       <H>Changes and contact</H>
       <P>If this policy changes, we&apos;ll update the date above. Questions? Email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a>.</P>
-      <p className="xs mu" style={{ marginTop: 26 }}><Link href="/terms" style={{ color: "var(--p)" }}>Terms of use</Link></p>
+      <p className="xs mu" style={{ marginTop: 26 }}><Link href="/terms" style={{ color: "var(--p)" }}>Terms of use</Link> · <Link href="/refunds" style={{ color: "var(--p)" }}>Refund policy</Link></p>
     </main>
   );
 }

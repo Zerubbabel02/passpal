@@ -37,7 +37,7 @@ export default function Terms() {
 
       <H>Contact</H>
       <P>Questions or problems? Email <a href={`mailto:${CONTACT}`} style={{ color: "var(--p)" }}>{CONTACT}</a>.</P>
-      <p className="xs mu" style={{ marginTop: 26 }}><Link href="/privacy" style={{ color: "var(--p)" }}>Privacy policy</Link></p>
+      <p className="xs mu" style={{ marginTop: 26 }}><Link href="/privacy" style={{ color: "var(--p)" }}>Privacy policy</Link> · <Link href="/refunds" style={{ color: "var(--p)" }}>Refund policy</Link></p>
     </main>
   );
 }
