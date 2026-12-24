@@ -152,7 +152,7 @@ export default function Landing() {
       <footer className="ld-foot">
         <div className="ld-wrap ld-foot-in">
           <span>For universities, partners and investors: <a href={`mailto:${CONTACT}`}>{CONTACT}</a></span>
-          <span><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · © 2026 PassPal</span>
+          <span><Link href="/privacy">Privacy</Link> · <Link href="/terms">Terms</Link> · <Link href="/refunds">Refunds</Link> · © 2026 PassPal</span>
         </div>
       </footer>
     </main>

@@ -132,6 +132,7 @@ export default function SettingsGroup({ params }: { params: Promise<{ group: str
       <Row key="h" label="Help and feedback" sub={SUPPORT_EMAIL} href={`mailto:${SUPPORT_EMAIL}?subject=PassPal%20help`} />,
       <Row key="pv" label="Privacy policy" href="/privacy" />,
       <Row key="tm" label="Terms of use" href="/terms" />,
+      <Row key="rf" label="Refund policy" href="/refunds" />,
       <Row key="d" label="Delete my account" onClick={() => setSheet("delete")} danger />,
     ],
   };
