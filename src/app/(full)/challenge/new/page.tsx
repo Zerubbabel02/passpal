@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/client";
 import { PageHead } from "@/components/Sheet";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
+import { GoPremium, usePlan } from "@/components/Plan";
+import { MOST, mostFor } from "@/lib/premium";
 import SourcePicker, { useSource } from "@/components/SourcePicker";
 import { sendInvite, watchOnline } from "@/lib/live";
 import { timeAgo } from "@/lib/library";
@@ -31,6 +33,8 @@ export default function NewChallenge() {
   const [n, setN] = useState(5);
   const [busy, setBusy] = useState<"" | "live" | "later">("");
   const [err, setErr] = useState("");
+  const [over, setOver] = useState(false); // a Free limit ran out
+  const plan = usePlan();
 
   useEffect(() => {
     const id = new URLSearchParams(location.search).get("buddy") || "";
@@ -58,8 +62,8 @@ export default function NewChallenge() {
   const name = buddy?.display_name || (buddy?.full_name || "").split(" ")[0] || (buddy?.username ? "@" + buddy.username : "your buddy");
   const setTitle = (s: SetRow) => s.title || one(s.handouts)?.title || `${one(s.courses)?.code ?? "Quiz"} quiz`;
   // From one of your quizzes, the challenge can only have as many questions as that quiz.
-  const most = source === "quiz" ? (sets?.find((s) => s.id === setId)?.num_questions ?? 0) : 100;
-  useEffect(() => { if (source === "quiz" && most >= 3 && n > most) setN(COUNTS.filter((k) => k <= most).pop() ?? most); }, [source, most]); // eslint-disable-line react-hooks/exhaustive-deps
+  const most = source === "quiz" ? (sets?.find((s) => s.id === setId)?.num_questions ?? 0) : mostFor(plan).challenge;
+  useEffect(() => { if (most >= 3 && n > most) setN(COUNTS.filter((k) => k <= most).pop() ?? most); }, [source, most]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function create(live: boolean) {
     if (!buddy || !me) return;
@@ -67,12 +71,12 @@ export default function NewChallenge() {
     const byTopic = source === "ai" && aiFrom === "topic";
     if (byTopic && topic.trim().length < 3) { setErr("Type what the challenge should be about."); return; }
     if (source === "ai" && !byTopic && src.text.trim().length < 40) { setErr("Choose some notes for Kiki first, or pick Any topic."); return; }
-    setBusy(live ? "live" : "later"); setErr("");
+    setBusy(live ? "live" : "later"); setErr(""); setOver(false);
     const res = await fetch("/api/challenge/create", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ opponentId: buddy.id, source, setId, sourceText: byTopic ? "" : src.text, topic: byTopic ? topic.trim() : "", courseId: byTopic ? null : src.courseId || null,
         qtype: source === "quiz" ? "objective" : qtype, n, live }) });
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) { setErr(d.error || "Couldn't create the challenge."); setBusy(""); return; }
+    if (!res.ok) { setOver(!!d.premium); setErr(d.error || "Couldn't create the challenge."); setBusy(""); return; }
     if (live) {
       const title = source === "quiz" ? setTitle(sets!.find((s) => s.id === setId)!) : byTopic ? topic.trim().slice(0, 80) : "Kiki's challenge";
       await sendInvite(sb, buddy.id, { challengeId: d.id, fromId: me.id, fromName: me.name, title });
@@ -147,12 +151,12 @@ export default function NewChallenge() {
           <div>
             <p className="xs mu b8" style={{ marginBottom: 6 }}>How many questions</p>
             <div className="flex gap-2 flex-wrap">{COUNTS.map((k) => (
-              <button key={k} className={`chip${n === k ? " on" : ""}`} disabled={source === "quiz" && k > most} style={{ opacity: source === "quiz" && k > most ? 0.4 : 1 }} onClick={() => setN(k)}>{k}</button>
+              <button key={k} className={`chip${n === k ? " on" : ""}`} disabled={k > most} style={{ opacity: k > most ? 0.4 : 1 }} onClick={() => setN(k)}>{k}</button>
             ))}</div>
-            <p className="xs mu b7" style={{ marginTop: 6 }}>{source === "quiz" ? `That quiz has ${most} questions.` : n >= 50 ? `Kiki writes ${n} questions in about half a minute${aiFrom === "topic" ? "" : ". Make sure your notes cover enough topics"}.` : "Up to 100 questions."}</p>
+            <p className="xs mu b7" style={{ marginTop: 6 }}>{source === "quiz" ? `That quiz has ${most} questions.` : n >= 50 ? `Kiki writes ${n} questions in about half a minute${aiFrom === "topic" ? "" : ". Make sure your notes cover enough topics"}.` : plan === "free" ? `Free goes up to ${most} questions. Premium goes up to ${MOST.premium.challenge}.` : "Up to 100 questions."}</p>
           </div>
 
-          {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
+          {err && (over ? <GoPremium text={err} /> : <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>)}
           <div className="flex flex-col gap-2" style={{ marginTop: 4 }}>
             {online && <button className="btn grape" disabled={!!busy} onClick={() => create(true)}><Icon name="bolt" size={19} />{busy === "live" ? "Starting..." : "Play live now"}</button>}
             <button className={`btn${online ? " sec" : ""}`} disabled={!!busy} onClick={() => create(false)}>{busy === "later" ? (source === "ai" && n >= 30 ? `Kiki is writing ${n} questions...` : "Creating...") : online ? `Send it: ${name} plays later` : "Send challenge and play my turn"}</button>

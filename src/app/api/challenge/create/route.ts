@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { limitsOn, overPlan, planCheck, planOf } from "@/lib/plan";
-import { MAX_QUESTIONS } from "@/lib/premium";
+import { overPlan, planOf, takeUse, type Use } from "@/lib/plan";
+import { mostFor } from "@/lib/premium";
 import { correctLetterOf, optionPairs, shuffle } from "@/lib/quiz";
 import { NO_QUIZ_TEXT, challengeQuestions, declined, researchTopic, type ChallengeQ } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
@@ -24,6 +24,7 @@ export async function POST(request: Request) {
   let courseId: string | null = body.courseId || null;
   let title = String(body.title ?? "").trim().slice(0, 80);
   let questions: ChallengeQ[] = [];
+  let use: Use | null = null; // a challenge from a quiz they already made uses no AI, so it isn't counted
 
   if (body.source === "quiz") {
     // From a quiz this student already made (their own questions, so RLS keeps others' private).
@@ -52,20 +53,21 @@ export async function POST(request: Request) {
     const { data: isBuddy } = await supabase.rpc("are_friends", { a: user.id, b: opponentId });
     if (!isBuddy) return fail("You can only challenge your study buddies.");
     if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
-    const plan = limitsOn() ? await planOf(user.id) : null; // Free and Premium (off until stage 5)
-    const over = plan && (await planCheck(user.id, "challenge", plan));
-    if (over) return overPlan(over);
-    const m = plan ? Math.min(n, MAX_QUESTIONS[plan]) : n;
+    const plan = await planOf(user.id); // Free and Premium limits
+    use = await takeUse(user.id, "challenge", plan);
+    if (use.over) return overPlan(use.over, plan);
+    const m = Math.min(n, mostFor(plan).challenge);
     try {
       const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, m + 10)))).material : { text: src.slice(0, 80000), files: [] };
       questions = await challengeQuestions(ai, material, { n: m, qtype });
     } catch (e) {
+      await use.undo();
       return topic && declined(e) ? fail(NO_QUIZ_TEXT, 400) : fail(aiError(e), 502);
     }
-    if (questions.length < 3) return fail("Kiki couldn't write enough questions from that. Try more notes.", 502);
+    if (questions.length < 3) { await use.undo(); return fail("Kiki couldn't write enough questions from that. Try more notes.", 502); }
   }
 
   const r = await sendChallenge(supabase, user.id, { opponentId, qtype, courseId, title, questions, live: body.live === true });
-  if ("error" in r) return fail(r.error, 400);
+  if ("error" in r) { await use?.undo(); return fail(r.error, 400); }
   return NextResponse.json({ id: r.id });
 }

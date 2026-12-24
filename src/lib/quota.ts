@@ -3,7 +3,7 @@ import { adminClient } from "@/lib/supabase/admin";
 
 // Per student, per Nigerian day, for anything that costs money each time (migration 027). Set far above what an
 // honest student does, so only a script hammering a route ever meets them.
-const DAILY = { chat: 300, quiz: 60, essay: 60, read: 400, form: 20, room: 20, pay: 30 } as const;
+const DAILY = { chat: 300, quiz: 60, essay: 60, read: 400, form: 20, room: 20, pay: 30, paycheck: 300 } as const;
 
 export const OVER_LIMIT = "You've reached today's limit for this. Try again tomorrow.";
 

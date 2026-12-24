@@ -57,6 +57,8 @@ function ask(material: Material, instruction: string, text = material.text): Ant
   const src = text.trim().slice(0, MAX_TEXT);
   return [...material.files, { type: "text", text: `${instruction}${src ? `\n\nSource material:\n"""\n${src}\n"""` : "\n\nThe source material is the attached file(s) above."}` }];
 }
+// How many facts a topic quiz needs for n questions.
+export const factsFor = (n: number) => (n > 30 ? Math.min(110, n + 10) : Math.min(60, Math.max(30, n * 2)));
 export const hasMaterial = (m: Material) => m.files.length > 0 || m.text.trim().length >= 40;
 
 async function run<T extends z.ZodType>(ai: Anthropic, schema: T, content: Anthropic.ContentBlockParam[], maxTokens: number) {
@@ -68,18 +70,23 @@ async function run<T extends z.ZodType>(ai: Anthropic, schema: T, content: Anthr
   return (msg.parsed_output ?? parseJson(textOf(msg))) as z.infer<T>;
 }
 
-// A practice quiz: objective (A-D) or theory (essay-style with a marking guide), up to 30 questions.
-export async function practiceQuestions(ai: Anthropic, material: Material, o: { n: number; theory: boolean; diff: string }) {
-  const n = Math.max(3, Math.min(30, Math.round(o.n) || 10));
-  const prompt = `You are setting a ${o.theory ? "theory" : "CBT"} practice test for a Nigerian university student.
+// A practice quiz: objective (A-D) or theory (essay-style with a marking guide). Up to 30 questions are written in one
+// go; Premium's bigger objective quizzes (`max`, up to 100) are written in batches, like big challenges.
+export async function practiceQuestions(ai: Anthropic, material: Material, o: { n: number; theory: boolean; diff: string; max?: number }) {
+  const n = Math.max(3, Math.min(o.theory ? 30 : o.max ?? 30, Math.round(o.n) || 10));
+  const promptFor = (n: number, focus = "") => `You are setting a ${o.theory ? "theory" : "CBT"} practice test for a Nigerian university student.
 Create exactly ${n} ${o.theory ? "theory (essay-style) questions" : "objective multiple-choice questions with options A to D and exactly one correct answer"}.
-Difficulty: ${o.diff === "mixed" ? "a mix of easy, medium and hard" : o.diff}.
+Difficulty: ${o.diff === "mixed" ? "a mix of easy, medium and hard" : o.diff}.${focus}
 Use ONLY the source material. Do not add facts that are not in it.
 ${o.theory ? "For each question give max_marks (5 to 15) and a marking_guide: a short numbered list of the points a strong answer must cover, with the marks for each point." :
 "Make wrong options plausible. For each question give a one or two sentence explanation of why the answer is right."}
 topic_tag is a short topic name (2 to 4 words) from the material, so the student can see which topics they are weak in.
 ${STANDALONE}`;
-  const parsed = await run(ai, o.theory ? Theory : Objective, ask(material, prompt), 16000);
+  if (n > 30) return inBatches(material, n, async (count, focus, text) => {
+    const got = await run(ai, Objective, ask(material, promptFor(count, focus), text), Math.min(16000, 600 + count * 450));
+    return ((got?.questions ?? []) as Record<string, unknown>[]).slice(0, count);
+  }, (q) => String(q.question_text));
+  const parsed = await run(ai, o.theory ? Theory : Objective, ask(material, promptFor(n)), 16000);
   return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, n);
 }
 
@@ -100,19 +107,48 @@ export async function saveQuiz(sb: SupabaseClient, userId: string, o: { courseId
   return set.id as string;
 }
 
-// Questions for a buddy challenge (3 to 100). Big sets are written in batches of up to 20 at the same time, each
+// Big sets of questions (up to 100) are written in batches of up to 20 at the same time, each
 // from a different part of the material, so 100 questions take about as long as 20 and don't repeat. Each batch
 // writes a few spare questions, so a batch that comes back short or repeats another batch's question never
 // leaves the set short; if it still is (a batch failed), one more batch fills the gap while there's time.
 const BATCH = 20;
 const spare = (size: number) => size + Math.max(2, Math.ceil(size * 0.15));
-export async function challengeQuestions(ai: Anthropic, material: Material, o: { n: number; qtype: "objective" | "fill" }): Promise<ChallengeQ[]> {
+type Write = (count: number, focus: string, text: string) => Promise<Record<string, unknown>[]>;
+async function inBatches(material: Material, n: number, write: Write, textOfQ: (q: Record<string, unknown>) => string) {
   const started = Date.now();
-  const n = Math.max(3, Math.min(100, Math.round(o.n) || 5));
   const k = Math.ceil(n / BATCH);
   const parts = splitText(material.text.slice(0, MAX_TEXT * 2), k);
   const sizes = Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
-  const write = async (count: number, focus: string, text: string) => {
+  const batches = await Promise.all(sizes.map(async (size, i) => {
+    const focus = k > 1 ? (parts.length === k
+      ? `\nThis is part ${i + 1} of ${k} of the student's material, so cover the points in this part.`
+      : `\nThe questions are being written in ${k} batches; this is batch ${i + 1}. Work through the material in order and take your questions from part ${i + 1} of ${k} of it, so batches don't overlap.`) : "";
+    try {
+      return await write(spare(size), focus, parts.length === k ? parts[i] : material.text);
+    } catch (e) {
+      if (k === 1) throw e;
+      console.error(`question batch ${i + 1}/${k} failed:`, e);
+      return []; // one batch failing still leaves the others
+    }
+  }));
+  const seen = new Set<string>();
+  const fresh = (q: Record<string, unknown>) => { const key = textOfQ(q).toLowerCase().replace(/\W+/g, " ").trim(); return !!key && !seen.has(key) && (seen.add(key), true); };
+  // Each batch's own share first (so every part of the material is covered), then the spares fill any gaps.
+  const out = [...batches.flatMap((b, i) => b.slice(0, sizes[i])), ...batches.flatMap((b, i) => b.slice(sizes[i]))].filter(fresh);
+  if (out.length < n && Date.now() - started < 60000) {
+    const gap = n - out.length, have = out.map((q) => `- ${textOfQ(q)}`).join("\n").slice(0, 12000);
+    try {
+      const more = await write(spare(gap), `\nThese questions are already in the set, so write different ones:\n${have}`, material.text);
+      out.push(...more.filter(fresh));
+    } catch (e) { console.error("question top-up failed:", e); }
+  }
+  return out.slice(0, n);
+}
+
+// Questions for a buddy challenge (3 to 100).
+export async function challengeQuestions(ai: Anthropic, material: Material, o: { n: number; qtype: "objective" | "fill" }): Promise<ChallengeQ[]> {
+  const n = Math.max(3, Math.min(100, Math.round(o.n) || 5));
+  const write: Write = async (count, focus, text) => {
     const prompt = o.qtype === "fill"
       ? `Write exactly ${count} fill-in-the-gap questions for a friendly quiz battle between two Nigerian university students, using ONLY the material.${focus}
 Each "sentence" is one clear sentence from the material with the key term replaced by "____" (exactly one gap). "answer" is the missing word or short phrase (1 to 3 words) that the material uses. "also_accept" lists other correct ways to write it (e.g. abbreviations, singular/plural) or is empty. "explanation" is one short sentence.
@@ -122,33 +158,10 @@ ${STANDALONE}`;
     const parsed = await run(ai, o.qtype === "fill" ? Fill : Objective, ask(material, prompt, text), Math.min(16000, 600 + count * 450));
     return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, count);
   };
-  const batches = await Promise.all(sizes.map(async (size, i) => {
-    const focus = k > 1 ? (parts.length === k
-      ? `\nThis is part ${i + 1} of ${k} of the student's material, so cover the points in this part.`
-      : `\nThe questions are being written in ${k} batches; this is batch ${i + 1}. Work through the material in order and take your questions from part ${i + 1} of ${k} of it, so batches don't overlap.`) : "";
-    try {
-      return await write(spare(size), focus, parts.length === k ? parts[i] : material.text);
-    } catch (e) {
-      if (k === 1) throw e;
-      console.error(`challenge batch ${i + 1}/${k} failed:`, e);
-      return []; // one batch failing still leaves the others
-    }
-  }));
   const toQ = (q: Record<string, unknown>): ChallengeQ => o.qtype === "fill"
     ? { question_text: String(q.sentence), options: null, answer: String(q.answer).slice(0, 80), accept: ((q.also_accept as string[]) ?? []).slice(0, 5), explanation: String(q.explanation ?? "") }
     : { question_text: String(q.question_text), options: q.options as Record<string, string>, answer: String(q.correct_answer), explanation: String(q.explanation ?? "") };
-  const seen = new Set<string>();
-  const fresh = (q: ChallengeQ) => { const key = q.question_text.toLowerCase().replace(/\W+/g, " ").trim(); return !!key && !seen.has(key) && (seen.add(key), true); };
-  // Each batch's own share first (so every part of the material is covered), then the spares fill any gaps.
-  const out = [...batches.flatMap((b, i) => b.slice(0, sizes[i])), ...batches.flatMap((b, i) => b.slice(sizes[i]))].map(toQ).filter(fresh);
-  if (out.length < n && Date.now() - started < 60000) {
-    const gap = n - out.length, have = out.map((q) => `- ${q.question_text}`).join("\n").slice(0, 12000);
-    try {
-      const more = await write(spare(gap), `\nThese questions are already in the set, so write different ones:\n${have}`, material.text);
-      out.push(...more.map(toQ).filter(fresh));
-    } catch (e) { console.error("challenge top-up failed:", e); }
-  }
-  return out.slice(0, n);
+  return (await inBatches(material, n, write, (q) => String(o.qtype === "fill" ? q.sentence : q.question_text))).map(toQ);
 }
 
 // Splits text into k parts of similar length at paragraph (or line) breaks. Returns [] when the text is too

@@ -4,10 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MODEL, effort, getAI, NO_KEY, textOf, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { filesProblem, limitsOn, overPlan, planCheck, planLeft, planOf } from "@/lib/plan";
-import { LIMITS, MAX_QUESTIONS, type Plan } from "@/lib/premium";
+import { filesProblem, overPlan, planOf, takeUse, type Use } from "@/lib/plan";
+import { MOST, mostFor, type Plan } from "@/lib/premium";
 import { cleanDay, recordPractice } from "@/lib/practice";
-import { NO_QUIZ_TEXT, challengeQuestions, declined, hasMaterial, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
+import { NO_QUIZ_TEXT, challengeQuestions, declined, factsFor, hasMaterial, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
 import { cleanAttachments, fileWord, type ChatAttachment, type ChatCard, type FileText } from "@/lib/chat";
 
@@ -50,11 +50,15 @@ const TOOLS: Anthropic.Tool[] = [
 
 // The web, only for questions that need recent or live information (news, results, stats, prices) or a link
 // the student shares: at most 3 searches (about 1 US cent each) and 2 opened pages per question. Kept apart
-// from TOOLS so a free plan can leave it out later.
+// from TOOLS so they can be left out when the student's plan has no web searches left. One question that uses the web
+// counts as one search, however many lookups it takes.
 const WEB_TOOLS: Anthropic.ToolUnion[] = [
   { type: "web_search_20250305", name: "web_search", max_uses: 3 },
   { type: "web_fetch_20250910", name: "web_fetch", max_uses: 2, max_content_tokens: 20_000 },
 ];
+
+// Premium's quizzes can be longer, so Kiki is told so.
+const BIG_TOOLS: Anthropic.Tool[] = JSON.parse(JSON.stringify(TOOLS).replace("How many questions, 3 to 30.", `How many questions, 3 to ${MOST.premium.objective} (theory: up to ${MOST.premium.theory}).`));
 
 // Kiki's answer is the text after its last web lookup; anything before it was "let me check" chatter.
 function answerOf(msg: Anthropic.Message) {
@@ -78,13 +82,13 @@ export async function POST(request: Request) {
   const { attachments, texts } = cleanAttachments(body.attachments, user.id);
   if (!text && !attachments.length) return fail("Type a message first.");
   if (!(await withinLimit(user.id, "chat"))) return fail(OVER_LIMIT, 429);
-  // Free and Premium limits (off until stage 5): files per message and size, messages a day, web searches.
-  const plan: Plan | null = limitsOn() ? await planOf(user.id) : null;
-  if (plan) {
-    const over = filesProblem(plan, attachments) ?? (await planCheck(user.id, "chat", plan));
-    if (over) return overPlan(over);
-  }
-  const webOk = !plan || (await planLeft(user.id, "web", plan)) > 0;
+  // Free and Premium limits: files per message and their size, messages a day, web searches. A use is taken first
+  // (so two messages at once can't share the last one) and given back if the AI fails.
+  const plan = await planOf(user.id);
+  const tooBig = filesProblem(plan, attachments, texts);
+  if (tooBig) return overPlan(tooBig, plan);
+  const use = await takeUse(user.id, "chat", plan);
+  if (use.over) return overPlan(use.over, plan);
   const tone = String(body.tone ?? "");
 
   // The chat: an existing one of yours, or a new one named after this message.
@@ -97,7 +101,7 @@ export async function POST(request: Request) {
     const title = (text || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) || "Chat with Kiki";
     const courseId = typeof body.courseId === "string" && body.courseId ? body.courseId : null;
     const { data, error } = await supabase.from("chats").insert({ user_id: user.id, course_id: courseId, title }).select("id,course_id").single();
-    if (error || !data) return fail("Couldn't start a chat. Try again.", 500);
+    if (error || !data) { await use.undo(); return fail("Couldn't start a chat. Try again.", 500); }
     chat = data;
   }
   const chatId = chat.id;
@@ -111,7 +115,7 @@ export async function POST(request: Request) {
   const mine: Row = { role: "user", content: text, attachments: attachments.length ? attachments : null, files_text: texts.length ? texts : null, card: null };
   const { error: insErr } = await supabase.from("chat_messages").insert({ user_id: user.id, chat_id: chatId, role: "user", content: text,
     attachments: mine.attachments, files_text: mine.files_text, course_id: chat.course_id });
-  if (insErr) return fail("Couldn't send that. Try again.", 500);
+  if (insErr) { await use.undo(); return fail("Couldn't send that. Try again.", 500); }
   const paths = attachments.flatMap((a) => [...(a.path ? [a.path] : []), ...(a.pics ?? []).map((p) => p.path)]);
   if (paths.length) await supabase.from("chat_files").upsert(paths.map((path) => ({ path, user_id: user.id })));
   rows.push(mine);
@@ -121,6 +125,7 @@ export async function POST(request: Request) {
   const files = await loadFiles(supabase, rows, shown);
   const messages = toMessages(rows, files, shown);
   const material = materialOf(rows, files, shown);
+  const web = await takeUse(user.id, "web", plan); // given back below if Kiki doesn't search
 
   const style = tone === "naija"
     ? " You may sprinkle light, friendly Nigerian pidgin (like 'oya', 'no wahala'), but keep explanations in clear English."
@@ -136,13 +141,13 @@ Never invent facts; say so if you're unsure. Refer to other students by name; do
   // tell whether a match is on now.
   const now = new Date().toLocaleString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });
   messages.push({ role: "system", content: `PassPal's clock: it is now ${now}, Nigeria time (WAT, UTC+1).` });
-  if (!webOk) messages.push({ role: "system", content: `Web search is used up for now on this student's ${plan === "free" ? `Free plan (${LIMITS.free.web[0]} a week)` : `plan (${LIMITS.premium.web[0]} a day)`}, so you can't search or open pages this turn. For anything live or recent, answer from what you know, say plainly it may be out of date${plan === "free" ? `, and mention that Premium (on their Profile) includes ${LIMITS.premium.web[0]} web searches a day` : ""}.` });
+  if (web.over) messages.push({ role: "system", content: `You can't search the web or open pages this turn (${web.over}). Still answer. If the question needs live or recent facts, answer from what you know, say plainly that it may be out of date, and mention in one short sentence that the web searches have run out. Otherwise don't bring it up.` });
 
-  let reply = "", card: ChatCard | null = null, searched = false;
+  let reply = "", card: ChatCard | null = null, searched = false, premium = false;
   try {
     let msg: Anthropic.Message;
     for (let i = 0; ; i++) { // a web lookup can pause the turn; carry on where it stopped
-      msg = await ai.messages.create({ model: MODEL, max_tokens: 4000, system, messages, tools: [...TOOLS, ...(webOk ? WEB_TOOLS : [])], tool_choice: { type: "auto" },
+      msg = await ai.messages.create({ model: MODEL, max_tokens: 4000, system, messages, tools: [...(plan === "premium" ? BIG_TOOLS : TOOLS), ...(web.over ? [] : WEB_TOOLS)], tool_choice: { type: "auto" },
         cache_control: { type: "ephemeral" }, output_config: { ...effort("low") } });
       searched ||= msg.content.some((b) => b.type === "server_tool_use");
       if (msg.stop_reason !== "pause_turn" || i === 2) break;
@@ -154,10 +159,12 @@ Never invent facts; say so if you're unsure. Refer to other students by name; do
       const r = await runTool(call, { ai, supabase, userId: user.id, courseId: chat.course_id, material, buddies, plan });
       reply = [reply, r.text].filter(Boolean).join("\n\n");
       card = r.card ?? null;
+      premium = !!r.premium;
     }
     reply ||= "Hmm, I lost my train of thought. Could you ask that again?";
-    if (plan && searched) await planCheck(user.id, "web", plan); // one web search used, however many lookups it took
+    if (!searched) await web.undo();
   } catch (e) {
+    await Promise.all([use.undo(), web.undo()]);
     return fail(aiError(e), 502);
   }
   await supabase.from("chat_messages").insert({ user_id: user.id, chat_id: chatId, role: "assistant", content: reply, card, course_id: chat.course_id });
@@ -170,7 +177,7 @@ Never invent facts; say so if you're unsure. Refer to other students by name; do
   const { count } = await supabase.from("chat_messages").select("id", { count: "exact", head: true })
     .eq("user_id", user.id).eq("role", "assistant").gte("created_at", dayStart);
   if ((count ?? 0) >= 3) await recordPractice(user.id, { key: `chat:${d}`, xp: 5, seconds: 0, day: d, kind: "chat", text: "studied with Kiki", courseId: chat.course_id });
-  return NextResponse.json({ reply, card, chatId });
+  return NextResponse.json({ reply, card, chatId, premium });
 }
 
 async function courseLabel(sb: SupabaseClient, courseId: string | null) {
@@ -305,52 +312,59 @@ function materialOf(rows: Row[], files: Map<string, Anthropic.ContentBlockParam>
 }
 
 type ToolCtx = { ai: Anthropic; supabase: SupabaseClient; userId: string; courseId: string | null; material: Material; buddies: Buddy[]; plan: Plan | null };
-async function runTool(call: Anthropic.ToolUseBlock, c: ToolCtx): Promise<{ text: string; card?: ChatCard }> {
+type ToolResult = { text: string; card?: ChatCard; premium?: boolean }; // premium: a Free limit ran out, show Go Premium
+// Runs the tool, and gives the quiz or challenge back to the student's limit if nothing was made.
+async function runTool(call: Anthropic.ToolUseBlock, c: ToolCtx): Promise<ToolResult> {
+  const used: { use?: Use } = {};
+  try {
+    const r = await makeIt(call, c, used);
+    if (!r.card) await used.use?.undo();
+    return r;
+  } catch (e) { await used.use?.undo(); throw e; }
+}
+async function makeIt(call: Anthropic.ToolUseBlock, c: ToolCtx, used: { use?: Use }): Promise<ToolResult> {
   const input = (call.input ?? {}) as Record<string, unknown>;
   const title = String(input.title ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || "Kiki's quiz";
   const noNotes = !hasMaterial(c.material) || (!c.material.files.length && c.material.text.length < 400);
   // Kiki sometimes names the topic only in the title ("AFCON History Challenge"); with no notes, that's the topic.
   const fromTitle = noNotes ? String(input.title ?? "").replace(/\b(challenge|quiz|showdown|battle|test)\b/gi, " ") : "";
   const topic = (String(input.topic ?? "").trim() || fromTitle).replace(/\s+/g, " ").trim().slice(0, 300);
-  const n0 = Math.round(Number(input.num_questions)) || 10;
+  // How many: what they asked for, up to the tool's own most and their plan's most.
+  const quiz = call.name === "make_quiz", theory = input.question_type === "theory", most = mostFor(c.plan);
+  const max = quiz ? (theory ? most.theory : most.objective) : most.challenge;
+  const asked = Math.round(Number(input.num_questions)) || 10, n = Math.max(3, Math.min(max, asked));
+  const capped = c.plan === "free" && asked > max ? ` (Free goes up to ${max} questions. Premium goes up to ${quiz && theory ? MOST.premium.theory : 100}.)` : "";
   if ((topic || !noNotes) && !(await withinLimit(c.userId, "quiz"))) return { text: OVER_LIMIT };
   if (topic || !noNotes) {
-    const over = c.plan && (await planCheck(c.userId, call.name === "challenge_buddy" ? "challenge" : topic ? "topic" : "quiz", c.plan));
-    if (over) return { text: over };
+    used.use = await takeUse(c.userId, quiz ? (topic ? "topic" : "quiz") : "challenge", c.plan);
+    if (used.use.over) return { text: used.use.over, premium: c.plan === "free" };
   }
-  const most = c.plan ? MAX_QUESTIONS[c.plan] : 100; // Free: up to 20 questions (only once the limits are on)
-  const capped = (n: number) => (n > most ? ` (Free quizzes have up to ${most} questions; Premium has up to ${MAX_QUESTIONS.premium}.)` : "");
   if (topic) {
     // Any topic: a fact sheet first (with a web search for current affairs), then questions from it.
-    try { c.material = (await researchTopic(c.ai, topic, call.name === "challenge_buddy" ? Math.min(110, Math.max(30, n0 + 10)) : Math.min(60, Math.max(30, n0 * 2)))).material; }
+    try { c.material = (await researchTopic(c.ai, topic, quiz ? factsFor(n) : Math.min(110, Math.max(30, n + 10)))).material; }
     catch (e) { if (declined(e)) return { text: NO_QUIZ_TEXT }; throw e; }
   } else if (noNotes) {
     return { text: "Tell me a topic (like \"Nigerian history\" or \"current affairs\"), or tap **+** to attach your notes, and I'll make the quiz." };
   }
 
   if (call.name === "make_quiz") {
-    const asked = Math.round(Number(input.num_questions)) || 10;
-    const n = Math.max(3, Math.min(30, most, asked));
-    const theory = input.question_type === "theory";
     const diff = ["easy", "medium", "hard"].includes(String(input.difficulty)) ? String(input.difficulty) : "mixed";
-    const questions = await practiceQuestions(c.ai, c.material, { n, theory, diff });
+    const questions = await practiceQuestions(c.ai, c.material, { n, theory, diff, max });
     if (questions.length < 3) return { text: "I couldn't make enough questions from that. Try attaching more of your notes." };
     const id = await saveQuiz(c.supabase, c.userId, { courseId: c.courseId, handoutId: null, theory, diff, questions, title });
-    return { text: `Done! Your ${questions.length}-question ${theory ? "theory" : "objective"} quiz is ready. Tap **Start quiz** when you're set.${capped(Math.min(30, asked))}`,
+    return { text: `Done! Your ${questions.length}-question ${theory ? "theory" : "objective"} quiz is ready. Tap **Start quiz** when you're set.${capped}`,
       card: { type: "quiz", id, n: questions.length, title, theory } };
   }
 
   if (call.name === "challenge_buddy") {
     const b = findBuddy(c.buddies, String(input.buddy ?? ""));
     if ("ask" in b) return { text: b.ask };
-    const asked = Math.round(Number(input.num_questions)) || 10;
-    const n = Math.max(3, Math.min(100, most, asked));
     const qtype = input.question_type === "fill" ? "fill" : "objective";
     const questions = await challengeQuestions(c.ai, c.material, { n, qtype });
     if (questions.length < 3) return { text: "I couldn't make enough questions from that. Try attaching more of your notes." };
     const r = await sendChallenge(c.supabase, c.userId, { opponentId: b.buddy.id, qtype, courseId: c.courseId, title, questions });
     if ("error" in r) return { text: r.error };
-    return { text: `Challenge sent to ${b.buddy.name}: ${questions.length} questions${questions.length < n ? (topic ? " (all I could make on this topic)" : " (all I could make from your notes)") : ""}. Play your turn now; ${b.buddy.name} has 12 hours to play theirs.${capped(Math.min(100, asked))}`,
+    return { text: `Challenge sent to ${b.buddy.name}: ${questions.length} questions${questions.length < n ? (topic ? " (all I could make on this topic)" : " (all I could make from your notes)") : ""}. Play your turn now; ${b.buddy.name} has 12 hours to play theirs.${capped}`,
       card: { type: "challenge", id: r.id, n: questions.length, title, buddy: b.buddy.name } };
   }
   return { text: "" };

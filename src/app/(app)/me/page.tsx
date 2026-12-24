@@ -9,22 +9,21 @@ import Badges from "./Badges";
 import MeSettings from "./MeSettings";
 import { myRoles, roleName } from "@/lib/classRep";
 import { levelLabel } from "@/lib/levels";
-import { canPay } from "@/lib/plan";
+import { paymentsOpen, premiumUntil } from "@/lib/plan";
 import { premiumDate } from "@/lib/premium";
 
 // Profile (blueprint p.20): photo, name, stats and badges, then MeSettings (Needs attention, My study, settings, Sign out).
 export default async function Me() {
   const { supabase, user, profile: p } = await getMe();
-  const [attempts, essays, buddies, courses, roles, pay, prem] = await Promise.all([
+  const [attempts, essays, buddies, courses, roles, premiumTill] = await Promise.all([
     supabase.from("cbt_attempts").select("completed_at").eq("user_id", user.id).not("completed_at", "is", null),
     supabase.from("essay_submissions").select("marks_awarded, essay_questions(max_marks)").eq("user_id", user.id),
     supabase.from("friendships").select("id", { count: "exact", head: true }).eq("status", "accepted").or(`requester.eq.${user.id},addressee.eq.${user.id}`),
     myCourses(supabase, user.id),
     myRoles(supabase, user.id),
-    canPay(supabase),
-    supabase.from("premium").select("until").eq("user_id", user.id).maybeSingle(),
+    paymentsOpen(user.id) ? premiumUntil(user.id).catch(() => null) : null,
   ]);
-  const premiumTill = prem.data && new Date(prem.data.until).getTime() > Date.now() ? (prem.data.until as string) : null;
+  const pay = paymentsOpen(user.id);
   const stats = await courseStats(supabase, user.id, courses);
   const done = (attempts.data ?? []) as { completed_at: string }[];
   const bestEssayPct = Math.max(0, ...((essays.data ?? []) as { marks_awarded: number | null; essay_questions: { max_marks: number } | { max_marks: number }[] | null }[])
@@ -62,7 +61,7 @@ export default async function Me() {
         <h1 className="h1" style={{ fontSize: 26, marginTop: 10 }}>{name}</h1>
         {p.username && <p className="xs mu b8" style={{ marginTop: 2 }}>@{p.username}</p>}
         {(tags.length > 0 || roles.length > 0 || premiumTill) && <div className="flex gap-2 flex-wrap" style={{ marginTop: 8 }}>
-          {premiumTill && <Link href={pay ? "/me/premium" : "#"} className="tag y"><Icon name="star" size={12} sw={2.6} />Premium</Link>}
+          {premiumTill && <Link href="/me/premium" className="tag y"><Icon name="star" size={12} sw={2.6} />Premium</Link>}
           {roles.map((r) => <Link key={r.id} href="/me/class-rep" className="tag g"><Icon name="shield" size={12} sw={2.6} />{roleName(r)} · {levelLabel(r.level)}</Link>)}
           {tags.map((t, i) => <span key={t} className={`tag${i === 0 && !roles.length ? " g" : ""}`}>{t}</span>)}
         </div>}

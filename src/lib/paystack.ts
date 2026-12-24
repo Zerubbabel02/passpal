@@ -1,72 +1,102 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "crypto";
 import { adminClient } from "@/lib/supabase/admin";
-import { paystackKey } from "@/lib/plan";
+import { payMode, paystackKey } from "@/lib/plan";
 import { pushTo } from "@/lib/push";
 import { emailOn, sendEmail } from "@/lib/email";
 import { PASSES, isPassId, naira, premiumDate } from "@/lib/premium";
 
-// Server only: talks to Paystack with the secret key (PAYSTACK_SECRET_KEY: sk_test_ while building, sk_live_ at
-// stage 5). Card numbers never touch PassPal: the student pays on Paystack's own page.
-const API = "https://api.paystack.co";
+// Server only: talks to Paystack with the secret key. Card details never touch PassPal: the student pays on
+// Paystack's own page. Never log keys, whole Paystack answers or card details: references and short reasons only.
+// The test script (scripts/test-paystack.mjs) points PAYSTACK_API_URL at a pretend Paystack; a real build ignores it.
+const API = (process.env.NODE_ENV !== "production" && process.env.PAYSTACK_API_URL) || "https://api.paystack.co";
 
-async function call<T>(path: string, body?: object): Promise<{ ok: boolean; data?: T; message?: string }> {
+async function call<T>(path: string, body?: object): Promise<{ ok: boolean; data?: T }> {
   const res = await fetch(API + path, {
-    method: body ? "POST" : "GET", cache: "no-store",
+    method: body ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Bearer ${paystackKey()}`, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
-  if (!res) return { ok: false, message: "Couldn't reach Paystack." };
-  const j = await res.json().catch(() => null);
-  return { ok: res.ok && j?.status === true, data: j?.data as T, message: j?.message };
+  const j = await res?.json().catch(() => null);
+  return { ok: !!res?.ok && j?.status === true, data: j?.data as T };
 }
 
 export const initialize = (b: { email: string; amount: number; reference: string; callback_url: string; metadata: object }) =>
   call<{ authorization_url: string }>("/transaction/initialize", { ...b, currency: "NGN", channels: ["card", "bank_transfer", "ussd", "bank"] });
 
-type Verified = { status: string; amount: number; currency: string; channel: string; paid_at: string | null };
-export const verify = (reference: string) => call<Verified>(`/transaction/verify/${encodeURIComponent(reference)}`);
+type Verified = { status: string; reference: string; domain: string; amount: number; currency: string; channel: string | null; paid_at: string | null };
+const verify = (reference: string) => call<Verified>(`/transaction/verify/${encodeURIComponent(reference)}`);
 
-// Paystack signs every webhook with the secret key (HMAC SHA512 of the raw body).
-export function signatureOk(raw: string, sig: string | null) {
-  if (!sig || !paystackKey()) return false;
-  const mine = Buffer.from(createHmac("sha512", paystackKey()).update(raw).digest("hex"));
-  const theirs = Buffer.from(sig);
-  return mine.length === theirs.length && timingSafeEqual(mine, theirs);
+// Is this webhook really from Paystack? (paystack.com/docs/v2/raw/developer-tools/integration/webhooks.md)
+// - Paystack-Signature: t=<seconds>,v1=<key id>:<signature>, signed with the webhook secret (whsec_...). There are two
+//   v1 values while the secret is being replaced, and one match is enough. Older than 5 minutes is refused.
+// - X-Paystack-Signature: the older header, signed with the secret key. Only used when the new one is missing.
+const HEX = /^[0-9a-f]{128}$/;
+const matches = (key: string, hex: string, ...parts: (string | Buffer)[]) => {
+  if (!key || !HEX.test(hex)) return false;
+  const h = createHmac("sha512", key);
+  for (const p of parts) h.update(p);
+  return timingSafeEqual(h.digest(), Buffer.from(hex, "hex"));
+};
+export function signatureOk(raw: Buffer, headers: Headers, now = Math.floor(Date.now() / 1000)) {
+  const header = headers.get("paystack-signature");
+  if (header === null) return matches(paystackKey(), headers.get("x-paystack-signature") ?? "", raw);
+  const secret = process.env.PAYSTACK_WEBHOOK_SECRET || "";
+  if (!secret) { console.error("PAYSTACK_WEBHOOK_SECRET isn't set, so Paystack's webhooks are being refused."); return false; }
+  let t: string | null = null;
+  const signatures: string[] = [];
+  for (const part of header.split(",")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim();
+    if (k === "t") { if (t !== null || !/^\d{1,12}$/.test(v)) return false; t = v; }
+    else if (k === "v1" && v.includes(":")) signatures.push(v.slice(v.indexOf(":") + 1));
+  }
+  if (t === null || Math.abs(now - Number(t)) > 300) return false;
+  return signatures.some((hex) => matches(secret, hex, `${t}.`, raw));
 }
 
-export type Settled = { status: "paid" | "pending" | "failed" | "unknown"; until?: string | null };
+// unfinished = the student left Paystack's page without paying (a late transfer can still turn it into paid).
+export type Settled = { status: "paid" | "pending" | "unfinished" | "failed" | "review" | "unknown"; until?: string | null; receipt?: () => Promise<void> };
 
-// Checks a checkout with Paystack and, if the money really arrived (right amount, naira), adds the days. Called by
-// the webhook and by the student's return to PassPal; grant_pass counts each payment once, so only the first
-// caller sends the receipt.
+// The one place that turns a payment into Premium: the return page, the webhook and the 5-minute job all call it.
+// It asks Paystack itself, then grant_pass (033) checks mode, currency and amount and adds the days once. Only the
+// call that added them gets a `receipt` to send, after it has answered.
+// Throws when Paystack or our database couldn't be reached, so the webhook can ask Paystack to try again.
 export async function settle(reference: string): Promise<Settled> {
   const db = adminClient();
-  if (!db) return { status: "pending" };
-  const { data: p } = await db.from("payments").select("user_id,pass,amount,status,premium_until").eq("reference", reference).maybeSingle();
+  if (!db) throw new Error("no server key");
+  const { data: p, error } = await db.from("payments").select("user_id,pass,amount,mode,status,premium_until").eq("reference", reference).maybeSingle();
+  if (error) throw new Error(`reading the payment: ${error.message}`);
   if (!p) return { status: "unknown" };
   if (p.status === "paid") return { status: "paid", until: p.premium_until };
-  const v = await verify(reference);
-  if (!v.ok || !v.data) return { status: "pending" };
-  if (v.data.status === "failed" || v.data.status === "reversed") {
+  if (p.status === "review") return { status: "review" };
+  if (p.mode !== payMode()) { console.error("payment ignored, it belongs to the other Paystack mode:", reference); return { status: "unknown" }; }
+
+  const { ok, data: v } = await verify(reference);
+  if (!ok || !v || v.reference !== reference) throw new Error("Paystack couldn't confirm the payment");
+  if (v.status === "failed" || v.status === "reversed") {
     await db.from("payments").update({ status: "failed" }).eq("reference", reference).eq("status", "pending");
     return { status: "failed" };
   }
-  if (v.data.status !== "success") return { status: "pending" };
-  const { data: g, error } = await db.rpc("grant_pass", { p_reference: reference, p_amount: v.data.amount, p_currency: v.data.currency,
-    p_channel: v.data.channel ?? "", p_paid_at: v.data.paid_at }).single<{ new_until: string; fresh: boolean }>();
-  if (error || !g) { console.error("grant_pass failed:", reference, error?.message); return { status: "pending" }; }
-  if (g.fresh && p.user_id) await receipt(p.user_id, p.pass, p.amount, g.new_until, reference);
-  return { status: "paid", until: g.new_until };
+  if (v.status !== "success") return { status: v.status === "abandoned" ? "unfinished" : "pending" };
+
+  const { data: g, error: ge } = await db.rpc("grant_pass", { p_reference: reference, p_mode: v.domain ?? null, p_amount: v.amount ?? null,
+    p_currency: v.currency ?? null, p_channel: v.channel ?? null, p_paid_at: v.paid_at ?? null }).single<{ result: string; new_until: string | null }>();
+  if (ge || !g) throw new Error(`giving the pass: ${ge?.message ?? "no answer"}`);
+  if (g.result === "review") { console.error("PAYMENT NEEDS REVIEW, no Premium given:", reference); return { status: "review" }; }
+  return { status: "paid", until: g.new_until,
+    receipt: g.result === "granted" ? () => sendReceipt(p.user_id, p.pass, p.amount, g.new_until!, reference) : undefined };
 }
 
-// The receipt: a phone notification, and an email when PassPal's email is set up. Paystack also emails its own.
-async function receipt(userId: string, pass: string | null, kobo: number, until: string, reference: string) {
+// The receipt: a phone notification, and an email when PassPal's email is on. The app also shows it once
+// (PremiumPopup) and keeps it on the Go Premium page.
+async function sendReceipt(userId: string, pass: string, kobo: number, until: string, reference: string) {
   const name = isPassId(pass) ? PASSES[pass].name : "Premium";
-  const body = `${name} · ${naira(kobo / 100)} paid. Premium until ${premiumDate(until)}.`;
-  await pushTo([userId], { kind: "premium", title: "You're Premium now", body, url: "/me/premium", tag: "premium" }, { ttl: 86400 }).catch(() => 0);
+  await pushTo([userId], { kind: "premium", title: "You're Premium now", body: `${name}: ${naira(kobo)} paid. Premium until ${premiumDate(until)}.`,
+    url: "/me/premium", tag: "premium" }, { ttl: 86400 }).catch(() => 0);
   if (!emailOn()) return;
   const { data: prof } = await adminClient()!.from("profiles").select("email").eq("id", userId).maybeSingle();
   if (prof?.email) await sendEmail(prof.email, `PassPal receipt: ${name}`,
-    `Thank you for paying for PassPal Premium.\n\n${name}: ${naira(kobo / 100)}\nPremium until: ${premiumDate(until)}\nReference: ${reference}\n\nYour payments are in PassPal under Profile > PassPal Premium.\n\nPassPal`);
+    `Thank you for going Premium.\n\n${name}: ${naira(kobo)}\nPremium until: ${premiumDate(until)}\nReference: ${reference}\n\nYour receipts are in PassPal under Profile > PassPal Premium: https://passpal.ng/me/premium`);
 }

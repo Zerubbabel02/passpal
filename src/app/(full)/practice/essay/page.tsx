@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import SourcePicker, { useSource } from "@/components/SourcePicker";
 import { PageHead } from "@/components/Sheet";
+import { GoPremium } from "@/components/Plan";
 import { Kiki } from "@/components/Kiki";
 
 // Essay practice, step 1: choose notes, and Kiki writes one theory question with a marking guide.
@@ -12,15 +13,16 @@ export default function EssayStart() {
   const [diff, setDiff] = useState("medium");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [over, setOver] = useState(false); // a Free limit ran out
 
   async function go() {
     if (src.text.trim().length < 40) { setErr("Choose some notes first (at least a paragraph)."); return; }
-    setBusy(true); setErr("");
+    setBusy(true); setErr(""); setOver(false);
     try {
       const res = await fetch("/api/generate-essay", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ sourceText: src.text, courseId: src.courseId || null, handoutId: src.handoutId, difficulty: diff }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || "Couldn't write a question.");
+      if (!res.ok) { setOver(!!d.premium); throw new Error(d.error || "Couldn't write a question."); }
       router.replace(`/practice/essay/answer/${d.essayQuestionId}`);
     } catch (e) {
       setErr(navigator.onLine ? (e as Error).message : "You're offline. This needs a connection.");
@@ -45,7 +47,7 @@ export default function EssayStart() {
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Difficulty</p>
         <div className="flex gap-2">{["easy", "medium", "hard"].map((d) => <button key={d} className={`chip${diff === d ? " on" : ""}`} onClick={() => setDiff(d)}>{d[0].toUpperCase() + d.slice(1)}</button>)}</div>
       </div>
-      {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
+      {err && (over ? <GoPremium text={err} /> : <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>)}
       <button className="btn grape" style={{ marginTop: "auto" }} disabled={!ready || !src.text} onClick={go}>Write my question</button>
     </main>
   );

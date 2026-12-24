@@ -3,7 +3,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { broadcast, pushTo } from "@/lib/push";
 import { emailOn, sendEmail } from "@/lib/email";
 import { roomLog, roomsOn } from "@/lib/daily";
-import { premiumDate } from "@/lib/premium";
+import { premiumJobs } from "@/lib/premiumJobs";
 import { CHAT_AFTER_DONE_MS, lengthText, ROOM_AFTER_MS, sessionEnd, whenText } from "@/lib/sessions";
 
 export const maxDuration = 60;
@@ -11,15 +11,18 @@ export const maxDuration = 60;
 // Runs every 5 minutes, called by the database's own clock (pg_cron, migration 025), because the free Vercel plan
 // only allows daily jobs. Each step is safe to run twice: notifications are remembered in notify_sent.
 // It expires old requests, sends session reminders, closes finished chats, emails unread chats, saves who joined
-// an online room, and deletes chats 90 days after they lock.
+// an online room, deletes chats 90 days after they lock, and looks after Premium passes.
 export async function POST(request: Request) {
   const db = adminClient();
   if (!db) return NextResponse.json({ error: "No server key" }, { status: 503 });
   const { data: tok } = await db.from("cron_token").select("token").limit(1).maybeSingle();
   if (!tok?.token || request.headers.get("x-tick") !== tok.token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
 
+  // ?only=premium runs just the Premium part (the payment test script uses it, so it never touches tutoring).
+  if (new URL(request.url).searchParams.get("only") === "premium") return NextResponse.json({ premium: await premiumJobs(db) });
+
   const now = new Date(), iso = now.toISOString();
-  const count = { expired: 0, reminded: 0, closed: 0, emailed: 0, rooms: 0, premium: 0 };
+  const count = { expired: 0, reminded: 0, closed: 0, emailed: 0, rooms: 0 };
   const once = async (user: string, key: string) => {
     const { data } = await db.from("notify_sent").select("user_id").eq("user_id", user).eq("key", key).maybeSingle();
     if (data) return false;
@@ -86,23 +89,9 @@ export async function POST(request: Request) {
   const { data: old } = await db.from("bookings").select("id").lt("chat_locked_at", new Date(now.getTime() - 90 * 86400000).toISOString()).limit(200);
   if (old?.length) await db.from("booking_messages").delete().in("booking_id", old.map((b) => b.id));
 
-  // Premium passes: a reminder 3 days and 1 day before the end (with Renew), and a note once it has ended. The key
-  // holds the end date, so buying more days (a new end date) reminds again later. Nothing switches Premium off:
-  // a past end date simply means Free.
-  const DAY = 86400000;
-  const { data: ending } = await db.from("premium").select("user_id,until")
-    .gt("until", new Date(now.getTime() - DAY).toISOString()).lte("until", new Date(now.getTime() + 3 * DAY).toISOString()).limit(200);
-  for (const p of ending ?? []) {
-    const left = new Date(p.until).getTime() - now.getTime();
-    const step = left <= 0 ? "ended" : left <= DAY ? "1d" : "3d";
-    if (!(await once(p.user_id, `premium-${step}:${p.until}`))) continue;
-    await pushTo([p.user_id], step === "ended"
-      ? { kind: "premium", url: "/me/premium", tag: "premium", title: "Your Premium has ended", body: "You're back on Free. Your chats, library, XP and streaks are all still here. Renew any time." }
-      : { kind: "premium", url: "/me/premium", tag: "premium", title: step === "1d" ? "Premium ends tomorrow" : "Premium ends in 3 days",
-          body: `Your Premium runs until ${premiumDate(p.until)}. Tap to renew; new days are added on top.`, actions: [{ action: "open", title: "Renew" }] },
-      { ttl: 86400 }).catch(() => 0);
-    count.premium++;
-  }
+  // Premium: reminders before a pass ends, and slow payments checked again (lib/premiumJobs.ts). Kept from stopping
+  // the tutoring jobs above if it fails.
+  const premium = await premiumJobs(db).catch((e) => { console.error("premium jobs failed:", (e as Error).message); return null; });
 
-  return NextResponse.json(count);
+  return NextResponse.json({ ...count, premium });
 }

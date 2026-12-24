@@ -16,7 +16,7 @@ export type Pending = {
 };
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-export function useAttachments(userId: string) {
+export function useAttachments(userId: string, max = MAX_FILES) { // max: fewer on Free
   const sb = createClient();
   const [items, setItems] = useState<Pending[]>([]);
   const live = useRef(new Set<string>());
@@ -61,7 +61,7 @@ export function useAttachments(userId: string) {
 
   // Reads each picked file into memory at once (some phones stop letting the page read it later).
   async function add(list: FileList | File[]) {
-    const picked = Array.from(list).slice(0, Math.max(0, MAX_FILES - items.length));
+    const picked = Array.from(list).slice(0, Math.max(0, max - items.length));
     for (const p of picked) {
       const key = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const buf = await p.arrayBuffer().catch(() => null);
@@ -88,7 +88,7 @@ export function useAttachments(userId: string) {
 
   const busy = items.some((i) => i.status === "reading" || i.status === "uploading");
   const ready = items.filter((i) => i.status === "ready" && i.att).map((i) => i.att!);
-  const full = items.length >= MAX_FILES;
+  const full = items.length >= max;
   return { items, add, remove, clear, busy, ready, full };
 }
 

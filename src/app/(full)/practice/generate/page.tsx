@@ -5,6 +5,8 @@ import SourcePicker, { useSource } from "@/components/SourcePicker";
 import { PageHead } from "@/components/Sheet";
 import { Kiki } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
+import { GoPremium, usePlan } from "@/components/Plan";
+import { MOST, mostFor } from "@/lib/premium";
 
 const TOPICS = ["Nigeria's current affairs", "Shoe brands", "World capitals", "AFCON history", "First aid basics", "Nigerian history"];
 
@@ -25,18 +27,22 @@ export default function Generate() {
   const [n, setN] = useState(10);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [over, setOver] = useState(false); // a Free limit ran out
+  // 5 to 30 questions, or what the student's plan allows once payments are open.
+  const plan = usePlan(), most = mostFor(plan)[type];
+  useEffect(() => { setN((x) => Math.min(x, most)); }, [most]);
 
   async function go() {
     if (mode === "notes" && src.text.trim().length < 40) { setErr("Choose some notes first (at least a paragraph), or switch to Any topic."); return; }
     if (mode === "topic" && topic.trim().length < 3) { setErr("Type what the quiz should be about."); return; }
-    setBusy(true); setErr("");
+    setBusy(true); setErr(""); setOver(false);
     try {
       const res = await fetch("/api/generate-cbt", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify(mode === "topic"
           ? { topic: topic.trim(), numQuestions: n, difficulty: diff, questionType: type }
           : { sourceText: src.text, courseId: src.courseId || null, handoutId: src.handoutId, numQuestions: n, difficulty: diff, questionType: type }) });
       const d = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(d.error || "Couldn't make the quiz.");
+      if (!res.ok) { setOver(!!d.premium); throw new Error(d.error || "Couldn't make the quiz."); }
       router.replace(`/practice/take/${d.cbtSetId}`);
     } catch (e) {
       setErr(navigator.onLine ? (e as Error).message : "You're offline. Making a quiz needs a connection.");
@@ -83,10 +89,11 @@ export default function Generate() {
       <div>
         <p className="xs mu b8" style={{ marginBottom: 6 }}>How many questions</p>
         <div className="card flex items-center justify-between" style={{ padding: "8px 10px" }}>
-          <button className="ib" style={{ width: 40, height: 40 }} onClick={() => setN((x) => Math.max(5, x - 5))} disabled={n <= 5} aria-label="Fewer"><Icon name="minus" size={20} sw={3} /></button>
+          <button className="ib" style={{ width: 40, height: 40 }} onClick={() => setN((x) => Math.max(5, x - (x > 30 ? 10 : 5)))} disabled={n <= 5} aria-label="Fewer"><Icon name="minus" size={20} sw={3} /></button>
           <span className="f" style={{ fontSize: 30, fontWeight: 700 }}>{n}</span>
-          <button className="ib" style={{ width: 40, height: 40, color: "var(--p)", borderColor: "var(--p)" }} onClick={() => setN((x) => Math.min(30, x + 5))} disabled={n >= 30} aria-label="More"><Icon name="plus" size={20} sw={3} /></button>
+          <button className="ib" style={{ width: 40, height: 40, color: "var(--p)", borderColor: "var(--p)" }} onClick={() => setN((x) => Math.min(most, x + (x >= 30 ? 10 : 5)))} disabled={n >= most} aria-label="More"><Icon name="plus" size={20} sw={3} /></button>
         </div>
+        {plan === "free" && n >= most && <p className="xs mu b8" style={{ marginTop: 6 }}>Free goes up to {most} questions. Premium goes up to {MOST.premium[type]}.</p>}
       </div>
       <div className="flex items-center gap-3">
         <Kiki mood="happy" size={56} />
@@ -94,7 +101,7 @@ export default function Generate() {
           ? "Type anything. For news and current affairs I check the web first, so the questions are up to date."
           : "I only use your notes, so every question stays on your syllabus."}</p>
       </div>
-      {err && <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>}
+      {err && (over ? <GoPremium text={err} /> : <p className="xs b8" style={{ color: "var(--tail)" }}>{err}</p>)}
       <button className="btn" style={{ marginTop: 4 }} disabled={mode === "topic" ? topic.trim().length < 3 : !ready || !src.text} onClick={go}>Generate {n} questions</button>
     </main>
   );

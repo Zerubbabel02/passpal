@@ -15,6 +15,8 @@ import { ACCEPT } from "@/lib/read/kinds";
 import { mergeSpeech, punctuate } from "@/lib/speech";
 import { classOrSchoolCourses } from "@/lib/classCourses";
 import StudyClock from "@/components/StudyClock";
+import { GoPremium, usePlan } from "@/components/Plan";
+import { FILES } from "@/lib/premium";
 
 type Msg = { id: string; role: string; content: string; attachments?: ChatAttachment[] | null; card?: ChatCard | null; local?: Record<string, string> };
 type Course = { id: string; code: string; name: string };
@@ -37,6 +39,8 @@ export default function KikiTab() {
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
   const [err, setErr] = useState("");
+  const [over, setOver] = useState(""); // a Free limit ran out: the Go Premium card
+  const plan = usePlan();
   const [note, setNote] = useState("");
   const [tone, setTone] = useState<Tone>("chill");
   const [g, setG] = useState({ line: "Hi there", sub: "What are we cracking today?" });
@@ -53,7 +57,7 @@ export default function KikiTab() {
   const rec = useRef<SpeechRec | null>(null);
   const bars = useRef<(HTMLElement | null)[]>([]);
   const voice = useRef({ target: 0, shown: 0, raf: 0, stop: () => {} }); // how much voice is coming in (0 to 1)
-  const files = useAttachments(uid);
+  const files = useAttachments(uid, plan ? FILES[plan].perMessage : undefined);
   useEffect(() => () => { rec.current?.abort(); rec.current = null; voice.current.stop(); }, []);
 
   // The bottom bar's height decides how much room the chat and the centred greeting get.
@@ -108,13 +112,13 @@ export default function KikiTab() {
       sb.from("chat_messages").select("id,role,content,attachments,card").eq("chat_id", id).order("created_at").limit(300),
     ]);
     if (!c) { try { localStorage.removeItem(CHAT_KEY); } catch {} return null; }
-    setChatId(c.id); setCourseId(c.course_id ?? ""); setMsgs((m as Msg[]) ?? []); setErr(""); setNote(""); setIdeasOpen(false);
+    setChatId(c.id); setCourseId(c.course_id ?? ""); setMsgs((m as Msg[]) ?? []); setErr(""); setOver(""); setNote(""); setIdeasOpen(false);
     try { localStorage.setItem(CHAT_KEY, c.id); } catch {}
     return c.course_id ?? "";
   }
   function newChat() {
     try { localStorage.removeItem(CHAT_KEY); } catch {}
-    setChatId(null); setMsgs([]); setErr(""); setNote(""); setIdeasOpen(false);
+    setChatId(null); setMsgs([]); setErr(""); setOver(""); setNote(""); setIdeasOpen(false);
   }
   // A different course starts a fresh chat (a chat belongs to one course).
   function pickCourse(id: string) {
@@ -137,7 +141,7 @@ export default function KikiTab() {
     if (new Blob([body]).size > 4_000_000) { setErr("These files have too much text to send together. Send them one or two at a time."); return; }
     if (rec.current) { rec.current.abort(); rec.current = null; setListening(false); voice.current.stop(); }
     setIdeasOpen(false);
-    setInput(""); setErr(""); setNote(""); setBusy(true); setSlow(false);
+    setInput(""); setErr(""); setOver(""); setNote(""); setBusy(true); setSlow(false);
     const local = Object.fromEntries(files.items.filter((i) => i.preview && i.att?.path).map((i) => [i.att!.path!, i.preview!]));
     const shown = atts.map(({ name, kind, mime, type, unit, pages, path, pics }) => ({ name, kind, mime, type, unit, pages, path, pics }));
     setMsgs((m) => [...m, { id: "l" + Date.now(), role: "user", content: t, attachments: shown.length ? shown : null, local }]);
@@ -146,7 +150,9 @@ export default function KikiTab() {
     try {
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body });
       const d = await res.json().catch(() => ({}));
+      if (!res.ok && d.premium) { setOver(d.error); setInput(t); setBusy(false); setSlow(false); clearTimeout(slowT); setMsgs((m) => m.slice(0, -1)); return; }
       if (!res.ok) throw new Error(d.error || "Something went wrong.");
+      if (d.premium) setOver("Premium gives you more right away.");
       if (d.chatId && d.chatId !== chatId) { setChatId(d.chatId); try { localStorage.setItem(CHAT_KEY, d.chatId); } catch {} }
       setMsgs((m) => [...m, { id: "r" + Date.now(), role: "assistant", content: d.reply, card: d.card ?? null }]);
     } catch (e) {
@@ -288,6 +294,7 @@ export default function KikiTab() {
           </div>
           <h1 className="f text-center fadein" style={{ fontSize: 30, fontWeight: 700, lineHeight: 1.12, marginTop: 6, maxWidth: 520 }}>{g.line}</h1>
           <p className="mu text-center fadein" style={{ fontSize: 15, fontWeight: 700, marginTop: 6 }}>{g.sub}</p>
+          {over && <div style={{ marginTop: 12 }}><GoPremium text={over} /></div>}
           {err && <p className="xs text-center" style={{ color: "var(--tail)", marginTop: 12, fontWeight: 800 }}>{err}</p>}
         </div>
       ) : (
@@ -324,6 +331,7 @@ export default function KikiTab() {
               {slow && <span className="xs mu b8">Kiki is working on it...</span>}
             </div>
           )}
+          {over && <GoPremium text={over} />}
           {(err || note) && <p className="xs text-center" style={{ color: err ? "var(--tail)" : "var(--p)", fontWeight: 800 }}>{err || note}</p>}
           <div ref={end} />
         </div>

@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { overPlan, planCheck } from "@/lib/plan";
+import { overPlan, planOf, takeUse } from "@/lib/plan";
 
 export const maxDuration = 60;
 
@@ -25,8 +25,8 @@ export async function POST(request: Request) {
   if (src.length < 40) return fail("Add a bit more material first (at least a paragraph).");
   const diff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium";
   if (!(await withinLimit(user.id, "essay"))) return fail(OVER_LIMIT, 429);
-  const over = await planCheck(user.id, "essay"); // Free and Premium (off until stage 5)
-  if (over) return overPlan(over);
+  const plan = await planOf(user.id), use = await takeUse(user.id, "essay", plan); // Free and Premium limits
+  if (use.over) return overPlan(use.over, plan);
 
   const prompt = `You are writing ONE theory exam question for a Nigerian university student, at ${diff} difficulty, using ONLY the source material below.
 Also write the marking guide as 2 to 5 gradeable points, each with its marks. The marks should add up to 10 (or 15 or 20 for a big question).
@@ -47,15 +47,16 @@ ${src.slice(0, 40000)}
     });
     q = msg.parsed_output ?? parseJson<z.infer<typeof Essay>>(textOf(msg));
   } catch (e) {
+    await use.undo();
     return fail(aiError(e), 502);
   }
-  if (!q?.question_text || !q.points?.length) return fail("Kiki couldn't write a question from that. Try adding more notes.", 502);
+  if (!q?.question_text || !q.points?.length) { await use.undo(); return fail("Kiki couldn't write a question from that. Try adding more notes.", 502); }
 
   const max = q.points.reduce((s, p) => s + (Number(p.marks) || 0), 0) || 10;
   const guide = q.points.map((p, i) => `${i + 1}. ${p.point} (${Number(p.marks) || 0} marks)`).join("\n");
   const { data: row, error } = await supabase.from("essay_questions").insert({
     user_id: user.id, course_id: courseId || null, handout_id: handoutId || null, question_text: q.question_text, max_marks: max, marking_guide: guide,
   }).select("id").single();
-  if (error) { console.error("saving question failed:", error.message); return fail("Couldn't save the question. Try again.", 500); }
+  if (error) { await use.undo(); console.error("saving question failed:", error.message); return fail("Couldn't save the question. Try again.", 500); }
   return NextResponse.json({ essayQuestionId: row.id });
 }
