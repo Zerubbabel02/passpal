@@ -176,5 +176,13 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - Test everything: `node scripts/test-paystack.mjs` (pretend Paystack and AI, throwaway students it deletes; stop `npm run dev` first). `PAYSTACK_API_URL` only works outside production, for that script.
 - Left for stage 2: the Money page (payments, and the ones marked `review`) and SUG codes. Later stages: tutor payments, holding and releasing money, refunds, payouts, going live (live key and webhook secret on Vercel, webhook address in Paystack for live, refund policy and contact details on the site, Vercel Pro).
 
+### Launch day (only when Zerubbabel says "go live")
+Local branch `go-live` holds everything for launch: the refund policy (`/refunds`), the receipt email, the sign-in typo and Junk tips, and the Privacy page's payment lines. Not merged, pushed or live. The real-key block in `/api/premium` is still on.
+1. Before: Vercel Pro; Zoho has approved ZeptoMail (sign-in emails arrive, `ZEPTOMAIL_TOKEN` on Vercel); Paystack's review is settled; the Money page is ready, with "used since paying: yes/no" and a refund button that also switches Premium off.
+2. Zerubbabel puts the live secret key and the live webhook secret on Vercel himself, and `https://passpal.ng/api/paystack/webhook` in Paystack's Live webhook box.
+3. Remove the real-key block, merge, deploy with only his account as tester, make one small real payment, check the row, the receipt and the email.
+4. Set `PAYMENTS_ON=1` and redeploy: from then on every student sees Premium and the Free limits.
+Refund rule for a mistaken purchase (his, Dec 2026): emailed within 24 hours of paying, and nothing used from paying until we finish checking.
+
 ## Not built yet
 Tutor payments and escrow, buddy-request notifications, block/ghost mode for buddies, account deletion, a clean-up job for stored files nothing uses any more, more schools' own department lists.
