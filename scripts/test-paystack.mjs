@@ -4,6 +4,7 @@
 // nothing is spent. The database is the real one: it makes three throwaway students, only ever changes rows that
 // belong to them, and deletes them at the end. Stop "npm run dev" first (only one copy can run in this folder).
 import http from "node:http";
+import { writeFileSync } from "node:fs";
 import { spawn, execSync } from "node:child_process";
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
@@ -24,7 +25,7 @@ const part = (t) => console.log(`\n${t}`);
 
 // ---------- the pretend Paystack and AI ----------
 const pays = new Map(); // reference -> what Paystack would answer
-const paystack = { down: false }, ai = { fail: false, calls: [] };
+const paystack = { down: false }, mails = [], ai = { fail: false, calls: [] };
 let qn = 0;
 const question = (fill) => { const t = `Question ${++qn} ${randomBytes(4).toString("hex")}`; return fill
   ? { sentence: `${t} is ____.`, answer: "ok", also_accept: [], explanation: "x" }
@@ -53,6 +54,7 @@ const fake = http.createServer((req, res) => {
       const b = JSON.parse(body); ai.calls.push(b);
       return ai.fail ? send(400, { type: "error", error: { type: "invalid_request_error", message: "pretend failure" } }) : send(200, aiAnswer(b));
     }
+    if (req.url === "/v1.1/email") { mails.push(JSON.parse(body)); return send(201, { data: [], message: "OK" }); }
     if (paystack.down) return send(500, { status: false });
     if (req.url === "/transaction/initialize") {
       const b = JSON.parse(body); pays.set(b.reference, { status: "abandoned", amount: b.amount, currency: b.currency, domain: "test", sent: b });
@@ -69,7 +71,7 @@ async function start(env) {
   await stop();
   child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-p", String(PORT)], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env,
     PAYSTACK_API_URL: `http://127.0.0.1:${FAKE}`, PAYSTACK_SECRET_KEY: KEY, PAYSTACK_WEBHOOK_SECRET: WH, PAYMENTS_ON: "0", PAYMENTS_TESTERS: "",
-    ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE}`, ANTHROPIC_API_KEY: "sk-pretend", AI_MODEL: "claude-haiku-5-5", ZEPTOMAIL_TOKEN: "", DAILY_ROOMS_ON: "0", ...env } });
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE}`, ANTHROPIC_API_KEY: "sk-pretend", AI_MODEL: "claude-haiku-5-5", ZEPTOMAIL_TOKEN: "pretend", ZEPTOMAIL_API_URL: `http://127.0.0.1:${FAKE}`, DAILY_ROOMS_ON: "0", ...env } });
   let log = ""; child.stdout.on("data", (d) => (log += d)); child.stderr.on("data", (d) => (log += d));
   child.log = () => log;
   const me = child; me.on("exit", (code, sig) => { if (!me.killedByUs) console.log(`PassPal stopped by itself (code ${code}, ${sig}):\n${log.slice(-600)}`); });
@@ -189,6 +191,18 @@ async function main() {
   ok("webhook and return page at the same moment add them once", (await daysLeft(A)) === 88, `${JSON.stringify(both)} ${await daysLeft(A)}`);
   const two = [await buy(A, "exam"), await buy(A, "exam")]; await Promise.all(two.map((x) => hook(x)));
   ok("two different payments at the same moment both count", (await daysLeft(A)) === 116);
+
+  part("Receipt email");
+  await db.from("profiles").update({ display_name: "Ọ<b>la" }).eq("id", B.id);
+  ref = await buy(B, "month"); await Promise.all([hook(ref), verify(B, ref), hook(ref)]);
+  for (let i = 0; i < 40 && !mails.some((x) => x.textbody.includes(ref)); i++) await sleep(500);
+  await sleep(1500);
+  const mine = mails.filter((x) => x.textbody.includes(ref)), m = mine[0], png = Buffer.from(m?.inline_images?.[0]?.content ?? "", "base64");
+  ok("one payment sends one email, to that student", mine.length === 1 && m.to[0].email_address.address === B.email, `${mine.length}`);
+  ok("with the price, the pass and the reference, also as plain text", [m?.htmlbody, m?.textbody].every((t) => t?.includes("₦2,000") && t.includes("Monthly") && t.includes(ref)));
+  ok("a name can't put code in the email", m?.htmlbody.includes("&#60;b&#62;la") && !m.htmlbody.includes("<b>la"));
+  ok("the receipt picture is inside", m?.htmlbody.includes("cid:receipt") && m.inline_images[0].cid === "receipt" && png.subarray(1, 4).toString() === "PNG" && png.length > 50000, `${png.length} bytes`);
+  if (process.env.SAVE_MAIL) { writeFileSync(`${process.env.SAVE_MAIL}/mail.html`, m.htmlbody.replace("cid:receipt", "receipt.png")); writeFileSync(`${process.env.SAVE_MAIL}/receipt.png`, png); }
 
   part("Webhook signatures");
   ref = await buy(B, "exam"); const before = await until(B), now = Math.floor(Date.now() / 1000);

@@ -5,10 +5,9 @@ import { PageHead } from "@/components/Sheet";
 import { Icon } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
 import ReceiptSheet from "@/components/ReceiptSheet";
-import { PASSES, PASS_IDS, PLAN_LINES, canBuy, graceEnds, isPassId, naira, premiumDate, premiumTime, renewFrom, type PassId } from "@/lib/premium";
+import { PASSES, PASS_IDS, PLAN_LINES, canBuy, graceEnds, isPassId, naira, paidWith, premiumDate, premiumTime, renewFrom, type PassId } from "@/lib/premium";
 
 export type Paid = { reference: string; pass: string; amount: number; channel: string | null; paid_at: string; premium_until: string | null };
-const CHANNEL: Record<string, string> = { card: "Card", bank_transfer: "Bank transfer", ussd: "USSD", bank: "Bank" };
 
 type Check = "checking" | "paid" | "pending" | "unfinished" | "failed" | "review" | "error";
 const SAY: Record<Check, [string, string]> = {
@@ -25,7 +24,6 @@ const post = (body: object) => fetch("/api/premium", { method: "POST", headers: 
 
 const DAY = 86_400_000;
 const passName = (x: string) => (isPassId(x) ? PASSES[x].name : "Premium");
-const how = (x: string | null) => (x ? CHANNEL[x] ?? x.replace(/_/g, " ") : "Paystack");
 const FEW = 3; // receipts shown before "Show more"
 const FREE_ALWAYS = ["Both libraries", "Reader", "Study timer", "Streaks", "Study buddies", "Leaderboards", "Tutors"];
 
@@ -179,7 +177,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
                     <span className={`pm-chit ${x.pass}`}><Icon name="check" size={18} sw={3.2} /></span>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span className="b8" style={{ display: "block" }}>{passName(x.pass)}</span>
-                      <span className="xs mu b8">{premiumDate(x.paid_at)} · {how(x.channel)}</span>
+                      <span className="xs mu b8">{premiumDate(x.paid_at)} · {paidWith(x.channel)}</span>
                     </span>
                     <span className="b8">{naira(x.amount)}</span>
                     <Icon name="chev" size={18} sw={3} style={{ color: "var(--faint)", flex: "none" }} />
@@ -222,7 +220,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
       </div>
 
       <ReceiptSheet onClose={() => setOpen(null)} receipt={seen ? { reference: seen.reference, pass: seen.pass, passName: passName(seen.pass), days: isPassId(seen.pass) ? PASSES[seen.pass].days : 0, amount: naira(seen.amount), name,
-        paid: premiumDate(seen.paid_at), how: how(seen.channel), until: seen.premium_until ? premiumDate(seen.premium_until) : "", test } : null} />
+        paid: premiumDate(seen.paid_at), how: paidWith(seen.channel), until: seen.premium_until ? premiumDate(seen.premium_until) : "", test } : null} />
     </main>
   );
 }

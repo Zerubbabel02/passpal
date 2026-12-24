@@ -4,7 +4,11 @@ import { adminClient } from "@/lib/supabase/admin";
 import { payMode, paystackKey } from "@/lib/plan";
 import { pushTo } from "@/lib/push";
 import { emailOn, sendEmail } from "@/lib/email";
-import { PASSES, isPassId, naira, premiumDate } from "@/lib/premium";
+import { PASSES, isPassId, naira, paidWith, premiumDate } from "@/lib/premium";
+import { receiptNo, type Receipt } from "@/lib/receiptImage";
+import { receiptEmail } from "@/lib/receiptEmail";
+import { receiptPng } from "@/lib/receiptPng";
+import { firstName } from "@/lib/me";
 
 // Server only: talks to Paystack with the secret key. Card details never touch PassPal: the student pays on
 // Paystack's own page. Never log keys, whole Paystack answers or card details: references and short reasons only.
@@ -86,17 +90,22 @@ export async function settle(reference: string): Promise<Settled> {
   if (ge || !g) throw new Error(`giving the pass: ${ge?.message ?? "no answer"}`);
   if (g.result === "review") { console.error("PAYMENT NEEDS REVIEW, no Premium given:", reference); return { status: "review" }; }
   return { status: "paid", until: g.new_until,
-    receipt: g.result === "granted" ? () => sendReceipt(p.user_id, p.pass, p.amount, g.new_until!, reference) : undefined };
+    receipt: g.result === "granted" ? () => sendReceipt(p.user_id, p.pass, p.amount, g.new_until!, reference, v.channel, v.paid_at) : undefined };
 }
 
 // The receipt: a phone notification, and an email when PassPal's email is on. The app also shows it once
 // (PremiumPopup) and keeps it on the Go Premium page.
-async function sendReceipt(userId: string, pass: string, kobo: number, until: string, reference: string) {
+async function sendReceipt(userId: string, pass: string, kobo: number, until: string, reference: string, channel?: string | null, paidAt?: string | null) {
   const name = isPassId(pass) ? PASSES[pass].name : "Premium";
   await pushTo([userId], { kind: "premium", title: "You're Premium now", body: `${name}: ${naira(kobo)} paid. Premium until ${premiumDate(until)}.`,
     url: "/me/premium", tag: "premium" }, { ttl: 86400 }).catch(() => 0);
   if (!emailOn()) return;
-  const { data: prof } = await adminClient()!.from("profiles").select("email").eq("id", userId).maybeSingle();
-  if (prof?.email) await sendEmail(prof.email, `PassPal receipt: ${name}`,
-    `Thank you for going Premium.\n\n${name}: ${naira(kobo)}\nPremium until: ${premiumDate(until)}\nReference: ${reference}\n\nYour receipts are in PassPal under Profile > PassPal Premium: https://passpal.ng/me/premium`);
+  const { data: prof } = await adminClient()!.from("profiles").select("email,display_name,full_name").eq("id", userId).maybeSingle();
+  if (!prof?.email) return;
+  const r: Receipt = { reference, pass, passName: name, days: isPassId(pass) ? PASSES[pass].days : 0, amount: naira(kobo), name: firstName(prof),
+    paid: premiumDate(paidAt ?? new Date().toISOString()), how: paidWith(channel), until: premiumDate(until), test: payMode() === "test" };
+  // If the picture can't be made, the email still goes: the details are written in it too.
+  const png = await receiptPng(r).catch((e) => { console.error("receipt picture failed:", (e as Error).message); return null; });
+  const mail = receiptEmail(r, !!png);
+  await sendEmail(prof.email, mail.subject, mail.text, { html: mail.html, pictures: png ? [{ cid: "receipt", name: `PassPal-receipt-${receiptNo(reference)}.png`, png }] : [] });
 }
