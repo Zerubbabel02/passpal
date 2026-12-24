@@ -163,7 +163,7 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - Headers in `next.config.ts`: no framing, nosniff, referrer policy. There's no full Content-Security-Policy yet, because the inline scripts need care.
 
 ## Payments and Premium (Paystack stage 1, Dec 2026, migration 033)
-- Built on the branch `paystack-stage-1`, test mode only, NOT merged or live. 033 is on the live database (24 Dec 2026); nothing on passpal.ng uses it yet.
+- LIVE on passpal.ng since 24 Dec 2026 in TEST mode, for `PAYMENTS_TESTERS` only (Zerubbabel's account); `PAYMENTS_ON` isn't set, so students see no change. Vercel production has the test key, the test webhook secret and the testers. Try it on a computer with `npm run build` and `npm start -- -p 3000`: `npm run dev` kept reloading /login in a browser, and Google sign-in only comes back to localhost:3000.
 - Passes are one-time payments that add days (not Paystack subscriptions): prices, lengths, limits and the Free/Premium table are all in `src/lib/premium.ts`. The table and its "4×" badges are worked out from the limits.
 - One pass at a time (Zerubbabel's rule, 24 Dec 2026): while Premium is on, checkout answers 409 until the day it ends (`canBuy`, Nigerian time). After the end Premium stays on for `GRACE_HOURS` (48): `premiumUntil()` and `planOf()` count it as Premium, and a renewal then starts from the payment. A payment already started still counts if its money arrives, so `grant_pass` never refuses one for this.
 - Receipts: tap one on `/me/premium` (`components/ReceiptSheet.tsx`); `lib/receiptImage.ts` draws a 1080 x 1350 picture on the phone to share or download. With a fun line the price is left out; the plain receipt shows it. Never email or card. In test mode it is stamped TEST.
