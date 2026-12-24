@@ -15,10 +15,10 @@ export default function Refunds() {
     <main className="pgf" style={{ paddingBottom: 60 }}>
       <Link href="/" className="sm b9" style={{ color: "var(--p)" }}>← PassPal</Link>
       <h1 className="h1" style={{ marginTop: 14 }}>Refund policy</h1>
-      <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated 24 December 2026</p>
+      <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated 25 December 2026</p>
       <div className="card" style={{ padding: 16, marginTop: 14 }}>
         <p className="h3">The short version</p>
-        <P>If something went wrong with your payment, we give your money back. If you bought a pass by mistake, tell us within 24 hours and don&apos;t use it, and we&apos;ll refund that too.</P>
+        <P>If something went wrong with your payment, we give your money back. If you bought a pass by mistake, email us within 24 hours and don&apos;t use it. We&apos;ll check, and refund it if nothing was used.</P>
       </div>
 
       <H>When you get your money back</H>
@@ -32,9 +32,9 @@ export default function Refunds() {
       <P>Maybe you picked the wrong pass, or someone used your phone. We refund the full price if both of these are true:</P>
       <L>
         <li>You email us within 24 hours of paying.</li>
-        <li>Nothing was used after you paid: no Kiki messages, quizzes, challenges or essay questions, even ones you could do on Free. We check this on your account.</li>
+        <li>Nothing was used from the moment you paid until we finish checking: no Kiki messages, quizzes, challenges or essay questions, even ones you could do on Free.</li>
       </L>
-      <P>Please don&apos;t use them while you wait for our answer. When we refund a pass, its Premium is switched off.</P>
+      <P>Emailing us doesn&apos;t mean the refund is agreed. We check your account first, then tell you our decision. If your email came in time and nothing was used, we refund you. If something was used, even after you emailed us, we can&apos;t. When we refund a pass, its Premium is switched off.</P>
 
       <H>When we can&apos;t refund</H>
       <L>
