@@ -5,7 +5,7 @@ import { PageHead } from "@/components/Sheet";
 import { Icon } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
 import ReceiptSheet from "@/components/ReceiptSheet";
-import { PASSES, PASS_IDS, PLAN_LINES, RENEW_DAYS, canBuy, isPassId, naira, premiumDate, renewFrom, type PassId } from "@/lib/premium";
+import { PASSES, PASS_IDS, PLAN_LINES, canBuy, graceEnds, isPassId, naira, premiumDate, premiumTime, renewFrom, type PassId } from "@/lib/premium";
 
 export type Paid = { reference: string; pass: string; amount: number; channel: string | null; paid_at: string; premium_until: string | null };
 const CHANNEL: Record<string, string> = { card: "Card", bank_transfer: "Bank transfer", ussd: "USSD", bank: "Bank" };
@@ -26,10 +26,11 @@ const post = (body: object) => fetch("/api/premium", { method: "POST", headers: 
 const DAY = 86_400_000;
 const passName = (x: string) => (isPassId(x) ? PASSES[x].name : "Premium");
 const how = (x: string | null) => (x ? CHANNEL[x] ?? x.replace(/_/g, " ") : "Paystack");
+const FEW = 3; // receipts shown before "Show more"
 const FREE_ALWAYS = ["Both libraries", "Reader", "Study timer", "Streaks", "Study buddies", "Leaderboards", "Tutors"];
 
 // The Go Premium page: where Premium stands, the three passes, Pay (Paystack's own page opens), what each plan gets,
-// and receipts. While Premium is on, the passes only come back in its last days (canBuy; the server checks it too). Coming back from Paystack (?reference=...) it asks our server how the payment went; the address
+// and receipts. While Premium is on, the passes only come back on its last day (canBuy; the server checks it too). Coming back from Paystack (?reference=...) it asks our server how the payment went; the address
 // keeps the reference until it's paid, so refreshing the page checks again.
 export default function PremiumView({ now, name, until: startUntil, paid, test }: { now: number; name: string; until: string | null; paid: Paid[]; test: boolean }) {
   const router = useRouter();
@@ -40,6 +41,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
   const [state, setState] = useState<Check | null>(null);
   const [why, setWhy] = useState("");
   const [open, setOpen] = useState<string | null>(null); // the receipt being looked at
+  const [all, setAll] = useState(false);
   const ref = useRef("");
   const run = useRef(0);
 
@@ -87,6 +89,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
   const good = state === "paid", bad = state === "failed" || state === "review" || state === "error" || state === "unfinished";
   const buying = canBuy(until, now);
   const left = until ? Math.max(1, Math.ceil((Date.parse(until) - now) / DAY)) : 0;
+  const grace = !!until && Date.parse(until) <= now, today = !!until && premiumDate(until) === premiumDate(new Date(now).toISOString());
   const ends = new Date(Math.max(now, until ? Date.parse(until) : 0) + PASSES[pick].days * DAY).toISOString();
   const seen = paid.find((x) => x.reference === open);
   return (
@@ -115,17 +118,17 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
             <section className="pm-top gold">
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p className="pm-kick"><Icon name="star" size={15} sw={3} />Premium</p>
-                <p className="pm-big">{left} {left === 1 ? "day" : "days"} left</p>
+                <p className="pm-big">{grace ? "Time to renew" : today ? "Ends today" : `${left} ${left === 1 ? "day" : "days"} left`}</p>
                 <p className="b8 pm-name">{name}</p>
-                <p className="sm b8">Until {premiumDate(until)}</p>
+                <p className="sm b8" style={{ lineHeight: 1.4 }}>{grace ? `Your pass ended on ${premiumDate(until)}. Premium stays on until ${premiumTime(graceEnds(until))}.` : `Until ${premiumDate(until)}`}</p>
               </div>
               <Kiki mood="celebrate" cap size={132} />
             </section>
           ) : (
             <section className="pm-top">
               <div style={{ flex: 1, minWidth: 0 }}>
-                <p className="pm-kick"><Icon name="star" size={15} sw={3} />PassPal Premium</p>
-                <p className="pm-big">Study <span>3× more</span></p>
+                <p className="pm-kick"><Icon name="star" size={15} sw={3} />Go Premium</p>
+                <p className="pm-big">Study more with <span>Premium</span></p>
                 <p className="sm b8" style={{ opacity: .85, lineHeight: 1.45 }}>More Kiki, quizzes of up to 100 questions, and big handouts read whole.</p>
               </div>
               <Kiki mood="happy" cap size={132} />
@@ -161,8 +164,8 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
             <section className="card flat flex items-center gap-3" style={{ padding: 14 }}>
               <Icon name="calendar" size={24} sw={2.4} style={{ color: "var(--p)", flex: "none" }} />
               <div style={{ minWidth: 0 }}>
-                <p className="b8">You can renew from {premiumDate(renewFrom(until))}</p>
-                <p className="sm mu b7" style={{ lineHeight: 1.4 }}>That&apos;s {RENEW_DAYS} days before it ends. The new days go on top, so you lose nothing.</p>
+                <p className="b8">You can renew on {premiumDate(renewFrom(until))}</p>
+                <p className="sm mu b7" style={{ lineHeight: 1.4 }}>That&apos;s the day your pass ends. Premium then stays on for 48 more hours, so you have time.</p>
               </div>
             </section>
           )}
@@ -171,7 +174,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
             <section>
               <h2 className="h3">Your receipts</h2>
               <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-                {paid.map((x, i) => (
+                {(all ? paid : paid.slice(0, FEW)).map((x, i) => (
                   <button key={x.reference} className="lrow" onClick={() => setOpen(x.reference)} style={{ borderTop: i ? "2px solid var(--cb)" : undefined }}>
                     <span className={`pm-chit ${x.pass}`}><Icon name="check" size={18} sw={3.2} /></span>
                     <span style={{ flex: 1, minWidth: 0 }}>
@@ -182,6 +185,11 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
                     <Icon name="chev" size={18} sw={3} style={{ color: "var(--faint)", flex: "none" }} />
                   </button>
                 ))}
+                {paid.length > FEW && (
+                  <button className="b8 sm pm-more" aria-expanded={all} onClick={() => setAll(!all)}>
+                    {all ? "Show less" : `Show ${paid.length - FEW} more`}<Icon name={all ? "chevu" : "chevd"} size={16} sw={3} />
+                  </button>
+                )}
               </div>
               <p className="xs mu b8" style={{ marginTop: 8 }}>Tap a receipt to see, share or download it.</p>
             </section>
@@ -194,7 +202,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
             <div className="card pm-table" role="table">
               <div className="pm-row head" role="row">
                 <span role="columnheader" /><span role="columnheader" className="mu">Free</span>
-                <span role="columnheader" className="prem"><span className="pm-3x">3× more</span><span>Premium</span></span>
+                <span role="columnheader" className="prem">Premium</span>
               </div>
               {PLAN_LINES.map(([what, free, prem, x]) => (
                 <div key={what} className="pm-row" role="row">
@@ -203,17 +211,17 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
                 </div>
               ))}
             </div>
-            <p className="xs mu b8" style={{ marginTop: 8, lineHeight: 1.5 }}>Premium gives you at least 3× on most of these. Days reset at midnight and weeks on Monday, Nigerian time.</p>
+            <p className="xs mu b8" style={{ marginTop: 8, lineHeight: 1.5 }}>Days reset at midnight and weeks on Monday, Nigerian time.</p>
           </section>
           <section>
             <h2 className="h3">Free for everyone, always</h2>
             <div className="flex flex-wrap gap-2">{FREE_ALWAYS.map((x) => <span key={x} className="tag g" style={{ height: 28, fontSize: 12.5 }}><Icon name="check" size={13} sw={3.4} />{x}</span>)}</div>
-            <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5 }}>When a pass ends you go back to Free. Your chats, library, XP and streaks all stay.</p>
+            <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5 }}>When a pass ends, Premium stays on for 48 more hours. Then you go back to Free, and your chats, library, XP and streaks all stay.</p>
           </section>
         </div>
       </div>
 
-      <ReceiptSheet onClose={() => setOpen(null)} receipt={seen ? { reference: seen.reference, pass: seen.pass, passName: passName(seen.pass), amount: naira(seen.amount), name,
+      <ReceiptSheet onClose={() => setOpen(null)} receipt={seen ? { reference: seen.reference, pass: seen.pass, passName: passName(seen.pass), days: isPassId(seen.pass) ? PASSES[seen.pass].days : 0, amount: naira(seen.amount), name,
         paid: premiumDate(seen.paid_at), how: how(seen.channel), until: seen.premium_until ? premiumDate(seen.premium_until) : "", test } : null} />
     </main>
   );

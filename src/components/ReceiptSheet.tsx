@@ -44,7 +44,7 @@ export default function ReceiptSheet({ receipt, onClose }: { receipt: Receipt | 
         <button className="fa" onClick={onClose} aria-label="Close" style={{ padding: 6 }}><Icon name="close" size={24} sw={3} /></button>
       </div>
       <div className="rcpt-pic">
-        {pic ? <img src={pic.url} alt={receipt ? `Receipt: ${receipt.passName}, ${receipt.amount}, paid ${receipt.paid}` : ""} /> : <span className="sm mu b8">{msg ? "" : "Making your receipt..."}</span>}
+        {pic ? <img src={pic.url} alt={receipt ? `Receipt: ${receipt.passName}${line ? "" : `, ${receipt.amount}`}, paid ${receipt.paid}` : ""} /> : <span className="sm mu b8">{msg ? "" : "Making your receipt..."}</span>}
       </div>
       <p className="sm b8" style={{ margin: "14px 0 8px" }}>Put a line on it</p>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Line on the receipt">
@@ -59,7 +59,7 @@ export default function ReceiptSheet({ receipt, onClose }: { receipt: Receipt | 
         <a className={`btn${canShare ? " sec" : ""}`} href={pic?.url} download={pic?.file.name} aria-disabled={!pic}><Icon name="download" size={19} sw={2.6} />Download</a>
       </div>
       {msg && <p className="sm b8" role="alert" style={{ color: "var(--tail)", marginTop: 8 }}>{msg}</p>}
-      <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5 }}>The picture shows your name and pass, not your email or card.</p>
+      <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5 }}>Only the plain receipt shows the price. None of them show your email or card.</p>
       {receipt && <p className="xs fa" style={{ marginTop: 4, overflowWrap: "anywhere" }}>Full reference: {receipt.reference}</p>}
     </BottomSheet>
   );

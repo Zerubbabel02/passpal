@@ -10,7 +10,7 @@ import MeSettings from "./MeSettings";
 import { myRoles, roleName } from "@/lib/classRep";
 import { levelLabel } from "@/lib/levels";
 import { paymentsOpen, premiumUntil } from "@/lib/plan";
-import { premiumDate } from "@/lib/premium";
+import { graceEnds, premiumDate } from "@/lib/premium";
 
 // Profile (blueprint p.20): photo, name, stats and badges, then MeSettings (Needs attention, My study, settings, Sign out).
 export default async function Me() {
@@ -81,7 +81,7 @@ export default async function Me() {
           alerts={[p.notify_challenges, p.notify_buddies, p.reminder_on].filter((x) => x ?? true).length}
           lb={p.show_on_leaderboard ?? true} online={p.share_online ?? true} tone={p.kiki_tone || "chill"}
           greetings={p.greetings_on ?? true} sound={!!p.sound_on} theme={p.theme || "auto"} accent={p.accent || "green"}
-          premium={pay ? (premiumTill ? `Until ${premiumDate(premiumTill)}` : "Go Premium") : null} />
+          premium={pay ? (premiumTill ? (Date.parse(premiumTill) > Date.now() ? `Until ${premiumDate(premiumTill)}` : `Renew by ${premiumDate(graceEnds(premiumTill))}`) : "Go Premium") : null} />
       </div>
     </main>
   );

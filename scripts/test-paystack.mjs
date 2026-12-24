@@ -115,6 +115,7 @@ const until = async (s, mode = "test") => { const { data } = await db.from("prem
 const daysLeft = async (s, mode) => Math.round(((await until(s, mode)) - Date.now()) / DAY * 10) / 10;
 const row = async (ref) => (await db.from("payments").select("*").eq("reference", ref).single()).data;
 const setUntil = (s, ms) => db.from("premium").upsert({ user_id: s.id, mode: "test", until: new Date(Date.now() + ms).toISOString() });
+const lagosMidnight = () => Math.floor((Date.now() + 3600000) / DAY) * DAY - 3600000;
 const lagosToday = () => new Date(Date.now() + 3600000).toISOString().slice(0, 10);
 const used = async (s, kind) => (await db.from("usage_daily").select("n").eq("user_id", s.id).eq("kind", `plan:${kind}`)).data?.reduce((a, x) => a + x.n, 0) ?? 0;
 const setUsed = (s, kind, n) => db.from("usage_daily").upsert({ user_id: s.id, day: lagosToday(), kind: `plan:${kind}`, n });
@@ -129,7 +130,7 @@ async function hook(ref, headers, event = "charge.success") {
 async function buy(s, pass, change = {}) {
   // With Premium on, PassPal refuses a second pass, so here the payment was already started before (a second tab,
   // or a slow transfer). Its money must still count.
-  if ((await until(s)) > Date.now() + 7 * DAY) {
+  if ((await until(s)) > Date.now()) {
     const reference = `pp-${randomUUID()}`, [days, amount] = { exam: [14, 120000], month: [30, 200000], semester: [120, 700000] }[pass];
     const { error } = await db.from("payments").insert({ user_id: s.id, reference, mode: "test", pass, days, amount, currency: "NGN" });
     if (error) throw error;
@@ -166,11 +167,14 @@ async function main() {
   ok("a good Exam pass gives 14 days", v.status === "paid" && (await daysLeft(A)) === 14, JSON.stringify(v));
   ok("an unknown pass is refused", (await api(A, "/api/premium", { action: "checkout", pass: "__proto__" })).code === 400);
   r = await api(A, "/api/premium", { action: "checkout", pass: "semester" });
-  ok("a second pass is refused while Premium has plenty of days left", r.code === 409 && /renew from/.test(r.error), JSON.stringify(r));
-  await setUntil(A, 6 * DAY); r = await api(A, "/api/premium", { action: "checkout", pass: "month" });
-  ok("in the last 7 days they can renew", !!r.reference, JSON.stringify(r));
+  ok("a second pass is refused while Premium is on", r.code === 409 && /renew on that day/.test(r.error), JSON.stringify(r));
+  await setUntil(A, 1.01 * DAY); r = await api(A, "/api/premium", { action: "checkout", pass: "month" });
+  ok("and still refused the day before it ends", r.code === 409, JSON.stringify(r));
+  const lastDay = lagosMidnight() + DAY - 1000 - Date.now(); // 23:59:59 tonight, Nigerian time
+  await setUntil(A, lastDay); r = await api(A, "/api/premium", { action: "checkout", pass: "month" });
+  ok("on the day it ends they can renew", !!r.reference, JSON.stringify(r));
   pays.get(r.reference).status = "success"; await verify(A, r.reference);
-  ok("and the new days go on top (6 + 30)", (await daysLeft(A)) === 36);
+  ok("and the new 30 days go on top of what's left of today", Math.abs((await until(A)) - (lagosMidnight() + 31 * DAY - 1000)) < 5000);
   await setUntil(A, 14 * DAY); let ref = await buy(A, "month"); v = await verify(A, ref);
   ok("a payment started earlier still counts, on top (14 + 30)", (await daysLeft(A)) === 44);
   ref = await buy(B, "semester"); await verify(B, ref);
@@ -245,9 +249,20 @@ async function main() {
   await db.from("payments").update({ paid_at: new Date(Date.now() - 30 * DAY).toISOString() }).eq("user_id", A.id).eq("status", "paid");
   let n = (await api(A, "/api/premium")).notice;
   ok("the app also says it ends soon", n?.kind === "ending");
-  await setUntil(A, -60000); await cron();
+  await clearUsed(A); await setUntil(A, -47 * 3600000); await cron();
+  n = (await api(A, "/api/premium")).notice;
+  ok("when the pass ends they're told about the 48 hours", n?.kind === "grace" && /premium-grace/.test(await reminders()), JSON.stringify(n));
+  let page48 = await html(A, "/me/premium");
+  ok("47 hours after the end it's still Premium, and they can renew", page48.includes("Time to renew") && page48.includes("Renew your pass"));
+  await setUsed(A, "chat", 15); r = await api(A, "/api/chat", { message: "hello", day: lagosToday() });
+  ok("and the Premium limits still count", r.code === 200, JSON.stringify(r).slice(0, 200));
+  await clearUsed(A);
+  r = await api(A, "/api/premium", { action: "checkout", pass: "exam" }); pays.get(r.reference).status = "success"; await verify(A, r.reference);
+  ok("renewing in those hours starts from the payment (14 full days)", (await daysLeft(A)) === 14);
+  await db.from("payments").update({ paid_at: new Date(Date.now() - 30 * DAY).toISOString() }).eq("user_id", A.id).eq("status", "paid");
+  await setUntil(A, -49 * 3600000); await cron();
   n = (await api(A, "/api/premium")).notice; await api(A, "/api/premium", { action: "seen", key: n?.key });
-  ok("when it ends, one message in the app", n?.kind === "ended" && (await api(A, "/api/premium")).notice === null);
+  ok("49 hours after the end, one message in the app", n?.kind === "ended" && (await api(A, "/api/premium")).notice === null);
   ok("and the page says Free again", (await html(A, "/me/premium")).includes("Pick a pass"));
 
   part("Free limits (Amaka's Premium has ended)");

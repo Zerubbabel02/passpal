@@ -3,19 +3,20 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { payMode, paystackKey } from "@/lib/plan";
 import { pushTo } from "@/lib/push";
 import { settle } from "@/lib/paystack";
-import { premiumDate, type PremiumNotice } from "@/lib/premium";
+import { GRACE_HOURS, canBuy, graceEnds, premiumDate, premiumTime, type PremiumNotice } from "@/lib/premium";
 
 const DAY = 86_400_000;
-const stepOf = (until: string) => { const left = Date.parse(until) - Date.now(); return left <= 0 ? "ended" : left <= DAY ? "1d" : left <= 3 * DAY ? "3d" : null; };
+// grace = the pass is over but Premium stays on a little longer (lib/premium.ts).
+const stepOf = (until: string) => { const left = Date.parse(until) - Date.now(); return left <= -GRACE_HOURS * 3_600_000 ? "ended" : left <= 0 ? "grace" : left <= DAY ? "1d" : left <= 3 * DAY ? "3d" : null; };
 
 // Runs every 5 minutes, from /api/cron/sessions.
 export async function premiumJobs(db: SupabaseClient) {
   const mode = payMode(), done = { reminded: 0, settled: 0 };
 
-  // 3 days and 1 day before the end, and once when it has ended. The end date is part of the key and is read fresh,
+  // 3 days and 1 day before the end, once when the pass is over (the grace period), and once when Premium is off. The end date is part of the key and is read fresh,
   // so after a renewal the old reminders never go out and the new end date gets its own.
   const { data: ending } = await db.from("premium").select("user_id,until").eq("mode", mode)
-    .gt("until", new Date(Date.now() - DAY).toISOString()).lte("until", new Date(Date.now() + 3 * DAY).toISOString()).limit(1000);
+    .gt("until", new Date(Date.now() - GRACE_HOURS * 3_600_000 - DAY).toISOString()).lte("until", new Date(Date.now() + 3 * DAY).toISOString()).limit(1000);
   for (const p of ending ?? []) {
     const step = stepOf(p.until);
     if (!step) continue;
@@ -23,8 +24,11 @@ export async function premiumJobs(db: SupabaseClient) {
     if (first !== true) continue;
     await pushTo([p.user_id], step === "ended"
       ? { kind: "premium", url: "/me/premium", tag: "premium", title: "Your Premium has ended", body: "You're back on Free. Your chats, library, XP and streaks are all still here." }
+      : step === "grace"
+      ? { kind: "premium", url: "/me/premium", tag: "premium", title: "Your pass has ended", body: `Premium stays on until ${premiumTime(graceEnds(p.until))}, so you have time to renew.`, actions: [{ action: "open", title: "Renew" }] }
       : { kind: "premium", url: "/me/premium", tag: "premium", title: step === "1d" ? "Premium ends in 1 day" : "Premium ends in 3 days",
-          body: `Yours runs until ${premiumDate(p.until)}. Renew now and the new days go on top.`, actions: [{ action: "open", title: "Renew" }] },
+          body: canBuy(p.until) ? "It ends today. You can renew now." : `It ends on ${premiumDate(p.until)}. You can renew on that day.`,
+          ...(canBuy(p.until) ? { actions: [{ action: "open", title: "Renew" }] } : {}) },
       { ttl: 86400 }).catch(() => 0);
     done.reminded++;
   }
@@ -54,7 +58,7 @@ export async function noticeFor(db: SupabaseClient, userId: string): Promise<Pre
   ]);
   const list: PremiumNotice[] = (pays ?? []).map((p) => ({ key: `seen-pay:${p.reference}`, kind: "receipt", until: p.premium_until, pass: p.pass, kobo: p.amount }));
   const step = prem && stepOf(prem.until);
-  if (prem && step) list.push({ key: `seen-${step}:${mode}:${prem.until}`, kind: step === "ended" ? "ended" : "ending", until: prem.until });
+  if (prem && step) list.push({ key: `seen-${step}:${mode}:${prem.until}`, kind: step === "ended" || step === "grace" ? step : "ending", until: prem.until });
   if (!list.length) return null;
   const { data: seen } = await db.from("notify_sent").select("key").eq("user_id", userId).in("key", list.map((x) => x.key));
   const had = new Set((seen ?? []).map((x) => x.key));

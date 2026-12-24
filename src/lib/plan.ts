@@ -1,7 +1,7 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { adminClient } from "@/lib/supabase/admin";
-import { FILES, LIMITS, type Plan, type PlanKind } from "@/lib/premium";
+import { FILES, LIMITS, graceEnds, type Plan, type PlanKind } from "@/lib/premium";
 import type { ChatAttachment, FileText } from "@/lib/chat";
 
 // Server only: who can see payments, who is Premium, and the Free and Premium limits.
@@ -18,14 +18,15 @@ export function paymentsOpen(userId: string) {
   return (process.env.PAYMENTS_TESTERS || "").toLowerCase().split(/[\s,]+/).includes(userId.toLowerCase());
 }
 
-// When this student's Premium ends (null = Free). Test and live are kept apart, so a test pass counts for nothing
+// When this student's Premium ends (null = Free). The date can be up to 48 hours ago: that's the grace period, when
+// everything Premium still works. Test and live are kept apart, so a test pass counts for nothing
 // once the live key is in use. Throws if the database can't be read.
 export async function premiumUntil(userId: string): Promise<string | null> {
   const db = adminClient();
   if (!db) throw new Error("no server key");
   const { data, error } = await db.from("premium").select("until").eq("user_id", userId).eq("mode", payMode()).maybeSingle();
   if (error) throw new Error(error.message);
-  return data && Date.parse(data.until) > Date.now() ? (data.until as string) : null;
+  return data && Date.parse(graceEnds(data.until)) > Date.now() ? (data.until as string) : null;
 }
 
 // null = payments aren't open to this student, so nothing is limited. If the check itself fails, the student gets

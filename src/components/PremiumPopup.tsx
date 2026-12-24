@@ -4,10 +4,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/Sheet";
 import { Icon } from "@/components/Icon";
-import { PASSES, isPassId, naira, premiumDate, type PremiumNotice } from "@/lib/premium";
+import { PASSES, canBuy, graceEnds, isPassId, naira, premiumDate, premiumTime, type PremiumNotice } from "@/lib/premium";
 
-// One-time Premium messages inside the app: a receipt (for a payment that arrived while they were away), "ends soon"
-// with Renew, and "has ended". So they reach students with phone notifications off too. Only mounted when payments
+// One-time Premium messages inside the app: a receipt (for a payment that arrived while they were away), "ends soon",
+// "your pass has ended" (48 hours of grace), and "Premium has ended". So they reach students with phone notifications off too. Only mounted when payments
 // are open to this student; the Go Premium page shows all this itself, so nothing pops up there.
 export default function PremiumPopup() {
   const here = usePathname() === "/me/premium";
@@ -33,7 +33,7 @@ export default function PremiumPopup() {
     <BottomSheet open={!!n && !here} onClose={close}>
       {n && <>
         <div className="flex items-center gap-2"><Icon name="star" size={22} style={{ color: "var(--gold-d)" }} />
-          <p className="h2">{n.kind === "receipt" ? "You're Premium now" : n.kind === "ending" ? "Your Premium ends soon" : "Your Premium has ended"}</p></div>
+          <p className="h2">{n.kind === "receipt" ? "You're Premium now" : n.kind === "ending" ? "Your Premium ends soon" : n.kind === "grace" ? "Your pass has ended" : "Your Premium has ended"}</p></div>
         {n.kind === "receipt" ? (
           <div className="card flat" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)", background: "var(--pt)" }}>
             <p className="sm b8">{pass}: {naira(n.kobo ?? 0)} paid</p>
@@ -41,11 +41,12 @@ export default function PremiumPopup() {
           </div>
         ) : (
           <p className="sm mu b7" style={{ marginTop: 10, lineHeight: 1.45 }}>{n.kind === "ending"
-            ? `It runs until ${premiumDate(n.until)}. Renew now and the new days go on top.`
+            ? (canBuy(n.until) ? "It ends today. You can renew now." : `It ends on ${premiumDate(n.until)}. You can renew on that day.`)
+            : n.kind === "grace" ? `Premium stays on until ${premiumTime(graceEnds(n.until))}, so you have time to renew.`
             : "You're back on Free. Your chats, library, XP and streaks are all still here."}</p>
         )}
         <div className="flex gap-2" style={{ marginTop: 18 }}>
-          <Link href="/me/premium" className="btn" onClick={close}>{n.kind === "receipt" ? "See receipt" : "Renew"}</Link>
+          <Link href="/me/premium" className="btn" onClick={close}>{n.kind === "receipt" ? "See receipt" : n.kind === "ending" && !canBuy(n.until) ? "See my Premium" : "Renew"}</Link>
           <button className="btn sec" onClick={close}>Got it</button>
         </div>
       </>}

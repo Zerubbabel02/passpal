@@ -1,6 +1,7 @@
 // Draws a Premium receipt as a picture (1080 x 1350, the shape WhatsApp and Instagram show whole). It's made on the
-// student's own phone. It shows their name, the pass and the price, never their email or card.
-export type Receipt = { reference: string; pass: string; passName: string; amount: string; name: string; paid: string; how: string; until: string; test: boolean };
+// student's own phone. With a fun line on top it leaves the price out, so it can go on a Status;
+// the plain receipt shows the price. Never their email or card.
+export type Receipt = { reference: string; pass: string; passName: string; days: number; amount: string; name: string; paid: string; how: string; until: string; test: boolean };
 
 export const receiptNo = (reference: string) => reference.split("-").pop()!.toUpperCase();
 
@@ -107,13 +108,13 @@ export async function drawReceipt(r: Receipt, line: string): Promise<Blob | null
   if (bird) g.drawImage(bird, W / 2 - 133, 286, 266, 228);
 
   g.fillStyle = SOFT; g.font = "800 27px Nunito, sans-serif";
-  g.fillText("PREMIUM RECEIPT", W / 2, 556);
-  g.fillStyle = INK; g.font = "700 112px Fredoka, Nunito, sans-serif"; g.fillText(r.amount, W / 2, 660);
-  g.fillStyle = to; g.font = "600 42px Fredoka, Nunito, sans-serif"; g.fillText(r.passName, W / 2, 716);
+  g.fillText(line ? "PASSPAL PREMIUM" : "PREMIUM RECEIPT", W / 2, 556);
+  g.fillStyle = INK; fit(g, line ? r.passName : r.amount, 700, "Fredoka", 112, 680); g.fillText(line ? r.passName : r.amount, W / 2, 656);
+  g.fillStyle = to; g.font = "600 42px Fredoka, Nunito, sans-serif"; g.fillText(line ? (r.days ? `${r.days} days` : "") : r.passName, W / 2, 716);
 
   // The stamp.
   g.save();
-  g.translate(X + TW - 122, 590); g.rotate(0.2); g.globalAlpha = 0.92;
+  g.translate(X + TW - 122, 516); g.rotate(0.2); g.globalAlpha = 0.92;
   g.strokeStyle = g.fillStyle = r.test ? "#C63F2B" : "#0F9E54"; g.lineWidth = 6;
   box(g, -82, -36, 164, 72, 16); g.stroke();
   g.font = "700 44px Fredoka, Nunito, sans-serif"; g.fillText(r.test ? "TEST" : "PAID", 0, 16);

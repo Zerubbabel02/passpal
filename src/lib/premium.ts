@@ -8,10 +8,13 @@ export const PASSES: Record<PassId, { name: string; days: number; kobo: number; 
   month: { name: "Monthly", days: 30, kobo: 200_000, note: "30 days" },
   semester: { name: "Semester pass", days: 120, kobo: 700_000, note: "120 days, about one semester" },
 };
-// While Premium is on, a new pass can only be bought in its last days, so nobody pays twice by mistake. The new days
-// still go on top, so renewing early loses nothing. The server checks this (/api/premium), not only the page.
-export const RENEW_DAYS = 7;
-export const renewFrom = (until: string) => new Date(Date.parse(until) - RENEW_DAYS * 86_400_000).toISOString();
+// One pass at a time: a new one can be bought from the day the current one ends (Nigerian time), so nobody pays twice
+// by mistake. If any of that last day is left, the new days go on top. After the end, Premium stays on for GRACE_HOURS
+// so there's time to renew; those hours are free and aren't taken off the next pass. The server checks both.
+const DAY = 86_400_000, LAGOS = 3_600_000; // Nigeria is always UTC+1
+export const GRACE_HOURS = 48;
+export const graceEnds = (until: string) => new Date(Date.parse(until) + GRACE_HOURS * 3_600_000).toISOString();
+export const renewFrom = (until: string) => new Date(Math.floor((Date.parse(until) + LAGOS) / DAY) * DAY - LAGOS).toISOString();
 export const canBuy = (until: string | null, now = Date.now()) => !until || Date.parse(renewFrom(until)) <= now;
 export const PASS_IDS = Object.keys(PASSES) as PassId[];
 export const isPassId = (v: unknown): v is PassId => typeof v === "string" && Object.hasOwn(PASSES, v);
@@ -65,5 +68,8 @@ export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG"
 export const premiumDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
 
+export const premiumTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });
+
 // One-time messages inside the app (components/PremiumPopup.tsx).
-export type PremiumNotice = { key: string; kind: "receipt" | "ending" | "ended"; until: string; pass?: string; kobo?: number };
+export type PremiumNotice = { key: string; kind: "receipt" | "ending" | "grace" | "ended"; until: string; pass?: string; kobo?: number };
