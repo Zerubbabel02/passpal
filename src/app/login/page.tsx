@@ -7,6 +7,7 @@ import { forgetLastStudent, lastStudent, type LastStudent } from "@/lib/signout"
 import { getRemember, setRemember } from "@/lib/remember";
 import { homeFor, passkeyMessage, passkeysHere, signInMethods } from "@/lib/authFlow";
 import { signInWithPasskeyHere } from "@/lib/passkey";
+import { emailTypo } from "@/lib/emailTypo";
 
 // Sign in four ways: Google, a passkey (fingerprint / Face ID), or email (a link, or the code from the same
 // email). The code matters for the installed app: on iPhones a link opens in Safari, not the app.
@@ -21,6 +22,10 @@ export default function Login() {
   const [pkHere, setPkHere] = useState(false);
   const [isNew, setIsNew] = useState(false);
   const [last, setLast] = useState<LastStudent | null>(null);
+  const [typo, setTypo] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+  const [wait, setWait] = useState(0);
+  const [again, setAgain] = useState(false);
   const conditional = useRef<AbortController | null>(null);
   const autofillOk = useRef(false);
 
@@ -83,18 +88,44 @@ export default function Login() {
     setRemember(on);
   }
 
-  async function send(e: React.FormEvent) {
-    e.preventDefault();
-    setRemember(keep);
-    setSt("sending"); setMsg("");
+  // "Send it again" unlocks after 60 seconds: the sign-in service sends one email a minute per address.
+  useEffect(() => {
+    if (wait <= 0) return;
+    const t = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(t);
+  }, [wait]);
+
+  // Sends the sign-in email. Returns a message for the student if it failed, or "" if it went.
+  async function deliver(addr: string) {
     const { error } = await createClient().auth.signInWithOtp({
-      email: email.trim(),
+      email: addr,
       options: { emailRedirectTo: `${location.origin}/auth/callback` },
     });
-    if (error) {
-      setSt("idle");
-      setMsg(/rate|seconds/i.test(error.message) ? "Too many emails just now. Wait a minute, then try again." : error.message);
-    } else setSt("sent");
+    if (!error) { setWait(60); return ""; }
+    return /rate|seconds/i.test(error.message) ? "Too many emails just now. Wait a minute, then try again." : error.message;
+  }
+
+  async function sendTo(addr: string) {
+    setRemember(keep);
+    setTypo(null);
+    setSt("sending"); setMsg(""); setNote("");
+    const err = await deliver(addr);
+    if (err) { setSt("idle"); setMsg(err); } else setSt("sent");
+  }
+
+  // A likely slip ("@gmail.con") is offered as a fix first; the student can still send to what they typed.
+  function send(e: React.FormEvent) {
+    e.preventDefault();
+    const fix = emailTypo(email);
+    if (fix) { setTypo(fix); return; }
+    sendTo(email.trim());
+  }
+
+  async function resend() {
+    setAgain(true); setMsg(""); setNote(""); setCode("");
+    const err = await deliver(email.trim());
+    setAgain(false);
+    if (err) setMsg(err); else setNote("Sent again. Use the newest email: the older one won't work any more.");
   }
 
   async function verify(e: React.FormEvent) {
@@ -175,8 +206,16 @@ export default function Login() {
           )}
           <form onSubmit={send} className="flex flex-col gap-3">
             <input className="inp" type="email" required autoComplete="username webauthn" inputMode="email" placeholder="you@example.com"
-              value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address" />
-            <button className="btn" disabled={busy || !email.includes("@")}>{st === "sending" ? "Sending..." : "Email me a sign-in link"}</button>
+              value={email} onChange={(e) => { setEmail(e.target.value); setTypo(null); }} aria-label="Email address" />
+            {typo ? (
+              <div className="card flex flex-col gap-3" style={{ padding: 14 }} role="alert">
+                <p className="sm b8 fx" style={{ textAlign: "center", overflowWrap: "anywhere" }}>Did you mean <b style={{ color: "var(--p)" }}>{typo}</b>?</p>
+                <button type="button" className="btn" onClick={() => { setEmail(typo); sendTo(typo); }}>Yes, send it there</button>
+                <button type="button" className="btn sec" style={{ color: "var(--text)" }} onClick={() => sendTo(email.trim())}>No, my email is right</button>
+              </div>
+            ) : (
+              <button className="btn" disabled={busy || !email.includes("@")}>{st === "sending" ? "Sending..." : "Email me a sign-in link"}</button>
+            )}
           </form>
           <button type="button" className="flex items-center gap-3" style={{ padding: "4px 2px", textAlign: "left" }} onClick={() => keepChoice(!keep)} role="switch" aria-checked={keep}>
             <span className={`tog${keep ? " on" : ""}`} />
@@ -195,8 +234,16 @@ export default function Login() {
           <input className="inp f" style={{ textAlign: "center", fontSize: 24, letterSpacing: 8 }} inputMode="numeric" autoComplete="one-time-code"
             maxLength={10} placeholder="12345678" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Sign-in code" />
           {msg && <p className="xs b8" style={{ color: "var(--tail)" }}>{msg}</p>}
+          {note && <p className="xs b8" style={{ color: "var(--p)", textAlign: "center" }}>{note}</p>}
           <button className="btn" disabled={code.length < 6 || st === "checking"}>{st === "checking" ? "Checking..." : "Continue"}</button>
-          <button type="button" className="btn sec" onClick={() => { setSt("idle"); setCode(""); setMsg(""); }}>Use a different email</button>
+          <p className="xs mu" style={{ textAlign: "center", lineHeight: 1.5 }}>
+            Can&apos;t find it? Look in <b>Junk</b> or <b>Spam</b>: iCloud, Yahoo and Outlook often put it there. It comes from noreply@passpal.ng.
+          </p>
+          <button type="button" className="sm b9" style={{ color: wait > 0 || again ? "var(--muted)" : "var(--p)", padding: "6px 2px", alignSelf: "center" }}
+            disabled={wait > 0 || again} onClick={resend}>
+            {again ? "Sending..." : wait > 0 ? `Send it again in ${wait}s` : "Send it again"}
+          </button>
+          <button type="button" className="btn sec" onClick={() => { setSt("idle"); setCode(""); setMsg(""); setNote(""); }}>Use a different email</button>
         </form>
       )}
       </div>
