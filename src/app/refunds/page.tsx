@@ -18,7 +18,7 @@ export default function Refunds() {
       <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated 24 December 2026</p>
       <div className="card" style={{ padding: 16, marginTop: 14 }}>
         <p className="h3">The short version</p>
-        <P>If something went wrong with your payment, we give your money back. If you only changed your mind after Premium switched on, we can&apos;t refund it.</P>
+        <P>If something went wrong with your payment, we give your money back. If you bought a pass by mistake, tell us within 24 hours and don&apos;t use it, and we&apos;ll refund that too.</P>
       </div>
 
       <H>When you get your money back</H>
@@ -28,15 +28,23 @@ export default function Refunds() {
         <li>You were charged more than the price of your pass. We refund the extra amount.</li>
       </L>
 
+      <H>Bought by mistake?</H>
+      <P>Maybe you picked the wrong pass, or someone used your phone. We refund the full price if both of these are true:</P>
+      <L>
+        <li>You email us within 24 hours of paying.</li>
+        <li>Nothing was used after you paid: no Kiki messages, quizzes, challenges or essay questions, even ones you could do on Free. We check this on your account.</li>
+      </L>
+      <P>Please don&apos;t use them while you wait for our answer. When we refund a pass, its Premium is switched off.</P>
+
       <H>When we can&apos;t refund</H>
       <L>
-        <li>Premium switched on and you changed your mind, or didn&apos;t use it much.</li>
-        <li>You picked the wrong pass and it has already switched on. Check the pass and its price before you pay.</li>
+        <li>You bought by mistake, but more than 24 hours have passed or something was used.</li>
+        <li>You changed your mind after using your pass, or didn&apos;t use it much.</li>
       </L>
       <P>Passes are one-time payments. Nothing renews by itself, so you will never be charged again unless you buy another pass.</P>
 
       <H>How to ask</H>
-      <P>Email {mail} within 14 days of paying. Tell us the email on your PassPal account, your receipt number (Profile, then Premium, then Your receipts) and what went wrong. No receipt? Send the date and the amount. Never send your card number, PIN or password. We don&apos;t need them.</P>
+      <P>Email {mail} within 24 hours if you bought by mistake, or within 14 days if something went wrong with the payment. Tell us the email on your PassPal account, your receipt number (Profile, then Premium, then Your receipts) and what went wrong. No receipt? Send the date and the amount. Never send your card number, PIN or password. We don&apos;t need them.</P>
 
       <H>What happens next</H>
       <P>We reply within 2 working days. If we agree, we send the refund through Paystack, the company that handles our payments, back to the way you paid. It usually takes 3 to 10 working days to reach you, depending on your bank. You don&apos;t pay any fee for a refund.</P>
