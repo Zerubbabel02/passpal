@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { PageHead } from "@/components/Sheet";
 import { Icon } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
-import { PASSES, PASS_IDS, PLAN_LINES, isPassId, naira, premiumDate, type PassId } from "@/lib/premium";
+import ReceiptSheet from "@/components/ReceiptSheet";
+import { PASSES, PASS_IDS, PLAN_LINES, RENEW_DAYS, canBuy, isPassId, naira, premiumDate, renewFrom, type PassId } from "@/lib/premium";
 
 export type Paid = { reference: string; pass: string; amount: number; channel: string | null; paid_at: string; premium_until: string | null };
 const CHANNEL: Record<string, string> = { card: "Card", bank_transfer: "Bank transfer", ussd: "USSD", bank: "Bank" };
@@ -22,10 +23,15 @@ const SAY: Record<Check, [string, string]> = {
 
 const post = (body: object) => fetch("/api/premium", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((x) => x.json()).catch(() => null);
 
+const DAY = 86_400_000;
+const passName = (x: string) => (isPassId(x) ? PASSES[x].name : "Premium");
+const how = (x: string | null) => (x ? CHANNEL[x] ?? x.replace(/_/g, " ") : "Paystack");
+const FREE_ALWAYS = ["Both libraries", "Reader", "Study timer", "Streaks", "Study buddies", "Leaderboards", "Tutors"];
+
 // The Go Premium page: where Premium stands, the three passes, Pay (Paystack's own page opens), what each plan gets,
-// and receipts. Coming back from Paystack (?reference=...) it asks our server how the payment went; the address
+// and receipts. While Premium is on, the passes only come back in its last days (canBuy; the server checks it too). Coming back from Paystack (?reference=...) it asks our server how the payment went; the address
 // keeps the reference until it's paid, so refreshing the page checks again.
-export default function PremiumView({ until: startUntil, paid, test }: { until: string | null; paid: Paid[]; test: boolean }) {
+export default function PremiumView({ now, name, until: startUntil, paid, test }: { now: number; name: string; until: string | null; paid: Paid[]; test: boolean }) {
   const router = useRouter();
   const [until, setUntil] = useState(startUntil);
   const [pick, setPick] = useState<PassId>("month");
@@ -33,6 +39,7 @@ export default function PremiumView({ until: startUntil, paid, test }: { until: 
   const [err, setErr] = useState("");
   const [state, setState] = useState<Check | null>(null);
   const [why, setWhy] = useState("");
+  const [open, setOpen] = useState<string | null>(null); // the receipt being looked at
   const ref = useRef("");
   const run = useRef(0);
 
@@ -78,18 +85,16 @@ export default function PremiumView({ until: startUntil, paid, test }: { until: 
   }
 
   const good = state === "paid", bad = state === "failed" || state === "review" || state === "error" || state === "unfinished";
+  const buying = canBuy(until, now);
+  const left = until ? Math.max(1, Math.ceil((Date.parse(until) - now) / DAY)) : 0;
+  const ends = new Date(Math.max(now, until ? Date.parse(until) : 0) + PASSES[pick].days * DAY).toISOString();
+  const seen = paid.find((x) => x.reference === open);
   return (
-    <main className="pgf flex flex-col gap-4" style={{ paddingBottom: 30 }}>
-      <PageHead title="PassPal Premium" back="/me" />
-
-      {test && (
-        <div className="card flat sm" style={{ padding: "10px 14px", background: "color-mix(in srgb, var(--sky) 12%, var(--card))" }}>
-          <b>Test mode.</b> Only testers see this page, and no real money moves.
-        </div>
-      )}
+    <main className="pgf pm" style={{ paddingBottom: 30 }}>
+      <PageHead title="PassPal Premium" back="/me" right={test ? <span className="tag s">Test mode</span> : undefined} />
 
       {state && (
-        <div className="card flex items-center gap-3" role="status" style={{ padding: 14, borderColor: good ? "var(--p)" : bad ? "var(--tail)" : "var(--gold)" }}>
+        <div className="card flex items-center gap-3" role="status" style={{ padding: 14, marginBottom: 16, borderColor: good ? "var(--p)" : bad ? "var(--tail)" : "var(--gold)" }}>
           <Icon name={good ? "check" : bad ? "close" : "clock"} size={24} sw={3} style={{ color: good ? "var(--p)" : bad ? "var(--tail)" : "var(--gold-d)", flex: "none" }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p className="h3">{SAY[state][0]}</p>
@@ -98,82 +103,118 @@ export default function PremiumView({ until: startUntil, paid, test }: { until: 
               <button className="btn sec sm2" style={{ width: "auto", padding: "0 16px", marginTop: 10 }} onClick={check}>Check again</button>
             )}
           </div>
+          {good && paid.some((x) => x.reference === ref.current) && (
+            <button className="btn sm2" style={{ width: "auto", padding: "0 14px", flex: "none" }} onClick={() => setOpen(ref.current)}>See receipt</button>
+          )}
         </div>
       )}
 
-      <div className="card flex items-center gap-3" style={{ padding: 14, background: until ? "color-mix(in srgb, var(--gold) 22%, var(--card))" : undefined }}>
-        <Kiki mood={until ? "celebrate" : "happy"} size={72} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <p className="h3">{until ? `Premium until ${premiumDate(until)}` : "You're on Free"}</p>
-          <p className="sm mu b8">{until ? "Buy again any time: the new days go on top." : "Go Premium for more Kiki, bigger quizzes and big handouts."}</p>
-        </div>
-      </div>
-
-      <div>
-        <p className="h3" style={{ marginBottom: 10 }}>{until ? "Add more days" : "Pick a pass"}</p>
-        <div className="flex flex-col gap-2" role="radiogroup" aria-label="Passes">
-          {PASS_IDS.map((id) => {
-            const x = PASSES[id], on = id === pick;
-            return (
-              <button key={id} role="radio" aria-checked={on} onClick={() => setPick(id)} className="card flex items-center gap-3"
-                style={{ padding: "12px 14px", textAlign: "left", borderColor: on ? "var(--p)" : undefined, background: on ? "var(--pt)" : undefined }}>
-                <span className="av" style={{ width: 24, height: 24, flex: "none", border: `3px solid ${on ? "var(--p)" : "var(--cb)"}`, background: on ? "var(--p)" : "transparent", color: "var(--onp)" }}>
-                  {on && <Icon name="check" size={13} sw={3.2} />}
-                </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span className="b8" style={{ display: "block" }}>{x.name}</span>
-                  <span className="xs mu b8">{x.note}</span>
-                </span>
-                <span className="f" style={{ fontSize: 20, fontWeight: 700 }}>{naira(x.kobo)}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div>
-        {err && <p className="sm b8" role="alert" style={{ color: "var(--tail)", marginBottom: 8 }}>{err}</p>}
-        <button className="btn" onClick={pay} disabled={busy || state === "checking"}>{busy ? "Opening Paystack..." : `Pay ${naira(PASSES[pick].kobo)}`}</button>
-        <p className="xs mu b8" style={{ marginTop: 12, lineHeight: 1.5 }}>
-          Pay by card, bank transfer or USSD on Paystack&apos;s secure page. PassPal never sees your card. You pay once: nothing renews by itself.
-          When it ends you go back to Free, and your chats, library, XP and streaks all stay.
-        </p>
-      </div>
-
-      <div>
-        <p className="h3" style={{ marginBottom: 10 }}>What you get</p>
-        <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-          <div className="grid xs mu b8" style={{ gridTemplateColumns: COLS, gap: 8, padding: "10px 14px", background: "var(--track)" }}>
-            <span /><span>Free</span><span style={{ color: "var(--p)" }}>Premium</span>
-          </div>
-          {PLAN_LINES.map(([what, free, prem]) => (
-            <div key={what} className="grid sm" style={{ gridTemplateColumns: COLS, gap: 8, padding: "10px 14px", borderTop: "2px solid var(--cb)" }}>
-              <span className="b8">{what}</span><span className="mu">{free}</span><span className="b8">{prem}</span>
-            </div>
-          ))}
-        </div>
-        <p className="xs mu b8" style={{ marginTop: 8, lineHeight: 1.5 }}>Always free: both libraries, the Reader, the study timer, streaks, study buddies, leaderboards and tutors. Days reset at midnight and weeks on Monday, Nigerian time.</p>
-      </div>
-
-      {paid.length > 0 && (
-        <div>
-          <p className="h3" style={{ marginBottom: 10 }}>Your receipts</p>
-          <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-            {paid.map((x, i) => (
-              <div key={x.reference} className="flex items-center gap-3" style={{ padding: "12px 14px", borderTop: i ? "2px solid var(--cb)" : undefined }}>
-                <Icon name="check" size={18} sw={2.8} style={{ color: "var(--p)", flex: "none" }} />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <p className="b8">{isPassId(x.pass) ? PASSES[x.pass].name : "Premium"}</p>
-                  <p className="xs mu b8">Paid {premiumDate(x.paid_at)}{x.channel ? ` · ${CHANNEL[x.channel] ?? x.channel.replace(/_/g, " ")}` : ""}{x.premium_until ? ` · until ${premiumDate(x.premium_until)}` : ""}</p>
-                  <p className="xs fa" style={{ overflowWrap: "anywhere" }}>{x.reference}</p>
-                </div>
-                <span className="b8">{naira(x.amount)}</span>
+      <div className="pm-grid">
+        <div className="pm-col">
+          {until ? (
+            <section className="pm-top gold">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p className="pm-kick"><Icon name="star" size={15} sw={3} />Premium</p>
+                <p className="pm-big">{left} {left === 1 ? "day" : "days"} left</p>
+                <p className="b8 pm-name">{name}</p>
+                <p className="sm b8">Until {premiumDate(until)}</p>
               </div>
-            ))}
-          </div>
+              <Kiki mood="celebrate" cap size={132} />
+            </section>
+          ) : (
+            <section className="pm-top">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p className="pm-kick"><Icon name="star" size={15} sw={3} />PassPal Premium</p>
+                <p className="pm-big">Study <span>3× more</span></p>
+                <p className="sm b8" style={{ opacity: .85, lineHeight: 1.45 }}>More Kiki, quizzes of up to 100 questions, and big handouts read whole.</p>
+              </div>
+              <Kiki mood="happy" cap size={132} />
+            </section>
+          )}
+
+          {buying ? (
+            <section>
+              <h2 className="h3">{until ? "Renew your pass" : "Pick a pass"}</h2>
+              <div className="pm-passes" role="radiogroup" aria-label="Passes">
+                {PASS_IDS.map((id) => {
+                  const x = PASSES[id], on = id === pick;
+                  return (
+                    <button key={id} role="radio" aria-checked={on} onClick={() => setPick(id)} className={`card pm-pass${on ? " on" : ""}`}>
+                      {id === "semester" && <span className="pm-best">Best value</span>}
+                      <span className="pm-dot">{on && <Icon name="check" size={12} sw={3.6} />}</span>
+                      <span className="b8 sm">{x.name.replace(" pass", "")}</span>
+                      <span className="f pm-price">{naira(x.kobo)}</span>
+                      <span className="b8 xs">{x.days} days</span>
+                      <span className="xs mu b8">{naira(Math.round(x.kobo / x.days / 100) * 100)} a day</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="sm b8" style={{ margin: "14px 0 10px", textAlign: "center" }}>{PASSES[pick].name}: Premium until {premiumDate(ends)}</p>
+              {err && <p className="sm b8" role="alert" style={{ color: "var(--tail)", marginBottom: 8 }}>{err}</p>}
+              <button className="btn" onClick={pay} disabled={busy || state === "checking"}>{busy ? "Opening Paystack..." : <><Icon name="lock" size={18} sw={2.8} />Pay {naira(PASSES[pick].kobo)}</>}</button>
+              <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5, textAlign: "center" }}>
+                Card, bank transfer or USSD on Paystack&apos;s secure page. You pay once and nothing renews by itself.
+              </p>
+            </section>
+          ) : until && (
+            <section className="card flat flex items-center gap-3" style={{ padding: 14 }}>
+              <Icon name="calendar" size={24} sw={2.4} style={{ color: "var(--p)", flex: "none" }} />
+              <div style={{ minWidth: 0 }}>
+                <p className="b8">You can renew from {premiumDate(renewFrom(until))}</p>
+                <p className="sm mu b7" style={{ lineHeight: 1.4 }}>That&apos;s {RENEW_DAYS} days before it ends. The new days go on top, so you lose nothing.</p>
+              </div>
+            </section>
+          )}
+
+          {paid.length > 0 && (
+            <section>
+              <h2 className="h3">Your receipts</h2>
+              <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+                {paid.map((x, i) => (
+                  <button key={x.reference} className="lrow" onClick={() => setOpen(x.reference)} style={{ borderTop: i ? "2px solid var(--cb)" : undefined }}>
+                    <span className={`pm-chit ${x.pass}`}><Icon name="check" size={18} sw={3.2} /></span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="b8" style={{ display: "block" }}>{passName(x.pass)}</span>
+                      <span className="xs mu b8">{premiumDate(x.paid_at)} · {how(x.channel)}</span>
+                    </span>
+                    <span className="b8">{naira(x.amount)}</span>
+                    <Icon name="chev" size={18} sw={3} style={{ color: "var(--faint)", flex: "none" }} />
+                  </button>
+                ))}
+              </div>
+              <p className="xs mu b8" style={{ marginTop: 8 }}>Tap a receipt to see, share or download it.</p>
+            </section>
+          )}
         </div>
-      )}
+
+        <div className="pm-col">
+          <section>
+            <h2 className="h3">Free and Premium side by side</h2>
+            <div className="card pm-table" role="table">
+              <div className="pm-row head" role="row">
+                <span role="columnheader" /><span role="columnheader" className="mu">Free</span>
+                <span role="columnheader" className="prem"><span className="pm-3x">3× more</span><span>Premium</span></span>
+              </div>
+              {PLAN_LINES.map(([what, free, prem, x]) => (
+                <div key={what} className="pm-row" role="row">
+                  <span role="cell" className="b8">{what}</span><span role="cell" className="mu b7">{free}</span>
+                  <span role="cell" className="prem b8"><span>{prem}</span>{x && <i>{x}</i>}</span>
+                </div>
+              ))}
+            </div>
+            <p className="xs mu b8" style={{ marginTop: 8, lineHeight: 1.5 }}>Premium gives you at least 3× on most of these. Days reset at midnight and weeks on Monday, Nigerian time.</p>
+          </section>
+          <section>
+            <h2 className="h3">Free for everyone, always</h2>
+            <div className="flex flex-wrap gap-2">{FREE_ALWAYS.map((x) => <span key={x} className="tag g" style={{ height: 28, fontSize: 12.5 }}><Icon name="check" size={13} sw={3.4} />{x}</span>)}</div>
+            <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5 }}>When a pass ends you go back to Free. Your chats, library, XP and streaks all stay.</p>
+          </section>
+        </div>
+      </div>
+
+      <ReceiptSheet onClose={() => setOpen(null)} receipt={seen ? { reference: seen.reference, pass: seen.pass, passName: passName(seen.pass), amount: naira(seen.amount), name,
+        paid: premiumDate(seen.paid_at), how: how(seen.channel), until: seen.premium_until ? premiumDate(seen.premium_until) : "", test } : null} />
     </main>
   );
 }
-const COLS = "minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr)";

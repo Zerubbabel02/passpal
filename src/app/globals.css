@@ -354,6 +354,44 @@ html[data-theme=dark] .lb-v { color: #4DAEFF; }
   .sheet.sheet-up { animation: popc .2s ease-out; }
 }
 
+/* ---------- Premium page and receipts ---------- */
+.pm { --pgw: 1040px; }
+.pm-grid, .pm-col { display: flex; flex-direction: column; gap: 24px; }
+.pm-col h2 { margin-bottom: 12px; }
+@media (min-width: 1024px) { .pm-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; } }
+.pm-top { display: flex; align-items: center; gap: 6px; padding: 18px 8px 18px 20px; border-radius: 26px; color: #fff; overflow: hidden;
+  background: radial-gradient(circle at 88% 20%, rgba(255,210,90,.32), transparent 46%), linear-gradient(140deg, #14283F, #35207A); box-shadow: 0 5px 0 #1C1250; }
+.pm-top img { flex: none; margin-right: -6px; }
+.pm-top.gold { color: #4A3200; background: radial-gradient(circle at 85% 15%, rgba(255,255,255,.55), transparent 45%), linear-gradient(135deg, #FFE594, #FFC83D 55%, #F0AE1C); box-shadow: 0 5px 0 #C98F12; }
+@media (max-width: 359px) { .pm-top img { width: 96px; height: auto; } .pm-big { font-size: 25px; } }
+.pm-kick { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; font-weight: 900; font-size: 12.5px; color: #FFD25A; }
+.gold .pm-kick { color: #6B4700; }
+.pm-big { font-family: Fredoka; font-weight: 700; font-size: 29px; line-height: 1.08; margin: 5px 0 7px; }
+.pm-big span { color: #FFD25A; }
+.pm-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-passes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 6px; }
+.pm-pass { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 16px 4px 13px; text-align: center; }
+.pm-pass.on { border-color: var(--p); background: var(--pt); }
+.pm-dot { width: 22px; height: 22px; border-radius: 99px; border: 3px solid var(--cb); display: grid; place-items: center; color: var(--onp); margin-bottom: 4px; }
+.on > .pm-dot { background: var(--p); border-color: var(--p); }
+.pm-price { font-size: 23px; font-weight: 700; line-height: 1.15; }
+.pm-best { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: var(--gold); color: var(--ink-on-gold); font-size: 11.5px; font-weight: 900; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+.pm-table { padding: 0; overflow: hidden; }
+.pm-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr) minmax(0, 1.35fr); font-size: 13px; }
+.pm-row + .pm-row { border-top: 2px solid var(--cb); }
+.pm-row > span { padding: 11px 6px 11px 14px; display: flex; align-items: center; }
+.pm-row > .prem { background: color-mix(in srgb, var(--gold) 17%, var(--card)); justify-content: space-between; gap: 6px; padding: 9px 10px 9px 12px; }
+.pm-row.head > span { font-weight: 900; }
+.pm-row.head > .prem { flex-direction: column; align-items: flex-start; gap: 5px; padding: 12px; background: var(--gold); color: var(--ink-on-gold); font-family: Fredoka; font-weight: 600; font-size: 16px; }
+.pm-3x { background: #35207A; color: #FFD25A; font-family: Fredoka; font-weight: 700; font-size: 17px; line-height: 1; padding: 6px 11px; border-radius: 99px; transform: rotate(-3deg); }
+.pm-row i { flex: none; font: 700 13px/1 Fredoka; color: var(--ink-on-gold); background: var(--gold); border-radius: 99px; padding: 5px 7px; }
+.pm-chit { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: #0A7A50; }
+.pm-chit.exam { background: #D9502B; } .pm-chit.semester { background: #6A4ED6; }
+/* The buttons stay in view: tablets and computers have less room, because the sheet is a dialog there. */
+.rcpt-pic { --h: min(50dvh, 480px); display: grid; place-items: center; height: var(--h); }
+@media (min-width: 768px) { .rcpt-pic { --h: min(37dvh, 480px); } }
+.rcpt-pic img { max-height: var(--h); max-width: 100%; border-radius: 16px; box-shadow: 0 6px 22px rgba(0,0,0,.28); }
+
 /* ---------- Incoming live challenge (looks like an incoming call) ---------- */
 .callbg { display: none; }
 .callscr { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: space-between;

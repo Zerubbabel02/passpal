@@ -18,6 +18,8 @@ const DAY = 86400000, sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let passed = 0; const failed = [];
 const ok = (name, v, extra = "") => { if (v) passed++; else failed.push(name); console.log(`${v ? "  ok  " : " FAIL "} ${name}${v ? "" : ` ${extra}`}`); };
+// A new connection every time: PassPal closes idle ones after 5 seconds, and reusing one just then fails.
+const visit = (url, o = {}) => fetch(url, { ...o, headers: { ...o.headers, connection: "close" } });
 const part = (t) => console.log(`\n${t}`);
 
 // ---------- the pretend Paystack and AI ----------
@@ -70,18 +72,22 @@ async function start(env) {
     ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE}`, ANTHROPIC_API_KEY: "sk-pretend", AI_MODEL: "claude-haiku-5-5", ZEPTOMAIL_TOKEN: "", DAILY_ROOMS_ON: "0", ...env } });
   let log = ""; child.stdout.on("data", (d) => (log += d)); child.stderr.on("data", (d) => (log += d));
   child.log = () => log;
+  const me = child; me.on("exit", (code, sig) => { if (!me.killedByUs) console.log(`PassPal stopped by itself (code ${code}, ${sig}):\n${log.slice(-600)}`); });
   for (let i = 0; i < 90; i++) {
     if (child.exitCode !== null) throw new Error(`PassPal didn't start:\n${log.slice(-800)}`);
-    if (await fetch(`${SITE}/api/premium`).then((r) => r.status === 401, () => false)) return;
+    if (await visit(`${SITE}/api/premium`).then((r) => r.status === 401, () => false)) return;
     await sleep(1000);
   }
   throw new Error(`PassPal didn't answer:\n${log.slice(-800)}`);
 }
 async function stop() {
   if (!child || child.exitCode !== null) return;
+  child.killedByUs = true;
   const gone = new Promise((r) => child.once("exit", r));
-  if (process.platform === "win32") execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: "ignore" }); else child.kill("SIGKILL");
-  await gone; await sleep(800);
+  // taskkill also reports an error when one of the helper processes had already closed, so only the exit counts.
+  if (process.platform === "win32") try { execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: "ignore" }); } catch {} else child.kill("SIGKILL");
+  if (!(await Promise.race([gone.then(() => true), sleep(15000)]))) throw new Error("the test copy of PassPal didn't close");
+  await sleep(800);
 }
 
 // ---------- throwaway students ----------
@@ -101,10 +107,10 @@ async function student(name) {
 }
 const cookie = (s) => [...s.jar].map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join("; ");
 async function api(s, path, body) {
-  const r = await fetch(SITE + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(s ? { cookie: cookie(s) } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const r = await visit(SITE + path, { method: body ? "POST" : "GET", headers: { "content-type": "application/json", ...(s ? { cookie: cookie(s) } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { code: r.status, ...(await r.json().catch(() => ({}))) };
 }
-const html = async (s, path) => (await fetch(SITE + path, { headers: { cookie: cookie(s) } })).text();
+const html = async (s, path) => (await visit(SITE + path, { headers: { cookie: cookie(s) } })).text();
 const until = async (s, mode = "test") => { const { data } = await db.from("premium").select("until").eq("user_id", s.id).eq("mode", mode).maybeSingle(); return data ? Date.parse(data.until) : 0; };
 const daysLeft = async (s, mode) => Math.round(((await until(s, mode)) - Date.now()) / DAY * 10) / 10;
 const row = async (ref) => (await db.from("payments").select("*").eq("reference", ref).single()).data;
@@ -118,9 +124,18 @@ const hmac = (key, ...p) => { const h = createHmac("sha512", key); p.forEach((x)
 const newSig = (raw, t = Math.floor(Date.now() / 1000), key = WH) => ({ "paystack-signature": `t=${t},v1=whk_test:${hmac(key, `${t}.`, raw)}` });
 async function hook(ref, headers, event = "charge.success") {
   const raw = JSON.stringify({ event, data: { reference: ref, status: "success" } });
-  return (await fetch(`${SITE}/api/paystack/webhook`, { method: "POST", headers: { "content-type": "application/json", ...(headers ? headers(raw) : newSig(raw)) }, body: raw, redirect: "manual" })).status;
+  return (await visit(`${SITE}/api/paystack/webhook`, { method: "POST", headers: { "content-type": "application/json", ...(headers ? headers(raw) : newSig(raw)) }, body: raw, redirect: "manual" })).status;
 }
 async function buy(s, pass, change = {}) {
+  // With Premium on, PassPal refuses a second pass, so here the payment was already started before (a second tab,
+  // or a slow transfer). Its money must still count.
+  if ((await until(s)) > Date.now() + 7 * DAY) {
+    const reference = `pp-${randomUUID()}`, [days, amount] = { exam: [14, 120000], month: [30, 200000], semester: [120, 700000] }[pass];
+    const { error } = await db.from("payments").insert({ user_id: s.id, reference, mode: "test", pass, days, amount, currency: "NGN" });
+    if (error) throw error;
+    pays.set(reference, { status: "success", amount, currency: "NGN", domain: "test", ...change });
+    return reference;
+  }
   const r = await api(s, "/api/premium", { action: "checkout", pass });
   if (!r.reference) throw new Error(`checkout failed: ${r.error}`);
   Object.assign(pays.get(r.reference), { status: "success" }, change);
@@ -150,8 +165,14 @@ async function main() {
   pays.get(r.reference).status = "success"; v = await verify(A, r.reference);
   ok("a good Exam pass gives 14 days", v.status === "paid" && (await daysLeft(A)) === 14, JSON.stringify(v));
   ok("an unknown pass is refused", (await api(A, "/api/premium", { action: "checkout", pass: "__proto__" })).code === 400);
-  let ref = await buy(A, "month"); v = await verify(A, ref);
-  ok("buying again early adds the days on top (14 + 30)", (await daysLeft(A)) === 44);
+  r = await api(A, "/api/premium", { action: "checkout", pass: "semester" });
+  ok("a second pass is refused while Premium has plenty of days left", r.code === 409 && /renew from/.test(r.error), JSON.stringify(r));
+  await setUntil(A, 6 * DAY); r = await api(A, "/api/premium", { action: "checkout", pass: "month" });
+  ok("in the last 7 days they can renew", !!r.reference, JSON.stringify(r));
+  pays.get(r.reference).status = "success"; await verify(A, r.reference);
+  ok("and the new days go on top (6 + 30)", (await daysLeft(A)) === 36);
+  await setUntil(A, 14 * DAY); let ref = await buy(A, "month"); v = await verify(A, ref);
+  ok("a payment started earlier still counts, on top (14 + 30)", (await daysLeft(A)) === 44);
   ref = await buy(B, "semester"); await verify(B, ref);
   ok("a Semester pass gives 120 days for ₦7,000", (await daysLeft(B)) === 120 && pays.get(ref).amount === 700000);
 
@@ -196,7 +217,7 @@ async function main() {
   paystack.down = false;
   await db.from("payments").update({ created_at: new Date(Date.now() - 5 * 60000).toISOString() }).eq("reference", ref);
   const { data: tok } = await db.from("cron_token").select("token").limit(1).single();
-  const cron = () => fetch(`${SITE}/api/cron/sessions?only=premium`, { method: "POST", headers: { "x-tick": tok.token } }).then((x) => x.json());
+  const cron = () => visit(`${SITE}/api/cron/sessions?only=premium`, { method: "POST", headers: { "x-tick": tok.token } }).then((x) => x.json());
   await cron();
   ok("late money still switches Premium on by itself (5-minute job)", (await row(ref)).status === "paid" && Math.round(((await until(A)) - was) / DAY) === 14);
 
@@ -227,7 +248,7 @@ async function main() {
   await setUntil(A, -60000); await cron();
   n = (await api(A, "/api/premium")).notice; await api(A, "/api/premium", { action: "seen", key: n?.key });
   ok("when it ends, one message in the app", n?.kind === "ended" && (await api(A, "/api/premium")).notice === null);
-  ok("and the page says Free again", (await html(A, "/me/premium")).includes("You&#x27;re on Free"));
+  ok("and the page says Free again", (await html(A, "/me/premium")).includes("Pick a pass"));
 
   part("Free limits (Amaka's Premium has ended)");
   await clearUsed(A);
@@ -305,7 +326,7 @@ async function main() {
   part("The server in live mode");
   ref = await buy(B, "exam"); was = await until(B);
   await start({ ...testers, PAYSTACK_SECRET_KEY: LIVE });
-  ok("Bola's test Premium counts for nothing", (await html(B, "/me/premium")).includes("You&#x27;re on Free"));
+  ok("Bola's test Premium counts for nothing", (await html(B, "/me/premium")).includes("Pick a pass"));
   ok("a test payment gives nothing", (await hook(ref)) === 200 && (await verify(B, ref)).status === "unknown" && (await until(B)) === was && (await until(B, "live")) === 0);
   r = await api(B, "/api/premium", { action: "checkout", pass: "exam" });
   ok("a live key can't start a payment yet, with a clear message", r.code === 503 && /test mode/.test(r.error));
@@ -315,6 +336,7 @@ let crash = null;
 try { await main(); } catch (e) { crash = e; }
 finally {
   console.log("\nCleaning up...");
+  if (crash?.cause) console.log("cause:", crash.cause.code ?? "", crash.cause.message, "| PassPal still running:", child?.exitCode === null);
   if (crash && child) console.log(child.log().split("\n").filter((l) => /error|failed/i.test(l)).slice(-12).join("\n"));
   await stop().catch(() => {}); fake.close(); fake.closeAllConnections?.();
   for (const s of people) {

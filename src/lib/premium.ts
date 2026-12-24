@@ -8,6 +8,11 @@ export const PASSES: Record<PassId, { name: string; days: number; kobo: number; 
   month: { name: "Monthly", days: 30, kobo: 200_000, note: "30 days" },
   semester: { name: "Semester pass", days: 120, kobo: 700_000, note: "120 days, about one semester" },
 };
+// While Premium is on, a new pass can only be bought in its last days, so nobody pays twice by mistake. The new days
+// still go on top, so renewing early loses nothing. The server checks this (/api/premium), not only the page.
+export const RENEW_DAYS = 7;
+export const renewFrom = (until: string) => new Date(Date.parse(until) - RENEW_DAYS * 86_400_000).toISOString();
+export const canBuy = (until: string | null, now = Date.now()) => !until || Date.parse(renewFrom(until)) <= now;
 export const PASS_IDS = Object.keys(PASSES) as PassId[];
 export const isPassId = (v: unknown): v is PassId => typeof v === "string" && Object.hasOwn(PASSES, v);
 
@@ -37,16 +42,23 @@ export const FILES: Record<Plan, { perMessage: number; pages?: number; pics?: nu
   premium: { perMessage: 5 },
 };
 
-// What Free and Premium get, for the Go Premium page.
-export const PLAN_LINES: [string, string, string][] = [
-  ["Kiki messages", "15 a day", "60 a day"],
-  ["Kiki web searches", "2 a week", "5 a day"],
-  ["Files per Kiki message", "2", "5"],
-  ["File size", "Up to about 30 pages", "Big handouts, up to 250 pictures"],
-  ["Quizzes from handouts", "3 a day, up to 20 questions", "10 a day, up to 100 questions"],
-  ["Topic quizzes", "2 a week", "2 a day"],
-  ["Buddy challenges", "2 a day, up to 20 questions", "5 a day, up to 100 questions"],
-  ["Essays", "1 a day", "5 a day"],
+// What Free and Premium get, for the Go Premium page: [what, Free, Premium, how many times more]. Worked out from the
+// limits above, so the page can't promise something else.
+const say = (a: Allowance) => `${a.n} a ${a.per}`;
+const times = (free: number, prem: number) => { const x = prem / free; return `${x >= 3 ? Math.floor(x) : Math.round(x * 10) / 10}×`; };
+const week = (a: Allowance) => (a.per === "day" ? a.n * 7 : a.n);
+const line = (what: string, k: PlanKind): [string, string, string, string] =>
+  [what, say(LIMITS.free[k]), say(LIMITS.premium[k]), times(week(LIMITS.free[k]), week(LIMITS.premium[k]))];
+export const PLAN_LINES: [string, string, string, string][] = [
+  line("Kiki messages", "chat"),
+  line("Kiki web searches", "web"),
+  line("Handout quizzes", "quiz"),
+  ["Questions in a quiz", `Up to ${MOST.free.objective}`, `Up to ${MOST.premium.objective}`, times(MOST.free.objective, MOST.premium.objective)],
+  line("Topic quizzes", "topic"),
+  line("Essays", "essay"),
+  line("Buddy challenges", "challenge"),
+  ["Files in a message", `${FILES.free.perMessage}`, `${FILES.premium.perMessage}`, times(FILES.free.perMessage, FILES.premium.perMessage)],
+  ["File size", `About ${FILES.free.pages} pages`, "Big handouts, up to 250 pictures", ""],
 ];
 
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;

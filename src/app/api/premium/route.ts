@@ -2,11 +2,11 @@ import { NextResponse, after } from "next/server";
 import { randomUUID } from "crypto";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
-import { payMode, paymentsOpen, paystackKey } from "@/lib/plan";
+import { payMode, paymentsOpen, paystackKey, premiumUntil } from "@/lib/plan";
 import { initialize, settle } from "@/lib/paystack";
 import { noticeFor } from "@/lib/premiumJobs";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { PASSES, isPassId } from "@/lib/premium";
+import { PASSES, canBuy, isPassId, premiumDate, renewFrom } from "@/lib/premium";
 
 const CLOSED = "Premium isn't open yet.";
 
@@ -62,6 +62,13 @@ export async function POST(request: Request) {
   // Stage 1 is test money only. The go-live stage removes this line.
   if (payMode() === "live") return fail("Real payments aren't switched on yet. PassPal is still in test mode.", 503);
   if (!(await withinLimit(user.id, "pay"))) return fail(OVER_LIMIT, 429);
+
+  // Already Premium with plenty of days left: no second pass by mistake. (A payment that was already started still
+  // counts if the money arrives: grant_pass adds its days on top.)
+  let until: string | null;
+  try { until = await premiumUntil(user.id); }
+  catch (e) { console.error("premium check failed:", (e as Error).message); return fail("Couldn't start the payment. Try again.", 500); }
+  if (until && !canBuy(until)) return fail(`You already have Premium until ${premiumDate(until)}. You can renew from ${premiumDate(renewFrom(until))}.`, 409);
 
   const pass = PASSES[passId];
   const { data: prof } = await supabase.from("profiles").select("email").eq("id", user.id).maybeSingle();
