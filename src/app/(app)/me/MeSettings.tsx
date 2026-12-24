@@ -13,7 +13,8 @@ import { formatMins } from "@/lib/goals";
 import { ACCENT_NAMES, SETTINGS_GROUPS, TONES, groupHref } from "@/lib/settings";
 
 type Props = { goal: number | null; rep: string; email: string; courses: string; buddies: number; alerts: number;
-  lb: boolean; online: boolean; tone: string; greetings: boolean; sound: boolean; theme: string; accent: string };
+  lb: boolean; online: boolean; tone: string; greetings: boolean; sound: boolean; theme: string; accent: string;
+  premium: string | null }; // null hides the Premium row (payments not open to this student yet)
 type Need = { t: string; d: string; b: string; go?: () => void; href?: string };
 const PUSH_SUM: Record<PushState, string> = { on: "On", off: "Off", blocked: "Blocked", "needs-install": "Install the app first", unsupported: "Not on this browser" };
 const BTN = { width: "auto", height: 36, padding: "0 16px", fontSize: 14, flex: "none" } as const;
@@ -107,6 +108,7 @@ export default function MeSettings(p: Props) {
         <Row href="/me/courses" ic="book" col="var(--p)" label="My courses" value={p.courses} />
         <div className="sep" />
         <Row href="/buddies" ic="users" col="var(--grape)" label="Study buddies" value={p.buddies ? `${p.buddies} ${p.buddies === 1 ? "buddy" : "buddies"}` : "Find some"} />
+        {p.premium !== null && <><div className="sep" /><Row href="/me/premium" ic="star" col="var(--gold-d)" label="PassPal Premium" value={p.premium} /></>}
       </div>
 
       <h2 id="settings" className="h2" style={{ marginTop: 22, scrollMarginTop: 16 }}>Settings</h2>

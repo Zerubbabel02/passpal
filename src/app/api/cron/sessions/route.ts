@@ -3,6 +3,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { broadcast, pushTo } from "@/lib/push";
 import { emailOn, sendEmail } from "@/lib/email";
 import { roomLog, roomsOn } from "@/lib/daily";
+import { premiumDate } from "@/lib/premium";
 import { CHAT_AFTER_DONE_MS, lengthText, ROOM_AFTER_MS, sessionEnd, whenText } from "@/lib/sessions";
 
 export const maxDuration = 60;
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   if (!tok?.token || request.headers.get("x-tick") !== tok.token) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
 
   const now = new Date(), iso = now.toISOString();
-  const count = { expired: 0, reminded: 0, closed: 0, emailed: 0, rooms: 0 };
+  const count = { expired: 0, reminded: 0, closed: 0, emailed: 0, rooms: 0, premium: 0 };
   const once = async (user: string, key: string) => {
     const { data } = await db.from("notify_sent").select("user_id").eq("user_id", user).eq("key", key).maybeSingle();
     if (data) return false;
@@ -84,6 +85,24 @@ export async function POST(request: Request) {
   // Chats are deleted 90 days after they lock. The booking and any rating stay.
   const { data: old } = await db.from("bookings").select("id").lt("chat_locked_at", new Date(now.getTime() - 90 * 86400000).toISOString()).limit(200);
   if (old?.length) await db.from("booking_messages").delete().in("booking_id", old.map((b) => b.id));
+
+  // Premium passes: a reminder 3 days and 1 day before the end (with Renew), and a note once it has ended. The key
+  // holds the end date, so buying more days (a new end date) reminds again later. Nothing switches Premium off:
+  // a past end date simply means Free.
+  const DAY = 86400000;
+  const { data: ending } = await db.from("premium").select("user_id,until")
+    .gt("until", new Date(now.getTime() - DAY).toISOString()).lte("until", new Date(now.getTime() + 3 * DAY).toISOString()).limit(200);
+  for (const p of ending ?? []) {
+    const left = new Date(p.until).getTime() - now.getTime();
+    const step = left <= 0 ? "ended" : left <= DAY ? "1d" : "3d";
+    if (!(await once(p.user_id, `premium-${step}:${p.until}`))) continue;
+    await pushTo([p.user_id], step === "ended"
+      ? { kind: "premium", url: "/me/premium", tag: "premium", title: "Your Premium has ended", body: "You're back on Free. Your chats, library, XP and streaks are all still here. Renew any time." }
+      : { kind: "premium", url: "/me/premium", tag: "premium", title: step === "1d" ? "Premium ends tomorrow" : "Premium ends in 3 days",
+          body: `Your Premium runs until ${premiumDate(p.until)}. Tap to renew; new days are added on top.`, actions: [{ action: "open", title: "Renew" }] },
+      { ttl: 86400 }).catch(() => 0);
+    count.premium++;
+  }
 
   return NextResponse.json(count);
 }

@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
+import { limitsOn, overPlan, planCheck, planOf } from "@/lib/plan";
+import { MAX_QUESTIONS } from "@/lib/premium";
 import { NO_QUIZ_TEXT, declined, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 
 // Up to 2 minutes: a topic quiz first researches the topic (sometimes on the web), and big challenges are
@@ -23,9 +25,12 @@ export async function POST(request: Request) {
   if (topic && topic.length < 3) return fail("Tell Kiki a bit more about the topic.");
   const theory = questionType === "theory";
   const diff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "mixed";
-  const n = Number(numQuestions) || 10;
-
   if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
+  // Free and Premium (off until stage 5): quizzes a day, topic quizzes, and Free's 20-question cap.
+  const plan = limitsOn() ? await planOf(user.id) : null;
+  const over = plan && (await planCheck(user.id, topic ? "topic" : "quiz", plan));
+  if (over) return overPlan(over);
+  const n = Math.min(Number(numQuestions) || 10, plan ? MAX_QUESTIONS[plan] : Infinity);
 
   let questions: Record<string, unknown>[] = [];
   try {

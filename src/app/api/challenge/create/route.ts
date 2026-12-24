@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
+import { limitsOn, overPlan, planCheck, planOf } from "@/lib/plan";
+import { MAX_QUESTIONS } from "@/lib/premium";
 import { correctLetterOf, optionPairs, shuffle } from "@/lib/quiz";
 import { NO_QUIZ_TEXT, challengeQuestions, declined, researchTopic, type ChallengeQ } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
@@ -50,9 +52,13 @@ export async function POST(request: Request) {
     const { data: isBuddy } = await supabase.rpc("are_friends", { a: user.id, b: opponentId });
     if (!isBuddy) return fail("You can only challenge your study buddies.");
     if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
+    const plan = limitsOn() ? await planOf(user.id) : null; // Free and Premium (off until stage 5)
+    const over = plan && (await planCheck(user.id, "challenge", plan));
+    if (over) return overPlan(over);
+    const m = plan ? Math.min(n, MAX_QUESTIONS[plan]) : n;
     try {
-      const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, n + 10)))).material : { text: src.slice(0, 80000), files: [] };
-      questions = await challengeQuestions(ai, material, { n, qtype });
+      const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, m + 10)))).material : { text: src.slice(0, 80000), files: [] };
+      questions = await challengeQuestions(ai, material, { n: m, qtype });
     } catch (e) {
       return topic && declined(e) ? fail(NO_QUIZ_TEXT, 400) : fail(aiError(e), 502);
     }

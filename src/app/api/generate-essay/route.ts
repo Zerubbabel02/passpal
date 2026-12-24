@@ -4,6 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
+import { overPlan, planCheck } from "@/lib/plan";
 
 export const maxDuration = 60;
 
@@ -24,6 +25,8 @@ export async function POST(request: Request) {
   if (src.length < 40) return fail("Add a bit more material first (at least a paragraph).");
   const diff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium";
   if (!(await withinLimit(user.id, "essay"))) return fail(OVER_LIMIT, 429);
+  const over = await planCheck(user.id, "essay"); // Free and Premium (off until stage 5)
+  if (over) return overPlan(over);
 
   const prompt = `You are writing ONE theory exam question for a Nigerian university student, at ${diff} difficulty, using ONLY the source material below.
 Also write the marking guide as 2 to 5 gradeable points, each with its marks. The marks should add up to 10 (or 15 or 20 for a big question).
