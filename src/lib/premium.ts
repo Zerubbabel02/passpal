@@ -64,6 +64,8 @@ export const PLAN_LINES: [string, string, string, string][] = [
   ["File size", `About ${FILES.free.pages} pages`, "Big handouts, up to 250 pictures", ""],
 ];
 
+const CHANNEL: Record<string, string> = { card: "Card", bank_transfer: "Bank transfer", ussd: "USSD", bank: "Bank" };
+export const paidWith = (channel: string | null | undefined) => (channel ? CHANNEL[channel] ?? channel.replace(/_/g, " ") : "Paystack");
 export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
 export const premiumDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });

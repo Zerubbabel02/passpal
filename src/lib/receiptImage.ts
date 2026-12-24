@@ -1,3 +1,4 @@
+// lib/receiptPng.tsx draws the same design on the server for the email: change both together.
 // Draws a Premium receipt as a picture (1080 x 1350, the shape WhatsApp and Instagram show whole). It's made on the
 // student's own phone. With a fun line on top it leaves the price out, so it can go on a Status;
 // the plain receipt shows the price. Never their email or card.
@@ -9,7 +10,7 @@ export const receiptNo = (reference: string) => reference.split("-").pop()!.toUp
 export const RECEIPT_LINES = ["I take my education seriously.", "Here we go again. Another one on PassPal.", "First class loading...", ""];
 
 const W = 1080, H = 1350;
-const LOOK: Record<string, [string, string]> = { exam: ["#FF8A3D", "#D93F2B"], month: ["#1CBF6C", "#075E49"], semester: ["#8F70F7", "#3F22A3"] };
+export const LOOK: Record<string, [string, string]> = { exam: ["#FF8A3D", "#D93F2B"], month: ["#1CBF6C", "#075E49"], semester: ["#8F70F7", "#3F22A3"] };
 const INK = "#1B2733", SOFT = "#5E6D7C";
 
 function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
