@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     if (!(await withinLimit(user.id, "paycheck"))) return fail(OVER_LIMIT, 429);
     try {
       const { receipt, ...r } = await settle(reference);
-      if (r.status === "paid") await db.rpc("notice_once", { p_user: user.id, p_key: `seen-pay:${reference}` }); // this page shows it
+      if (r.status === "paid" || r.status === "refunded") await db.rpc("notice_once", { p_user: user.id, p_key: `seen-${r.status === "paid" ? "pay" : "back"}:${reference}` }); // this page shows it
       if (receipt) after(receipt);
       return NextResponse.json(r);
     } catch (e) {

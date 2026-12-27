@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Privacy policy - PassPal" };
 
-const CONTACT = "musazerubbabel@gmail.com";
+const CONTACT = "hello@passpal.ng";
 const UPDATED = "25 December 2026";
 
 // Plain-language privacy policy (needed for Google sign-in, and for students).

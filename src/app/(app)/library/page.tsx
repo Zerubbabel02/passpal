@@ -34,7 +34,7 @@ const KINDS = ["past_question", "handout", "notes"] as const;
 const PLURAL: Record<string, [string, string]> = { past_question: ["past question", "past questions"], handout: ["handout", "handouts"], notes: ["note", "notes"] };
 const TABNAME: Record<string, string> = { past_question: "Past questions", handout: "Handouts", notes: "Notes" };
 // Text colour for each kind (TYPE's colour is for the icon tile).
-const INK: Record<string, string> = { past_question: "var(--sky-d)", handout: "var(--grape-d)", notes: "var(--gold-d)" };
+const INK: Record<string, string> = { past_question: "var(--sky-d)", handout: "var(--grape-d)", notes: "var(--gold-t)" };
 const WEEK = 7 * 864e5;
 const here = () => (typeof location === "undefined" ? "/library" : location.pathname + location.search);
 const itemHref = (id: string, k: "h" | "p") => `/library/item/${id}?k=${k}&from=${encodeURIComponent(here())}`;

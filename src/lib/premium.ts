@@ -74,4 +74,7 @@ export const premiumTime = (iso: string) =>
   new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "Africa/Lagos" });
 
 // One-time messages inside the app (components/PremiumPopup.tsx).
-export type PremiumNotice = { key: string; kind: "receipt" | "ending" | "grace" | "ended"; until: string; pass?: string; kobo?: number };
+export type PremiumNotice = { key: string; kind: "receipt" | "ending" | "grace" | "ended" | "refunded"; until: string; pass?: string; kobo?: number; got?: number | null };
+// What to tell a student whose money is going back. `got` is only known when the amount was wrong.
+export const backText = (price?: number, got?: number | null) => (got != null && price && got !== price ? `${naira(got)} arrived for a ${naira(price)} pass. It has to be the exact price, so we're` : "We're")
+  + " sending all of it back to the way you paid. It usually takes 3 to 10 working days, depending on your bank. Premium isn't on.";

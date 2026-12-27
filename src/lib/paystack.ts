@@ -9,20 +9,23 @@ import { receiptNo, type Receipt } from "@/lib/receiptImage";
 import { receiptEmail } from "@/lib/receiptEmail";
 import { receiptPng } from "@/lib/receiptPng";
 import { firstName } from "@/lib/me";
+import { mustBounce } from "@/lib/payRules";
+import { bounce } from "@/lib/refunds";
+import { raiseAlert } from "@/lib/alerts";
 
 // Server only: talks to Paystack with the secret key. Card details never touch PassPal: the student pays on
 // Paystack's own page. Never log keys, whole Paystack answers or card details: references and short reasons only.
 // The test script (scripts/test-paystack.mjs) points PAYSTACK_API_URL at a pretend Paystack; a real build ignores it.
 const API = (process.env.NODE_ENV !== "production" && process.env.PAYSTACK_API_URL) || "https://api.paystack.co";
 
-async function call<T>(path: string, body?: object): Promise<{ ok: boolean; data?: T }> {
+async function call<T>(path: string, body?: object): Promise<{ ok: boolean; data?: T; message?: string }> {
   const res = await fetch(API + path, {
     method: body ? "POST" : "GET", cache: "no-store", signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Bearer ${paystackKey()}`, "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
   const j = await res?.json().catch(() => null);
-  return { ok: !!res?.ok && j?.status === true, data: j?.data as T };
+  return { ok: !!res?.ok && j?.status === true, data: j?.data as T, message: typeof j?.message === "string" ? j.message : undefined };
 }
 
 export const initialize = (b: { email: string; amount: number; reference: string; callback_url: string; metadata: object }) =>
@@ -30,6 +33,9 @@ export const initialize = (b: { email: string; amount: number; reference: string
 
 type Verified = { status: string; reference: string; domain: string; amount: number; currency: string; channel: string | null; paid_at: string | null };
 const verify = (reference: string) => call<Verified>(`/transaction/verify/${encodeURIComponent(reference)}`);
+
+// Sends a whole payment back. With no amount, Paystack returns everything that was paid.
+export const sendRefund = (reference: string) => call<{ id?: number; status?: string }>("/refund", { transaction: reference });
 
 // Is this webhook really from Paystack? (paystack.com/docs/v2/raw/developer-tools/integration/webhooks.md)
 // - Paystack-Signature: t=<seconds>,v1=<key id>:<signature>, signed with the webhook secret (whsec_...). There are two
@@ -61,20 +67,22 @@ export function signatureOk(raw: Buffer, headers: Headers, now = Math.floor(Date
 }
 
 // unfinished = the student left Paystack's page without paying (a late transfer can still turn it into paid).
-export type Settled = { status: "paid" | "pending" | "unfinished" | "failed" | "review" | "unknown"; until?: string | null; receipt?: () => Promise<void> };
+// refunded = the amount wasn't exact, so it's on its way back (got and price are in kobo, for the message).
+export type Settled = { status: "paid" | "pending" | "unfinished" | "failed" | "review" | "refunded" | "unknown"; got?: number | null; price?: number; until?: string | null; receipt?: () => Promise<void> };
 
 // The one place that turns a payment into Premium: the return page, the webhook and the 5-minute job all call it.
-// It asks Paystack itself, then grant_pass (033) checks mode, currency and amount and adds the days once. Only the
+// It asks Paystack itself, then grant_pass (033) checks mode, currency and amount and adds the days once. Money that isn't
+// exactly the price goes straight back (lib/refunds.ts) and gives no Premium. Only the
 // call that added them gets a `receipt` to send, after it has answered.
 // Throws when Paystack or our database couldn't be reached, so the webhook can ask Paystack to try again.
 export async function settle(reference: string): Promise<Settled> {
   const db = adminClient();
   if (!db) throw new Error("no server key");
-  const { data: p, error } = await db.from("payments").select("user_id,pass,amount,mode,status,premium_until").eq("reference", reference).maybeSingle();
+  const { data: p, error } = await db.from("payments").select("id,user_id,reference,pass,amount,currency,mode,status,premium_until").eq("reference", reference).maybeSingle();
   if (error) throw new Error(`reading the payment: ${error.message}`);
   if (!p) return { status: "unknown" };
   if (p.status === "paid") return { status: "paid", until: p.premium_until };
-  if (p.status === "review") return { status: "review" };
+  if (p.status === "review" || p.status === "refunded") { const back = await sentBack(p); if (back) return back; }
   if (p.mode !== payMode()) { console.error("payment ignored, it belongs to the other Paystack mode:", reference); return { status: "unknown" }; }
 
   const { ok, data: v } = await verify(reference);
@@ -88,9 +96,23 @@ export async function settle(reference: string): Promise<Settled> {
   const { data: g, error: ge } = await db.rpc("grant_pass", { p_reference: reference, p_mode: v.domain ?? null, p_amount: v.amount ?? null,
     p_currency: v.currency ?? null, p_channel: v.channel ?? null, p_paid_at: v.paid_at ?? null }).single<{ result: string; new_until: string | null }>();
   if (ge || !g) throw new Error(`giving the pass: ${ge?.message ?? "no answer"}`);
-  if (g.result === "review") { console.error("PAYMENT NEEDS REVIEW, no Premium given:", reference); return { status: "review" }; }
+  if (g.result === "refunded") return (await sentBack({ ...p, status: "refunded" }))!;
+  if (g.result === "review") {
+    console.error("PAYMENT DOESN'T MATCH, no Premium given:", reference);
+    const why = mustBounce(p, v), got = { amount: v.amount ?? null, currency: v.currency ?? null };
+    if (why && why !== "mode" && await bounce(db, p, got, why)) return { status: "refunded", got: got.amount, price: p.amount };
+    if (!why || why === "mode") await raiseAlert(db, { key: `pay:${p.id}`, kind: "payment", title: "A payment needs a check", body: why ? "A test payment and a live one got mixed up. No Premium was given." : `${naira(p.amount)} arrived for an account that was deleted. No Premium was given.`, payment_id: p.id });
+    return { status: "review" };
+  }
   return { status: "paid", until: g.new_until,
     receipt: g.result === "granted" ? () => sendReceipt(p.user_id, p.pass, p.amount, g.new_until!, reference, v.channel, v.paid_at) : undefined };
+}
+
+// Asked again about a payment that didn't match: is it already going back? If not, settle carries on and starts it
+// (an earlier try may have stopped half way).
+async function sentBack(p: { id: string; status: string; amount: number }): Promise<Settled | null> {
+  const { data } = await adminClient()!.from("payments").select("refund_status,got_amount").eq("id", p.id).maybeSingle();
+  return p.status === "refunded" || data?.refund_status ? { status: "refunded", got: data?.got_amount ?? null, price: p.amount } : null;
 }
 
 // The receipt: a phone notification, and an email when PassPal's email is on. The app also shows it once

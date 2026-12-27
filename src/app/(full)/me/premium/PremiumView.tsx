@@ -5,11 +5,11 @@ import { PageHead } from "@/components/Sheet";
 import { Icon } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
 import ReceiptSheet from "@/components/ReceiptSheet";
-import { PASSES, PASS_IDS, PLAN_LINES, canBuy, graceEnds, isPassId, naira, paidWith, premiumDate, premiumTime, renewFrom, type PassId } from "@/lib/premium";
+import { PASSES, PASS_IDS, PLAN_LINES, canBuy, graceEnds, isPassId, naira, paidWith, premiumDate, premiumTime, backText, renewFrom, type PassId } from "@/lib/premium";
 
 export type Paid = { reference: string; pass: string; amount: number; channel: string | null; paid_at: string; premium_until: string | null };
 
-type Check = "checking" | "paid" | "pending" | "unfinished" | "failed" | "review" | "error";
+type Check = "checking" | "paid" | "pending" | "unfinished" | "failed" | "review" | "refunded" | "error";
 const SAY: Record<Check, [string, string]> = {
   checking: ["Checking your payment", "This takes a few seconds. Please stay on this page."],
   paid: ["Payment received", ""],
@@ -17,6 +17,7 @@ const SAY: Record<Check, [string, string]> = {
   unfinished: ["You didn't finish paying", "Premium isn't on. If you did send a transfer, give it a few minutes and check again."],
   failed: ["That payment didn't go through", "Premium isn't on. You can try again below."],
   review: ["We need to look at this payment", "What Paystack received doesn't match the pass, so Premium isn't on yet. Email hello@passpal.ng and we'll sort it out."],
+  refunded: ["Your money is on its way back", ""],
   error: ["We couldn't check that payment", ""],
 };
 
@@ -60,6 +61,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
         router.refresh();
         return;
       }
+      if (r?.status === "refunded") { setWhy(backText(r.price, r.got)); history.replaceState(null, "", "/me/premium"); }
       last = r?.status ?? "pending";
       if (last !== "pending") break;
     }
@@ -96,7 +98,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
 
       {state && (
         <div className="card flex items-center gap-3" role="status" style={{ padding: 14, marginBottom: 16, borderColor: good ? "var(--p)" : bad ? "var(--tail)" : "var(--gold)" }}>
-          <Icon name={good ? "check" : bad ? "close" : "clock"} size={24} sw={3} style={{ color: good ? "var(--p)" : bad ? "var(--tail)" : "var(--gold-d)", flex: "none" }} />
+          <Icon name={good ? "check" : bad ? "close" : "clock"} size={24} sw={3} style={{ color: good ? "var(--p)" : bad ? "var(--tail)" : "var(--gold-t)", flex: "none" }} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <p className="h3">{SAY[state][0]}</p>
             <p className="sm mu b8">{good ? `Premium until ${until ? premiumDate(until) : "your new end date"}.` : why || SAY[state][1]}</p>
@@ -155,7 +157,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
               {err && <p className="sm b8" role="alert" style={{ color: "var(--tail)", marginBottom: 8 }}>{err}</p>}
               <button className="btn" onClick={pay} disabled={busy || state === "checking"}>{busy ? "Opening Paystack..." : <><Icon name="lock" size={18} sw={2.8} />Pay {naira(PASSES[pick].kobo)}</>}</button>
               <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5, textAlign: "center" }}>
-                Card, bank transfer or USSD on Paystack&apos;s secure page. You pay once and nothing renews by itself. <a href="/refunds" style={{ color: "var(--p)" }}>Refund policy</a>
+                Card, bank transfer or USSD on Paystack&apos;s secure page. Send the exact amount: anything else goes back to you and Premium stays off. You pay once and nothing renews by itself. <a href="/refunds" style={{ color: "var(--p)" }}>Refund policy</a>
               </p>
             </section>
           ) : until && (

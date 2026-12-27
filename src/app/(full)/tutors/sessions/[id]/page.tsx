@@ -243,7 +243,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
                     asked && b.mode !== f.mode && `Changed to ${modeText(f.mode).toLowerCase()}: ${asTutor ? "they" : "you"} asked for ${modeText(b.mode).toLowerCase()}`,
                     f.amount < usual && `Discount: the usual price is ${priceText(usual)}`,
                   ].filter(Boolean) as string[];
-                  return notes.map((t) => <p key={t} className="xs b8" style={{ marginTop: 2, color: t.startsWith("Discount") ? "var(--p)" : "var(--gold-d)" }}>{t}</p>);
+                  return notes.map((t) => <p key={t} className="xs b8" style={{ marginTop: 2, color: t.startsWith("Discount") ? "var(--p)" : "var(--gold-t)" }}>{t}</p>);
                 })()}
                 {!!f.amount && <p className="xs mu b7" style={{ marginTop: 2 }}>Payment coming soon.</p>}
                 {!asTutor && f.status === "open" && open && (

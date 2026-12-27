@@ -15,7 +15,7 @@ export default function Refunds() {
     <main className="pgf" style={{ paddingBottom: 60 }}>
       <Link href="/" className="sm b9" style={{ color: "var(--p)" }}>← PassPal</Link>
       <h1 className="h1" style={{ marginTop: 14 }}>Refund policy</h1>
-      <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated 25 December 2026</p>
+      <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated 28 December 2026</p>
       <div className="card" style={{ padding: 16, marginTop: 14 }}>
         <p className="h3">The short version</p>
         <P>If something went wrong with your payment, we give your money back. If you bought a pass by mistake, email us within 24 hours and don&apos;t use it. We&apos;ll check, and refund it if nothing was used.</P>
@@ -25,7 +25,7 @@ export default function Refunds() {
       <L>
         <li>You were charged twice for the same pass. We refund the extra payment.</li>
         <li>You paid, but Premium never switched on.</li>
-        <li>You were charged more than the price of your pass. We refund the extra amount.</li>
+        <li>You paid more or less than the price of your pass, for example by typing the wrong amount in a transfer. All of it goes back to you by itself, and Premium stays off. You can then pay again with the exact amount.</li>
       </L>
 
       <H>Bought by mistake?</H>

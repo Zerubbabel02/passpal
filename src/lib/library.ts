@@ -27,4 +27,4 @@ export function recentSessions(n = 6, d = new Date()) {
 export const VERIFIED: Record<string, string> = { rep: "Verified by class rep", assistant: "Verified by class rep", admin: "Added by PassPal" };
 
 // Support email for lecturers and authors who want something taken down (the owner's, for now).
-export const SUPPORT_EMAIL = "musazerubbabel@gmail.com";
+export const SUPPORT_EMAIL = "hello@passpal.ng";

@@ -9,7 +9,7 @@ import WelcomeSlides from "@/components/WelcomeSlides";
 // real screens (only the owner's and test accounts, never other students), and the way in. The two buttons sit in
 // the first screen on phones, so students coming from an invite link lose nothing.
 const FILM_ID = "1WH2v14c3eiBZ0h3uJePeyZ8hpge-XNG2";
-const CONTACT = "musazerubbabel@gmail.com";
+const CONTACT = "hello@passpal.ng";
 
 const ROWS = [
   {

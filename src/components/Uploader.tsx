@@ -49,7 +49,7 @@ export default function Uploader({ value, onChange }: { value: Picked | null; on
           <span style={{ flex: 1, minWidth: 0 }}>
             <span className="sm b8 fx" style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{value.name}</span>
             <span className="xs mu b7">{[label, value.blob ? mb(value.blob.size) : "", value.pages ? `${value.pages} page${value.pages === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ")}</span>
-            <span className="xs b8" style={{ display: "block", marginTop: 2, color: words ? "var(--p)" : "var(--gold-d)" }}>
+            <span className="xs b8" style={{ display: "block", marginTop: 2, color: words ? "var(--p)" : "var(--gold-t)" }}>
               {words ? `Text found: ${words.toLocaleString()} words` : "No text found yet. Add notes below so Kiki can quiz you."}
             </span>
             {value.note && <span className="xs mu b7" style={{ display: "block", marginTop: 2 }}>{value.note}</span>}
