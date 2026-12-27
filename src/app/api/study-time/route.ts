@@ -9,7 +9,7 @@ const READING_KEEPS_STREAK = 600; // 10 minutes
 // Time older than two days is dropped, because the app can't place it on the right day any more.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const { entries } = await request.json().catch(() => ({ entries: null }));
   if (!Array.isArray(entries)) return fail("No study time received.");
 

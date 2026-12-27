@@ -7,7 +7,7 @@ import { firstName } from "@/lib/me";
 // Share a whole handout set with some of your buddies: every part is shared, they see one card and get one notification.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Sharing isn't switched on yet.", 503);
   const b = await request.json().catch(() => ({}));
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     const fresh = ok.filter((u) => !(already ?? []).some((a) => a.to_user === u));
     const { data: me } = await supabase.from("profiles").select("display_name,full_name,email").eq("id", user.id).maybeSingle();
     if (fresh.length) await pushTo(fresh, {
-      kind: "share", title: `${firstName(me ?? { display_name: null, full_name: null, email: null })} shared something with you`,
+      kind: "share", title: `${firstName(me ?? { display_name: null, full_name: null })} shared something with you`,
       body: set.title, url: `/library/set/${setId}`, tag: `share-${setId}`,
     }).catch(() => 0);
   }

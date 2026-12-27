@@ -17,7 +17,7 @@ const Marked = z.object({
 // Marks a typed (or photographed, already transcribed) answer strictly against the marking guide.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 

@@ -21,7 +21,7 @@ const LOOK = "For each picture, write down everything a student needs from it, s
 //  - a form with one PDF or photo (older app versions): Kiki transcribes it.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
   if (!(await withinLimit(user.id, "read"))) return fail(OVER_LIMIT, 429);

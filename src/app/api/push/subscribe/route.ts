@@ -7,8 +7,8 @@ import { isPushAddress } from "@/lib/push";
 // The same browser always belongs to whoever is signed in on it now, so a shared phone never
 // gets the previous student's notifications.
 export async function POST(request: Request) {
-  const { user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Notifications aren't set up on the server yet.", 503);
   const { subscription, remove, removeAll } = await request.json().catch(() => ({}));

@@ -10,27 +10,29 @@
 @font-face { font-family: Nunito; font-style: normal; font-weight: 600 900; font-display: swap; src: url(/fonts/nunito-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: Nunito; font-style: normal; font-weight: 600 900; font-display: swap; src: url(/fonts/nunito-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
-/* ---------- Design tokens (blueprint p.4-5) ---------- */
+/* ---------- Design tokens (blueprint p.4-5) ----------
+   Text and button colours all reach 4.5 to 1 against what's behind them (checked by npm test), so they can be read in the sun.
+   --gold-t is gold for words; --pt-ink is words on the light accent tint (--pt). */
 :root {
-  --bg: #F2F5F8; --card: #fff; --cb: #DCE3EA; --text: #1B2733; --muted: #5E6D7C; --faint: #9AA8B6; --track: #E3E9EF;
-  --gold: #FFC83D; --gold-d: #D7A015; --tail: #F2553D; --tail-d: #C63F2B; --sky: #2085F0; --sky-d: #1468C4;
-  --grape: #8B6CF5; --grape-d: #6A4ED6; --ok: #13AE5C;
+  --bg: #F2F5F8; --card: #fff; --cb: #DCE3EA; --text: #1B2733; --muted: #586674; --faint: #637180; --track: #E3E9EF;
+  --gold: #FFC83D; --gold-d: #D7A015; --gold-t: #7A5A08; --tail: #C34431; --tail-d: #AA3625; --sky: #1B70CA; --sky-d: #125EB1;
+  --grape: #765CD0; --grape-d: #6248C6; --ok: #0E8044;
   --onp: #fff; --onc: #fff; --tabi: #B7C2CD; --tabi2: #D3DBE3; --ink-on-gold: #5A3E00;
-  --p: #0F9E54; --pd: #0A7A40;
+  --p: #0C8044; --pd: #096D39; --pt-ink: var(--pd);
   --pt: color-mix(in srgb, var(--p) 14%, var(--card));
   color-scheme: light;
 }
-html[data-accent=ocean] { --p: #1E8EF0; --pd: #1369C0; }
-html[data-accent=sunset] { --p: #D4600A; --pd: #A84A05; }
-html[data-accent=grape] { --p: #8B5CF6; --pd: #6A3FD6; }
-html[data-accent=rose] { --p: #EC4880; --pd: #C02A60; }
+html[data-accent=ocean] { --p: #1872C1; --pd: #115FAE; }
+html[data-accent=sunset] { --p: #B55209; --pd: #9B4405; }
+html[data-accent=grape] { --p: #7E53DF; --pd: #693FD5; }
+html[data-accent=rose] { --p: #C43C6A; --pd: #B02658; }
 
 html[data-theme=dark] {
-  --bg: #0D151B; --card: #16232C; --cb: #2A3D4B; --text: #EDF3F6; --muted: #9BADB9; --faint: #5F7383; --track: #22333F;
-  --gold: #FFD25A; --gold-d: #C99A1E; --tail: #FF6A52; --tail-d: #D04A36; --sky: #4DAEFF; --sky-d: #2A86D6;
+  --bg: #0D151B; --card: #16232C; --cb: #2A3D4B; --text: #EDF3F6; --muted: #9BADB9; --faint: #8497A5; --track: #22333F;
+  --gold: #FFD25A; --gold-d: #C99A1E; --gold-t: #FFD25A; --tail: #FF6A52; --tail-d: #D04A36; --sky: #4DAEFF; --sky-d: #2A86D6;
   --grape: #A58BFF; --grape-d: #7E62E0; --ok: #2FD47A;
   --onp: #07202A; --onc: #07202A; --tabi: #4A5D6D; --tabi2: #34495A; --ink-on-gold: #3A2A00;
-  --p: #2FD47A; --pd: #1A9F57;
+  --p: #2FD47A; --pd: #1A9F57; --pt-ink: var(--p);
   color-scheme: dark;
 }
 html[data-theme=dark][data-accent=ocean] { --p: #4DAEFF; --pd: #2A86D6; }
@@ -94,6 +96,9 @@ a { color: inherit; text-decoration: none; }
 .h3 { font-family: Fredoka; font-weight: 600; font-size: 17px; line-height: 1.15; margin: 0; }
 .mu { color: var(--muted); } .fa { color: var(--faint); } .fx { color: var(--text); }
 .xs { font-size: 12px; } .sm { font-size: 13px; }
+/* Small words and icons you can tap: the finger gets at least 44 by 44, and nothing around them moves. */
+.tap { position: relative; }
+.tap::after { content: ""; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: max(100%, 44px); height: max(100%, 44px); }
 .b7 { font-weight: 700; } .b8 { font-weight: 800; } .b9 { font-weight: 900; }
 p { margin: 0; }
 
@@ -122,13 +127,13 @@ button.card:active, a.card:active { transform: translateY(2px); }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 15px; border-radius: 99px; border: 2px solid var(--cb);
   background: var(--card); font-weight: 800; font-size: 13.5px; color: var(--muted); white-space: nowrap; cursor: pointer; font-family: Nunito; flex: none; }
-.chip.on { border-color: var(--p); background: var(--pt); color: var(--p); }
+.chip.on { border-color: var(--p); background: var(--pt); color: var(--pt-ink); }
 
 .tag { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11.5px; font-weight: 800;
   background: var(--track); color: var(--muted); white-space: nowrap; }
-.tag.g { background: var(--pt); color: var(--p); }
+.tag.g { background: var(--pt); color: var(--pt-ink); }
 .tag.s { background: color-mix(in srgb, var(--sky) 16%, var(--card)); color: var(--sky-d); }
-.tag.y { background: color-mix(in srgb, var(--gold) 26%, var(--card)); color: var(--gold-d); }
+.tag.y { background: color-mix(in srgb, var(--gold) 26%, var(--card)); color: var(--gold-t); }
 .tag.v { background: color-mix(in srgb, var(--grape) 16%, var(--card)); color: var(--grape-d); }
 .tag.r { background: color-mix(in srgb, var(--tail) 16%, var(--card)); color: var(--tail-d); }
 html[data-theme=dark] .tag.s { color: var(--sky); } html[data-theme=dark] .tag.y { color: var(--gold); }
@@ -430,10 +435,11 @@ html[data-theme=dark] .lb-v { color: #4DAEFF; }
 .wl-brand { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 0 2px; font-family: Fredoka; font-weight: 700; font-size: 22px; }
 .wl-car { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .wl-bars { display: flex; gap: 6px; padding: 6px var(--padx) 0; }
-.wl-bars button { flex: 1; height: 18px; display: flex; align-items: center; }
+/* The lines stay thin; the finger gets 44px, in the empty space around them. */
+.wl-bars button { flex: 1; height: 44px; margin: -13px 0; display: flex; align-items: center; }
 .wl-bars span { display: block; width: 100%; height: 5px; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--text) 14%, transparent); }
 .wl-bars i { display: block; height: 100%; border-radius: 5px; background: var(--p); transform: scaleX(0); transform-origin: left; }
-.wl-bars .wl-stop { flex: none; width: 22px; height: 18px; justify-content: center; color: var(--muted); border-radius: 6px; }
+.wl-bars .wl-stop { flex: none; width: 44px; height: 44px; margin: -13px -11px; justify-content: center; color: var(--muted); border-radius: 6px; }
 .wl-bars button:focus-visible { outline: 3px solid var(--p); outline-offset: 2px; border-radius: 6px; }
 .wl-track { flex: 1; min-height: 0; position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; outline: none; cursor: pointer; }
 .wl-track:focus-visible { outline: 3px solid var(--p); outline-offset: -3px; border-radius: 22px; }
@@ -748,13 +754,18 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
 /* ---------- Home (the Campfire design) ----------
    A dark panel with two sheets of glass over it: one behind the greeting and XP, running off the top and both
    sides of the phone, and one holding This week. On tablets and computers the panel is a rounded banner. */
-.hm { padding-bottom: 120px; --glass: linear-gradient(112deg, rgba(255,255,255,.17), rgba(255,255,255,.07) 46%, rgba(255,255,255,.12)); --glass-edge: rgba(255,255,255,.24); }
+.hm { padding-bottom: 120px; --hh: calc(env(safe-area-inset-top, 0px) + 69px); --deep: color-mix(in srgb, var(--pd) 38%, #03140C); --glass: linear-gradient(112deg, rgba(255,255,255,.17), rgba(255,255,255,.07) 46%, rgba(255,255,255,.12)); --glass-edge: rgba(255,255,255,.24); }
 .hm-camp { --cx: 20px; position: relative; color: #fff; padding: 0 var(--cx) 34px; border-radius: 0 0 30px 30px;
-  background: linear-gradient(166deg, color-mix(in srgb, var(--pd) 38%, #03140C), color-mix(in srgb, var(--pd) 74%, #03140C)); }
-.hm-hd { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  /* The panel starts behind the fixed greeting bar. */
+  margin-top: calc(-1 * var(--hh)); padding-top: var(--hh);
+  background: linear-gradient(166deg, var(--deep), color-mix(in srgb, var(--pd) 74%, #03140C)); }
+/* The greeting bar stays at the top on phones, and the page slides under it. Its dark glass is thin enough to see what's
+   passing, and dark enough to read the white words even over a white card (5 to 1). Over the panel it looks as it always did. */
+.hm-hd { position: sticky; top: 0; z-index: 20; height: var(--hh); display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #fff;
   /* 2 px past the screen, so the bright edge never shows as a line down the sides. */
-  margin-inline: calc(-1 * var(--cx) - 2px); padding: calc(env(safe-area-inset-top, 0px) + 11px) calc(var(--cx) + 2px) 10px;
-  border: solid var(--glass-edge); border-width: 0 1.5px 1.5px; border-radius: 0 0 26px 26px; background: var(--glass);
+  margin-inline: -2px; padding: calc(env(safe-area-inset-top, 0px) + 11px) 22px 10px;
+  border: solid var(--glass-edge); border-width: 0 1.5px 1.5px; border-radius: 0 0 26px 26px;
+  background: var(--glass), color-mix(in srgb, var(--deep) 74%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   box-shadow: 0 10px 22px -6px rgba(0,0,0,.42), 0 2px 5px rgba(0,0,0,.16), inset 0 -7px 12px -9px rgba(255,255,255,.3); }
 .hm-who { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .hm-xp { flex: none; gap: 5px; padding: 0 12px; background: rgba(255,255,255,.12); border-color: var(--glass-edge); color: #fff; }
@@ -795,6 +806,22 @@ html[data-motion=reduce] .hm-em { display: none; }
 .hm-body { display: grid; gap: 9px; padding: 0 var(--padx); }
 .hm-body > * { min-width: 0; }
 .hm-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: -24px; position: relative; z-index: 2; }
+/* First steps, for new students. */
+.hm-fs-p { padding: 19px 4px 12px; }
+.hm-fs { display: grid; gap: 9px; margin-top: -24px; position: relative; z-index: 2; }
+.hm-fs-i { display: flex; align-items: center; gap: 11px; padding: 11px 12px; min-height: 66px; }
+.hm-fs-i .h3, .hm-fs-i .xs { display: block; }
+.hm-fs-i .h3 { font-size: 16px; }
+.hm-fs-i .xs { margin-top: 2px; }
+.hm-fs-i.ok { border-color: color-mix(in srgb, var(--p) 45%, var(--cb)); background: color-mix(in srgb, var(--p) 9%, var(--card)); }
+.hm-fs-i.go { border-color: var(--gold); }
+.hm-fs-i .btn { width: auto; min-width: 82px; flex: none; }
+.hm-fs-c { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 9px; border: 2px solid var(--tabi); color: var(--onp); }
+.ok > .hm-fs-c { background: var(--p); border-color: var(--p); }
+.hm-fs-skip { justify-self: center; min-width: 88px; height: 44px; font-size: 13px; font-weight: 700; color: var(--faint); }
+.hm-fs-end { margin-top: -24px; position: relative; z-index: 2; padding: 18px 18px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.hm-fs-end .btn { margin-top: 8px; }
+.hm-fs + .hm-two { margin-top: 0; } .hm-fs-end + .hm-two { margin-top: 5px; }
 .hm-two > * { min-width: 0; }
 .hm-bx { position: relative; padding: 9px 11px 10px; }
 .hm-bx-t { display: flex; align-items: center; gap: 8px; min-height: 36px; }
@@ -852,10 +879,11 @@ html[data-motion=reduce] .hm-em { display: none; }
 @media (min-width: 768px) {
   .hm { max-width: var(--pgw, 1080px); margin: 0 auto; padding: 28px var(--padx) 56px; }
   .hm-camp { border-radius: 28px; padding-bottom: 24px; }
-  .hm-hd { margin-inline: calc(-1 * var(--cx)); padding: 11px var(--cx) 10px; border-radius: 28px 28px 26px 26px; border-width: 0 0 1.5px; }
+  .hm-hd { position: relative; z-index: 3; margin-inline: 0; padding: 11px 20px 10px; background: var(--glass); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 28px 28px 26px 26px; border-width: 0 0 1.5px; }
   .hm-body { padding: 0; gap: 14px; }
   /* The panel is a rounded banner here, so the two boxes sit under it instead of tucking into its edge. */
   .hm-two { gap: 14px; margin-top: 14px; }
+  .hm-fs, .hm-fs-end { margin-top: 14px; }
   .hm-ns { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding: 0; }
   .hm-nt, .hm-nt:only-child { flex: 1 1 300px; }
   .hm-tiles { gap: 12px; }

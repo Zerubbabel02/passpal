@@ -9,7 +9,7 @@ export type Profile = {
   daily_goal_minutes: number | null; streak_count: number | null; streak_best: number | null; last_practiced_date: string | null;
   xp: number | null; theme: string | null; accent: string | null; kiki_tone: string | null;
   greetings_on: boolean | null; sound_on: boolean | null; reminder_on: boolean | null;
-  show_on_leaderboard: boolean | null; share_online: boolean | null; notify_challenges: boolean | null; notify_buddies: boolean | null;
+  show_on_leaderboard: boolean | null; created_at?: string | null; share_online: boolean | null; notify_challenges: boolean | null; notify_buddies: boolean | null;
 };
 
 // The signed-in student and their profile. Cached so a page and its layout share one lookup per request.
@@ -22,6 +22,7 @@ export const getMe = cache(async () => {
   return { supabase, user, profile };
 });
 
-export function firstName(p: Pick<Profile, "display_name" | "full_name" | "email">) {
-  return p.display_name || (p.full_name || "").trim().split(" ")[0] || (p.email || "").split("@")[0] || "there";
+// Never made from the email address: other students see this name.
+export function firstName(p: Pick<Profile, "display_name" | "full_name">) {
+  return p.display_name || (p.full_name || "").trim().split(" ")[0] || "Student";
 }

@@ -6,7 +6,7 @@ import { applyTheme, applyComfort } from "@/components/ThemeSync";
 import { Icon } from "@/components/Icon";
 import { PageHead } from "@/components/Sheet";
 
-const ACCENTS: [string, string, string][] = [["green", "Kiki Green", "#0F9E54"], ["ocean", "Ocean", "#1E8EF0"], ["sunset", "Sunset", "#D4600A"], ["grape", "Grape", "#8B5CF6"], ["rose", "Rose", "#EC4880"]];
+const ACCENTS: [string, string, string][] = [["green", "Kiki Green", "#0C8044"], ["ocean", "Ocean", "#1872C1"], ["sunset", "Sunset", "#B55209"], ["grape", "Grape", "#7E53DF"], ["rose", "Rose", "#C43C6A"]];
 
 // Appearance (blueprint p.22): Light, Dark or Auto, five accents with a live preview, and comfort options.
 export default function Appearance() {

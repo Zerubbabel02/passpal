@@ -1,7 +1,8 @@
 // Run with: npm test   (no internet, no database: these check the rules only)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { nextStreak, quizXp, overlaps, prevDay } from "../src/lib/rules.ts";
+import { readFileSync } from "node:fs";
+import { contrast, nextStreak, quizXp, overlaps, prevDay } from "../src/lib/rules.ts";
 import { mixOptions } from "../src/lib/quiz.ts";
 import { READ, cut, handoutParts } from "../src/lib/parts.ts";
 import { PASSES, canBuy, renewFrom } from "../src/lib/premium.ts";
@@ -101,4 +102,19 @@ test("payments: Paystack's messages are sorted correctly", () => {
   assert.equal(fromPaystack({ event: "charge.dispute.resolve", data: { id: 5, transaction: { reference: "pp-2" } } }).open, false);
   assert.equal(fromPaystack({ event: "transfer.success", data: {} }), null);
   assert.equal(fromPaystack(null), null);
+});
+
+test("colours: words and buttons can be read in the sun (4.5 to 1), in every accent", () => {
+  const css = readFileSync(new URL("../src/app/globals.css", import.meta.url), "utf8");
+  const read = (block) => Object.fromEntries([...block.matchAll(/--([a-z0-9-]+):\s*(#[0-9A-Fa-f]{3,6})\b/g)].map((m) => [m[1], m[2].length === 4 ? "#" + [...m[2].slice(1)].map((c) => c + c).join("") : m[2]]));
+  const block = (start) => css.slice(css.indexOf(start), css.indexOf("}", css.indexOf(start)));
+  const light = read(block(":root {")), dark = { ...light, ...read(block("html[data-theme=dark] {")) };
+  for (const [name, base, on] of [["light", light, (a) => `html[data-accent=${a}]`], ["dark", dark, (a) => `html[data-theme=dark][data-accent=${a}]`]]) {
+    for (const accent of ["green", "ocean", "sunset", "grape", "rose"]) {
+      const t = accent === "green" ? base : { ...base, ...read(block("\n" + on(accent))) };
+      const pairs = [["text", "card"], ["muted", "card"], ["muted", "bg"], ["muted", "track"], ["faint", "card"], ["faint", "bg"], ["p", "card"], ["p", "bg"], ["tail", "card"], ["gold-t", "card"],
+        ["onp", "p"], ["onc", "tail"], ["onc", "sky"], ["onc", "grape"], ["ink-on-gold", "gold"]];
+      for (const [a, b] of pairs) assert.ok(contrast(t[a], t[b]) >= 4.5, `${name} ${accent}: ${a} on ${b} is ${contrast(t[a], t[b]).toFixed(2)}`);
+    }
+  }
 });

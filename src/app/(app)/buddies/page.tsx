@@ -1,4 +1,5 @@
 "use client";
+import { tellBuddy } from "@/lib/buddies";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient, localUser } from "@/lib/supabase/client";
@@ -137,6 +138,7 @@ export default function Buddies() {
     if (linkWith(id)) return setMsg({ ok: false, text: "You're already connected, or a request is waiting." });
     const { error } = await sb.from("friendships").insert({ requester: me, addressee: id });
     if (error) return setMsg({ ok: false, text: error.message });
+    tellBuddy(id);
     setQ(""); setPick(null); setSug([]);
     setMsg({ ok: true, text: `Request sent to ${label}. They'll see it in Study buddies.` });
     load();
@@ -165,7 +167,7 @@ export default function Buddies() {
     load();
   }
   async function respond(f: F, accept: boolean) {
-    if (accept) await sb.from("friendships").update({ status: "accepted" }).eq("id", f.id);
+    if (accept) { const { error } = await sb.from("friendships").update({ status: "accepted" }).eq("id", f.id); if (!error) tellBuddy(f.requester, true); }
     else await sb.from("friendships").delete().eq("id", f.id);
     load();
   }

@@ -17,7 +17,7 @@ const Essay = z.object({
 // Writes one theory question with a marking guide, from the student's material.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 

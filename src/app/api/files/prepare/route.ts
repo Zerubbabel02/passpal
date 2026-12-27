@@ -7,8 +7,8 @@ import { FILE_TYPES, MAX_FILE, TOO_BIG, isSha256, uploadPath } from "@/lib/fileR
 // Already stored (someone uploaded the same file before)? The student gets it at once, nothing is uploaded.
 // Otherwise they get a one-time link to upload it straight to storage, then call /api/files/commit.
 export async function POST(request: Request) {
-  const { user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Uploads aren't switched on yet.", 503);
   const b = await request.json().catch(() => ({}));

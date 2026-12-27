@@ -12,7 +12,7 @@ const EVERY_MINUTES = 60;            // and each buddy hears about you at most o
 // their phones. Only buddies who want these, and never late at night.
 export async function POST() {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return NextResponse.json({ ok: true, sent: 0 });
 

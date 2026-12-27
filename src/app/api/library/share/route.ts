@@ -9,7 +9,7 @@ import { firstName } from "@/lib/me";
 // (their own copy, or someone else shared it): then it just joins the same card in their library, without a ping.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Sharing isn't switched on yet.", 503);
   const b = await request.json().catch(() => ({}));
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const ping = fresh.filter((id) => !haveIt.has(id));
     const { data: me } = await supabase.from("profiles").select("display_name,full_name,email").eq("id", user.id).maybeSingle();
     if (ping.length) await pushTo(ping, {
-      kind: "share", title: `${firstName(me ?? { display_name: null, full_name: null, email: null })} shared something with you`,
+      kind: "share", title: `${firstName(me ?? { display_name: null, full_name: null })} shared something with you`,
       body: h.title, url: `/library/item/${h.id}?k=h`, tag: `share-${h.id}`,
     }).catch(() => 0);
   }

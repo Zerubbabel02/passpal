@@ -73,7 +73,7 @@ function answerOf(msg: Anthropic.Message) {
 // recent events, results and stats it looks things up on the web (WEB_TOOLS).
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 

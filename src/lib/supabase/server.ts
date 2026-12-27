@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { applyRemember, rememberFrom, REMEMBER_COOKIE } from "@/lib/remember";
+import { readClaims } from "@/lib/supabase/claims";
 
 // Supabase client for server pages and API routes. It acts as the signed-in student, so RLS applies.
 export async function createClient() {
@@ -17,9 +18,11 @@ export async function createClient() {
   });
 }
 
-// Checks the session token (locally when the project uses signing keys) and returns the user id and email.
+// Checks the session token (locally when the project uses signing keys) and returns the user id and email, or null when
+// nobody is signed in. If the sign-in service can't be reached it throws, so a page shows "weak connection" with a
+// Try again button instead of sending a signed-in student to the login screen.
 export async function currentUser(supabase: Awaited<ReturnType<typeof createClient>>) {
-  const { data } = await supabase.auth.getClaims();
-  const c = data?.claims;
-  return c?.sub ? { id: c.sub as string, email: (c.email as string | undefined) ?? "" } : null;
+  const c = await readClaims(supabase);
+  if (c.unreachable) throw new Error("The sign-in service can't be reached.");
+  return c.id ? { id: c.id, email: c.email } : null;
 }

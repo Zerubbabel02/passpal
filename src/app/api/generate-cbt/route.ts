@@ -14,7 +14,7 @@ export const maxDuration = 120;
 // sheet first, searching the web for current affairs), then saves it.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 

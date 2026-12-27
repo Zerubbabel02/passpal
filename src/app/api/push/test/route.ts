@@ -4,8 +4,8 @@ import { pushTo } from "@/lib/push";
 
 // "Send me a test notification" in Settings: proves this phone can receive them.
 export async function POST() {
-  const { user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const sent = await pushTo([user.id], {
     kind: "test", title: "Kiki here! 🦜", body: "Notifications work. I'll tell you about challenges, buddies and your streak.",
     url: "/me/settings/notifications", tag: "test",

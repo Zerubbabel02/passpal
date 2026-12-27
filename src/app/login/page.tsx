@@ -19,6 +19,7 @@ export default function Login() {
   const [msg, setMsg] = useState("");
   const [keep, setKeep] = useState(true);
   const [methods, setMethods] = useState({ google: false, passkeys: false });
+  const [asked, setAsked] = useState(false); // whether we know yet which buttons to show
   const [pkHere, setPkHere] = useState(false);
   const [isNew, setIsNew] = useState(false);
   const [last, setLast] = useState<LastStudent | null>(null);
@@ -61,7 +62,7 @@ export default function Login() {
     const here = passkeysHere();
     setPkHere(here);
     signInMethods().then(async (m) => {
-      setMethods(m);
+      setMethods(m); setAsked(true);
       if (!m.passkeys || !here || !PublicKeyCredential.isConditionalMediationAvailable) return;
       autofillOk.current = await PublicKeyCredential.isConditionalMediationAvailable().catch(() => false);
       startConditional().catch(() => {});
@@ -189,6 +190,8 @@ export default function Login() {
 
       {!sent ? (
         <div className="w-full flex flex-col lg-list">
+          {/* Its place is kept from the start, so the email box doesn't jump down when it appears. */}
+          {!asked && <div className="shim" style={{ height: 54, marginBottom: 5, borderRadius: 18 }} aria-hidden />}
           {methods.google && (
             <button className="btn sec" style={{ color: "var(--text)" }} disabled={busy} onClick={google}>
               <GoogleG />{st === "google" ? "Opening Google..." : "Continue with Google"}
@@ -199,7 +202,7 @@ export default function Login() {
               <Icon name="fingerprint" size={21} style={{ color: "var(--p)" }} />{st === "passkey" ? "Waiting for your passkey..." : "Sign in with a passkey"}
             </button>
           )}
-          {(methods.google || showPasskey) && (
+          {(!asked || methods.google || showPasskey) && (
             <div className="flex items-center gap-3" style={{ margin: "4px 0" }}>
               <div style={{ flex: 1, height: 2, background: "var(--cb)" }} /><span className="xs mu b8">or use your email</span><div style={{ flex: 1, height: 2, background: "var(--cb)" }} />
             </div>

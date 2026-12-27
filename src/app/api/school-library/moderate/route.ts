@@ -6,7 +6,7 @@ import { adminClient } from "@/lib/supabase/admin";
 // once (say a lecturer asked them to take it down). Only admins can restore or remove. Every action is logged.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("The School library isn't switched on yet.", 503);
   const b = await request.json().catch(() => ({}));

@@ -14,7 +14,7 @@ type State = {
 // If this turn decided the winner, the other player gets the result on their phone.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const { id, day, seconds } = await request.json().catch(() => ({}));
   if (typeof id !== "string") return fail("Challenge not found.", 404);
   const before = await supabase.rpc("challenge_get", { p_id: id });

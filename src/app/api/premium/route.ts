@@ -12,8 +12,8 @@ const CLOSED = "Premium isn't open yet.";
 
 // The one-time Premium message to show inside the app, if any.
 export async function GET() {
-  const { user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db || !paymentsOpen(user.id)) return NextResponse.json({ notice: null });
   return NextResponse.json({ notice: await noticeFor(db, user.id) });
@@ -26,7 +26,7 @@ export async function GET() {
 // - seen { key }: they've read the one-time message.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Payments aren't set up yet.", 503);
   const body = await request.json().catch(() => ({}));

@@ -17,8 +17,8 @@ type ImgType = (typeof IMAGES)[number];
 // Reads the courses off a course form. The photo is only passed to Kiki and is never stored, because the form shows
 // a name, a matric number and a passport photo. The student ticks the list before anything saves.
 export async function POST(request: Request) {
-  const { user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 

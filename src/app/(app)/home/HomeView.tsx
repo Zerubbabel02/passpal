@@ -10,14 +10,15 @@ import PasskeyTip from "./PasskeyTip";
 import ChallengeTip from "./ChallengeTip";
 import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
+import FirstSteps, { StepsPanel, stepsDone, type Steps } from "./FirstSteps";
 import { formatMins } from "@/lib/goals";
 import { flushStudy, pendingToday } from "@/lib/studyTime";
 import { createClient, localUser } from "@/lib/supabase/client";
 import { homeSignals, type HomeSignals } from "@/lib/homeSignals";
 
 type Props = {
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; signals: HomeSignals; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
-  days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number; exam: string | null }[];
+  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; steps: Steps | null; signals: HomeSignals; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
+  days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number | null; exam: string | null }[];
 };
 // Changes every Monday, so a dismissed offer can come back next week.
 const weekKey = (d: Date) => ymd(new Date(d.getTime() - ((d.getDay() + 6) % 7) * 86400000));
@@ -51,6 +52,7 @@ export default function HomeView(p: Props) {
   // The right-hand box and the buddies count. Tab links can open a saved copy of this page, so they are asked for again from the phone.
   const [sig, setSig] = useState(p.signals);
   const [check, setCheck] = useState(0);
+  const [steps, setSteps] = useState(p.steps);
   const panel = useRef<HTMLDivElement>(null);
   const notices = useRef<HTMLDivElement>(null);
 
@@ -136,6 +138,17 @@ export default function HomeView(p: Props) {
     return () => io.disconnect();
   }, [today, p.last, p.days]);
 
+  // Skipping or finishing the first steps is remembered on this phone, and in a cookie so the server doesn't draw them again.
+  useEffect(() => {
+    try { if (localStorage.getItem("pp-first") && p.steps) setSteps(null); else setSteps(p.steps); } catch { setSteps(p.steps); }
+  }, [p.steps]);
+  const endSteps = (how: "skip" | "done") => {
+    try { localStorage.setItem("pp-first", how); } catch {}
+    document.cookie = `pp-first=${how}; path=/; max-age=${30 * 86400}; samesite=lax`;
+    setSteps(null);
+    window.scrollTo({ top: 0 });
+  };
+
   const alive = !!today && (p.last === today || p.last === yesterday);
   // Before the phone's date is known, trust the saved streak, so nobody sees "first flame" for a moment.
   const streak = alive || !today ? p.streak : 0;
@@ -143,7 +156,7 @@ export default function HomeView(p: Props) {
   const secs = dayTotal(today) + unsent;
   const mins = Math.floor(secs / 60);
   const pct = Math.min(100, Math.round((mins / Math.max(1, p.goal)) * 100));
-  const done = new Set(p.days.filter((d) => d.seconds > 0).map((d) => d.day));
+  const done = new Set(p.days.map((d) => d.day)); // every saved day counts, also one kept by reading or the study timer, which adds no quiz seconds
   if (p.last) done.add(p.last);
 
   // Monday to Sunday of the current week.
@@ -187,20 +200,22 @@ export default function HomeView(p: Props) {
   return (
     <main className="hm">
       <FireDefs />
+      {/* On phones this stays at the top while everything else slides under its glass. */}
+      <div className="hm-hd">
+        <Link href="/me" className="hm-who">
+          {p.avatar ? <Avatar url={p.avatar} name={p.name} size={46} /> : <KikiFace size={46} ring="#fff" />}
+          <span style={{ minWidth: 0 }}>
+            <span className="xs b8" style={{ display: "block", opacity: 0.85 }}>{steps && stepsDone(steps) < 3 ? "Welcome" : hi}</span>
+            <span className="h2" style={{ display: "block", fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{steps && stepsDone(steps) < 3 ? `Hi ${p.name}` : p.name}</span>
+          </span>
+        </Link>
+        <Link href="/leaderboard" className="pill hm-xp" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt size={21} color="#7CC4FF" />{p.xp.toLocaleString("en-US")}</Link>
+      </div>
       <div className="hm-camp" ref={panel}>
-        <div className="hm-hd">
-          <Link href="/me" className="hm-who">
-            {p.avatar ? <Avatar url={p.avatar} name={p.name} size={46} /> : <KikiFace size={46} ring="#fff" />}
-            <span style={{ minWidth: 0 }}>
-              <span className="xs b8" style={{ display: "block", opacity: 0.85 }}>{hi}</span>
-              <span className="h2" style={{ display: "block", fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
-            </span>
-          </Link>
-          <Link href="/leaderboard" className="pill hm-xp" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt size={21} color="#7CC4FF" />{p.xp.toLocaleString("en-US")}</Link>
-        </div>
+        {steps && stepsDone(steps) < 3 && <StepsPanel steps={steps} />}
 
-        {/* Daily goal and this week: stacked on phones, side by side on wide screens. */}
-        <div className="hm-panes">
+        {/* Daily goal and this week: stacked on phones, side by side on wide screens. They come in once the first quiz is done. */}
+        {(!steps || steps.quiz) && <div className="hm-panes">
           <div className="hm-m">
             <div style={{ minWidth: 0 }}>
               {streak > 0 ? (
@@ -253,10 +268,11 @@ export default function HomeView(p: Props) {
               </p>
             )}
           </div>
-        </div>
+        </div>}
       </div>
 
       <div className="hm-body">
+        {steps && <FirstSteps steps={steps} school={!p.needSchool} course={p.courses[0]?.name ?? null} streak={streak} onSkip={() => endSteps("skip")} onDone={() => endSteps("done")} />}
         <div className="hm-two">
           <Link href="/buddies" className="card hm-bx">
             <span className="hm-bx-t"><span className="ico-t" style={{ background: "var(--grape)", color: "var(--onc)" }}><Icon name="users" size={20} /></span><span className="h3">Study buddies</span></span>
@@ -319,7 +335,7 @@ export default function HomeView(p: Props) {
 
         <div className="flex items-center justify-between">
           <h2 className="h2">Your courses</h2>
-          <Link href="/me/courses" className="sm b9" style={{ color: "var(--p)" }}>See all</Link>
+          <Link href="/me/courses" className="sm b9 tap" style={{ color: "var(--p)" }}>See all</Link>
         </div>
         {p.courses.length === 0 ? (
           <Link href="/me/courses" className="card flat flex items-center gap-3" style={{ padding: 14, borderStyle: "dashed" }}>
@@ -335,9 +351,10 @@ export default function HomeView(p: Props) {
                   <span className="hm-li-m">
                     <span className="h3">{c.name || c.code}</span>
                     <span className="xs mu b7">{c.code}{examIn(c.exam)}</span>
-                    <span className="bar thin" style={{ display: "block", height: 9 }}><i style={{ width: `${c.pct}%`, background: col }} /></span>
+                    <span className="bar thin" style={{ display: "block", height: 9 }}><i style={{ width: `${c.pct ?? 0}%`, background: col }} /></span>
                   </span>
-                  <span className="f hm-li-p">{c.pct}%</span>
+                  {/* No quiz yet means no score, not 0%. */}
+                  <span className={`f hm-li-p${c.pct === null ? " fa" : ""}`} aria-label={c.pct === null ? "No score yet" : `${c.pct}% ready`}>{c.pct === null ? "–" : `${c.pct}%`}</span>
                 </Link>
               );
             })}

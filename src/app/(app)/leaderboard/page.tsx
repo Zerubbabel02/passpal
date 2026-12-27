@@ -1,4 +1,5 @@
 "use client";
+import { tellBuddy } from "@/lib/buddies";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createClient, localUser } from "@/lib/supabase/client";
@@ -70,7 +71,8 @@ export default function Leaderboard() {
   async function addBuddy(r: Row) {
     if (!me) return;
     setSent((s) => new Set(s).add(r.user_id));
-    await sb.from("friendships").insert({ requester: me.id, addressee: r.user_id });
+    const { error } = await sb.from("friendships").insert({ requester: me.id, addressee: r.user_id });
+    if (!error) tellBuddy(r.user_id);
   }
 
   const others = (rows ?? []).filter((r) => r.xp > 0 || r.is_me);

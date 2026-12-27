@@ -117,7 +117,7 @@ export default function Take({ params }: { params: Promise<{ id: string }> }) {
   return (
     <main className="pgf flex flex-col" style={{ paddingBottom: 30 }}>
       <div className="flex items-center gap-3" style={{ height: 44 }}>
-        <Link href="/home" className="fa" aria-label="Close and save progress"><Icon name="close" size={26} sw={3} /></Link>
+        <Link href="/home" className="fa tap" aria-label="Close and save progress"><Icon name="close" size={26} sw={3} /></Link>
         <div className="bar" style={{ flex: 1 }}><i style={{ width: `${((i + (checked ? 1 : 0)) / qs.length) * 100}%` }} /></div>
         <span className="pill" style={{ height: 32, fontSize: 14, padding: "0 10px" }}><Icon name="clock" size={15} sw={2.6} style={{ color: "var(--sky)" }} />{mm}</span>
       </div>

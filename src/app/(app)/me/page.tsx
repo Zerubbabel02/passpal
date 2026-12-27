@@ -32,12 +32,13 @@ export default async function Me() {
     quizzes: done.length, streakBest: p.streak_best ?? 0, bestEssayPct, buddies: buddies.count ?? 0, xp: p.xp ?? 0,
     nightOwl: done.some((a) => { const h = lagosHour(a.completed_at); return h >= 21 || h < 4; }),
   });
-  const name = p.full_name || p.display_name || (p.email || "").split("@")[0] || "Student";
-  const avg = stats.length ? Math.round(stats.reduce((s, c) => s + c.readiness, 0) / stats.length) : 0;
+  const name = p.full_name || p.display_name || "Student";
+  const scored = stats.filter((c) => c.attempts); // a course with no quiz yet has no score, which is not 0%
+  const avg = scored.length ? Math.round(scored.reduce((s, c) => s + c.readiness, 0) / scored.length) : null;
   const tags = [p.level ? levelLabel(p.level) : null, p.department, p.school].filter(Boolean) as string[];
   const tiles: [React.ReactNode, string | number, string][] = [
     [<Flame key="f" size={20} />, liveStreak(p.streak_count, p.last_practiced_date), "Streak"],
-    [<Icon key="t" name="trophy" size={20} style={{ color: "var(--gold-d)" }} />, p.streak_best ?? 0, "Best"],
+    [<Icon key="t" name="trophy" size={20} style={{ color: "var(--gold-t)" }} />, p.streak_best ?? 0, "Best"],
     [<Bolt key="b" size={20} />, (p.xp ?? 0).toLocaleString(), "XP"],
     [<Icon key="q" name="target" size={20} style={{ color: "var(--p)" }} />, done.length, "Quizzes"],
   ];
@@ -77,7 +78,7 @@ export default async function Me() {
         <Badges badges={badges} />
 
         <MeSettings goal={p.daily_goal_minutes} rep={roles[0] ? `${roleName(roles[0])} · ${levelLabel(roles[0].level)}` : ""} email={p.email ?? ""}
-          courses={stats.length ? `${stats.length} · ${avg}% ready` : "Add yours"} buddies={buddies.count ?? 0}
+          courses={stats.length ? `${stats.length}${avg === null ? "" : ` · ${avg}% ready`}` : "Add yours"} buddies={buddies.count ?? 0}
           alerts={[p.notify_challenges, p.notify_buddies, p.reminder_on].filter((x) => x ?? true).length}
           lb={p.show_on_leaderboard ?? true} online={p.share_online ?? true} tone={p.kiki_tone || "chill"}
           greetings={p.greetings_on ?? true} sound={!!p.sound_on} theme={p.theme || "auto"} accent={p.accent || "green"}

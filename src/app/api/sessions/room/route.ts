@@ -15,7 +15,7 @@ export async function GET() {
 // when the room closes. Only the two people in the session, only from 10 minutes before until 30 minutes after.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db || !roomsOn()) return fail("In-app calls aren't switched on yet.", 503);
   const { bookingId } = await request.json().catch(() => ({}));
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
       }
     }
     const { data: me } = await supabase.from("profiles").select("display_name,full_name,email").eq("id", user.id).maybeSingle();
-    const token = await joinToken(name!, user.id, firstName(me ?? { display_name: null, full_name: null, email: null }), closesAt);
+    const token = await joinToken(name!, user.id, firstName(me ?? { display_name: null, full_name: null }), closesAt);
     const col = b.tutor_id === user.id ? "tutor_joined_at" : "student_joined_at";
     if (!b[col]) await db.from("bookings").update({ [col]: new Date().toISOString() }).eq("id", b.id);
     return NextResponse.json({ url: `${url}?t=${encodeURIComponent(token)}` });

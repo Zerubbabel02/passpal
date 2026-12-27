@@ -281,7 +281,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
   if (phase === "start" || phase === "lobby" || phase === "countdown") {
     return (
       <main className="pgf flex flex-col gap-4">
-        <div className="flex items-center gap-2"><Link href="/buddies" className="fa" aria-label="Close"><Icon name="close" size={26} sw={3} /></Link><p className="h3" style={{ flex: 1 }}>{c.title || "Challenge"}</p></div>
+        <div className="flex items-center gap-2"><Link href="/buddies" className="fa tap" aria-label="Close"><Icon name="close" size={26} sw={3} /></Link><p className="h3" style={{ flex: 1 }}>{c.title || "Challenge"}</p></div>
         <div className="card" style={{ padding: 18, background: "linear-gradient(160deg, color-mix(in srgb, var(--grape) 18%, var(--card)), var(--card) 75%)" }}><Players big /></div>
         <p className="sm mu text-center b7">{c.n} {c.qtype === "fill" ? "fill-in-the-gap" : "multiple-choice"} questions · most right answers wins, then fastest</p>
         {phase === "countdown" ? (
@@ -396,7 +396,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
   return (
     <main className="pgf flex flex-col gap-4" style={{ position: "relative", overflow: "hidden" }}>
       {iWon && <Confetti />}
-      <div className="flex items-center gap-2" style={{ position: "relative" }}><Link href="/buddies" className="fa" aria-label="Close"><Icon name="close" size={26} sw={3} /></Link><p className="h3" style={{ flex: 1 }}>{c.title || "Challenge"}</p></div>
+      <div className="flex items-center gap-2" style={{ position: "relative" }}><Link href="/buddies" className="fa tap" aria-label="Close"><Icon name="close" size={26} sw={3} /></Link><p className="h3" style={{ flex: 1 }}>{c.title || "Challenge"}</p></div>
       <div className="flex flex-col items-center text-center" style={{ position: "relative" }}>
         <Kiki mood={declined ? "sad" : expired ? "sleep" : !done ? "remind" : iWon ? "celebrate" : draw ? "happy" : "worry"} cap={iWon} size={150} />
         <h1 className="h1" style={{ fontSize: 30 }}>

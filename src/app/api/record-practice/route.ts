@@ -12,7 +12,7 @@ type AnsRow = { cbt_question_id: string; selected_answer: string | null; cbt_que
 // XP is worked out here from the saved answers, not taken from what the phone reported.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const { attemptId, seconds, day } = await request.json().catch(() => ({}));
   if (typeof attemptId !== "string") return fail("Missing quiz attempt.");
 

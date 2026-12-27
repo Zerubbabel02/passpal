@@ -13,14 +13,14 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slic
 // the rules below decide who may do what, and every message is masked before it is saved.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Sessions aren't switched on yet.", 503);
   const a = await request.json().catch(() => ({}));
   const action = String(a.action || "");
 
   const { data: myProfile } = await supabase.from("profiles").select("display_name,full_name,email").eq("id", user.id).maybeSingle();
-  const myName = firstName(myProfile ?? { display_name: null, full_name: null, email: null });
+  const myName = firstName(myProfile ?? { display_name: null, full_name: null });
   const blockedBetween = async (x: string, y: string) => {
     const { data } = await db.from("user_blocks").select("blocker").or(`and(blocker.eq.${x},blocked.eq.${y}),and(blocker.eq.${y},blocked.eq.${x})`).limit(1);
     return !!data?.length;

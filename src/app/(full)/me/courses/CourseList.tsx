@@ -78,8 +78,8 @@ export default function CourseList({ initial, level, department }: { initial: Co
                   <input type="date" className="inp" style={{ width: 170, minHeight: 40, fontSize: 14 }} defaultValue={c.exam_date ?? ""} onChange={(e) => setExam(c.id, e.target.value)} />
                 </label>
                 <div className="flex items-center justify-between" style={{ marginTop: 12 }}>
-                  <button className="xs b8" style={{ color: "var(--tail)" }} onClick={() => remove(c.id)}>Remove course</button>
-                  <Link href={`/me/courses/${c.id}`} className="sm b9 flex items-center" style={{ color: col }}>Open course page<Icon name="chev" size={16} sw={3} /></Link>
+                  <button className="xs b8 tap" style={{ color: "var(--tail)" }} onClick={() => remove(c.id)}>Remove course</button>
+                  <Link href={`/me/courses/${c.id}`} className="sm b9 flex items-center tap" style={{ color: col }}>Open course page<Icon name="chev" size={16} sw={3} /></Link>
                 </div>
               </div>
             )}

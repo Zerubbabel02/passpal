@@ -6,7 +6,7 @@ import { broadcast } from "@/lib/push";
 // page at once, so they aren't left waiting in the lobby.
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const { id } = await request.json().catch(() => ({}));
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return fail("Challenge not found.", 404);
   const { error } = await supabase.rpc("challenge_decline", { p_id: id });

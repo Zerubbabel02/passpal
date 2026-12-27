@@ -34,8 +34,8 @@ const MAGIC: Record<string, (b: Buffer) => boolean> = {
 // checks it really is the file the phone described (same fingerprint, right type, not too big) before anyone
 // can be given it in place of their own copy. Then the file is recorded and the student owns it.
 export async function POST(request: Request) {
-  const { user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const db = adminClient();
   if (!db) return fail("Uploads aren't switched on yet.", 503);
   const b = await request.json().catch(() => ({}));

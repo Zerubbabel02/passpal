@@ -8,7 +8,7 @@ import { levelLabel } from "@/lib/levels";
 // requests, tutor checks, chat reports and rating comments. Admins only (the owner for now).
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const { data: isAdmin } = await supabase.rpc("is_admin");
   if (!isAdmin) return fail("Admins only.", 403);
   const db = adminClient();
@@ -68,7 +68,11 @@ export async function POST(request: Request) {
     }
     case "tutor": {
       const { error } = await db.from("tutors").update({ verification_status: approve ? "verified" : "rejected" }).eq("id", id);
-      return error ? fail("Couldn't save that. Try again.", 502) : NextResponse.json({ ok: true });
+      if (error) return fail("Couldn't save that. Try again.", 502);
+      await pushTo([id], approve
+        ? { kind: "session", title: "You're a verified tutor now ✅", body: "Students can see your badge. Requests will show in My sessions.", url: "/tutors/sessions", tag: "tutor-check" }
+        : { kind: "session", title: "Your tutor listing wasn't approved", body: "Check your details and send it again, or email hello@passpal.ng.", url: "/tutors/apply", tag: "tutor-check" }, { ttl: 7 * 86400 }).catch(() => 0);
+      return NextResponse.json({ ok: true });
     }
     case "report": {
       const { data: r } = await db.from("booking_reports").select("id,booking_id,kind").eq("id", id).eq("status", "open").maybeSingle();

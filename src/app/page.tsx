@@ -7,6 +7,6 @@ import Landing from "@/components/Landing";
 // opens /home, so it never shows this page.
 export default async function Welcome() {
   const supabase = await createClient();
-  if (await currentUser(supabase)) redirect("/home");
+  if (await currentUser(supabase).catch(() => null)) redirect("/home");
   return <Landing />;
 }

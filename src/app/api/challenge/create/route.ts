@@ -16,7 +16,7 @@ export const maxDuration = 120;
 // notes (big sets are written in parallel batches, see lib/quizgen.ts).
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const body = await request.json().catch(() => ({}));
   const opponentId = String(body.opponentId ?? "");
   const n = Math.max(3, Math.min(100, Number(body.n) || 5));

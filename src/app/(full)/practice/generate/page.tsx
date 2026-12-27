@@ -16,16 +16,17 @@ const TOPICS = ["Nigeria's current affairs", "Shoe brands", "World capitals", "A
 export default function Generate() {
   const router = useRouter();
   const { src, setSrc, ready } = useSource();
+  const [n, setN] = useState(10);
   const [mode, setMode] = useState<"notes" | "topic">("notes");
   const [topic, setTopic] = useState("");
   // Arriving from a handout, a course or Kiki keeps "My notes"; ?topic=... opens "Any topic".
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (q.get("topic")) { setMode("topic"); setTopic(q.get("topic")!.slice(0, 300)); }
+    if (q.has("topic")) { setMode("topic"); setTopic(q.get("topic")!.slice(0, 300)); }
+    if (q.get("n") === "5") setN(5); // a new student's first quiz (Home, First steps)
   }, []);
   const [type, setType] = useState<"objective" | "theory">("objective");
   const [diff, setDiff] = useState("mixed");
-  const [n, setN] = useState(10);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [over, setOver] = useState(false); // a Free limit ran out

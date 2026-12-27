@@ -8,7 +8,7 @@ import { adminClient } from "@/lib/supabase/admin";
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await authed();
-  if (!user) return NOT_SIGNED_IN();
+  if (!user) return NOT_SIGNED_IN(supabase);
   const { data: f } = await supabase.from("files").select("id,mime,size").eq("id", id).maybeSingle();
   if (!f) return fail("That file was removed, or it isn't shared with you.", 404);
   const db = adminClient();
