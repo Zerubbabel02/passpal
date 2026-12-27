@@ -3,6 +3,7 @@
 -- 2. Students ask for files in the School library, and the class rep sees how many want each one.
 -- 3. A session that ended gets a follow-up question, so none stays "Agreed" for ever.
 -- 4. A tutor or a student can't have two sessions at the same time.
+-- 5. A quiz remembers which parts of a long handout it covered.
 
 -- ---------- 1. Needs you ----------
 -- `key` names the thing (like "dispute:123"), so the same thing is never listed twice.
@@ -58,6 +59,9 @@ alter table public.bookings
 alter table public.bookings drop constraint if exists bookings_answers_check;
 alter table public.bookings add constraint bookings_answers_check
   check (coalesce(student_answer, 'yes') in ('yes', 'moved', 'problem') and coalesce(tutor_answer, 'yes') in ('yes', 'moved', 'problem'));
+
+-- ---------- 5. Parts of a long handout ----------
+alter table public.cbt_sets add column if not exists parts int[];
 
 -- ---------- 4. No double booking ----------
 -- The database itself refuses, so two people accepting at the same second can't both get the hour. It only looks when

@@ -18,9 +18,11 @@ export async function POST(request: Request) {
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 
-  const { sourceText, title: rawTitle, topic: rawTopic, courseId, handoutId, numQuestions, difficulty, questionType } = await request.json().catch(() => ({}));
+  const { sourceText, title: rawTitle, parts: rawParts, topic: rawTopic, courseId, handoutId, numQuestions, difficulty, questionType } = await request.json().catch(() => ({}));
   const topic = String(rawTopic ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
   const src = String(sourceText ?? "").trim();
+  // Which parts of a long handout this quiz covers, so the student can see what's left (components/PartPicker.tsx).
+  const parts = Array.isArray(rawParts) ? [...new Set(rawParts)].filter((x) => Number.isInteger(x) && x >= 0 && x < 100).slice(0, 100) as number[] : null;
   const title = String(rawTitle ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || null; // sent when only some parts of a handout were picked
   if (!topic && src.length < 40) return fail("Add a bit more material first (at least a paragraph).");
   if (topic && topic.length < 3) return fail("Tell Kiki a bit more about the topic.");
@@ -45,7 +47,7 @@ export async function POST(request: Request) {
   }
   if (!questions.length) { await use.undo(); return fail("Kiki couldn't make questions from that. Try adding more of your notes.", 502); }
   try {
-    const cbtSetId = await saveQuiz(supabase, user.id, { courseId: courseId || null, handoutId: topic ? null : handoutId || null, theory, diff, questions, title: topic || title });
+    const cbtSetId = await saveQuiz(supabase, user.id, { courseId: courseId || null, handoutId: topic ? null : handoutId || null, theory, diff, questions, title: topic || title, parts: topic ? null : parts });
     return NextResponse.json({ cbtSetId });
   } catch (e) {
     await use.undo();

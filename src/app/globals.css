@@ -601,6 +601,13 @@ html[data-theme=dark] .kdeco-arc1 { stroke: rgba(150, 225, 205, .3); }
 html[data-theme=dark] .kdeco-arc2 { stroke: rgba(130, 180, 255, .18); }
 html[data-theme=dark] .kdeco-haze, html[data-theme=dark] .kdeco-leaf, html[data-theme=dark] .kdeco-moon, html[data-theme=dark] .kdeco-dot { display: none; }
 
+/* ---------- Tick rows: parts of a long handout, files to ask for ---------- */
+.ptk { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; padding: 9px 12px; text-align: left; }
+.ptk[aria-pressed=true] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--card)); }
+.ptk-c { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--tabi); color: var(--onp); }
+.ptk[aria-pressed=true] .ptk-c, .ptk-c[data-on] { background: var(--c); border-color: var(--c); }
+.ptk-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* ---------- Chat text ---------- */
 .md p + p, .md ul, .md ol, .md pre { margin-top: 8px; }
 .md ul, .md ol { padding-left: 22px; margin-bottom: 0; list-style: disc outside; }

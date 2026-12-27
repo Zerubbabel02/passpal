@@ -102,11 +102,14 @@ function mixed(q: Record<string, unknown>) {
 }
 
 // Saves a practice quiz and its questions; returns the quiz id (the student then plays /practice/take/<id>).
-export async function saveQuiz(sb: SupabaseClient, userId: string, o: { courseId: string | null; handoutId: string | null; theory: boolean; diff: string; questions: Record<string, unknown>[]; title?: string | null }) {
-  const { data: set, error } = await sb.from("cbt_sets").insert({
+export async function saveQuiz(sb: SupabaseClient, userId: string, o: { courseId: string | null; handoutId: string | null; theory: boolean; diff: string; questions: Record<string, unknown>[]; title?: string | null; parts?: number[] | null }) {
+  const row = {
     user_id: userId, course_id: o.courseId, handout_id: o.handoutId, title: o.title?.slice(0, 80) || null,
     question_type: o.theory ? "theory" : "objective", difficulty: o.diff, num_questions: o.questions.length,
-  }).select("id").single();
+  };
+  let made = await sb.from("cbt_sets").insert((o.parts?.length ? { ...row, parts: o.parts } : row) as typeof row).select("id").single();
+  if (made.error && o.parts?.length) made = await sb.from("cbt_sets").insert(row).select("id").single(); // the quiz matters more than which parts it covers
+  const { data: set, error } = made;
   if (error) throw error;
   const rows = o.questions.map((q, i) => o.theory
     ? { cbt_set_id: set.id, order_index: i, question_text: String(q.question_text), options: null,

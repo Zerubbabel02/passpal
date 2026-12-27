@@ -4,9 +4,12 @@ import { createClient } from "@/lib/supabase/client";
 import FilePick from "./FilePick";
 import { BottomSheet } from "./Sheet";
 import { Icon } from "./Icon";
+import PartPicker, { isLong } from "./PartPicker";
 import { splitCourses } from "@/lib/classCourses";
 
-export type Source = { title: string; text: string; courseId: string; handoutId: string | null; sub: string; parts?: { id: string; title: string; text: string }[]; off?: string[] };
+export type Source = { title: string; text: string; courseId: string; handoutId: string | null; sub: string; parts?: { id: string; title: string; text: string }[]; off?: string[];
+  // A long handout (PartPicker.tsx): all its text, its parts' names, the ones picked (their text is `text`), and the ones already quizzed.
+  whole?: string; names?: string[]; pick?: number[]; done?: number[] };
 type Course = { id: string; code: string };
 const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
 
@@ -49,7 +52,7 @@ export function useSource() {
 }
 
 // The "Source" card with a Change sheet: pick a handout, paste text, or upload a PDF or photo.
-export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src: Source; setSrc: (s: Source) => void; accent?: string }) {
+export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src: Source; setSrc: React.Dispatch<React.SetStateAction<Source>>; accent?: string }) {
   const sb = createClient();
   const [open, setOpen] = useState(false);
   const [mine, setMine] = useState<{ id: string; title: string; course_id: string | null; code: string | null }[]>([]);
@@ -76,7 +79,7 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
     <>
       <div>
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Source</p>
-        {src.text ? (
+        {src.text || src.whole ? (
           <div className="card flex items-center gap-3" style={{ padding: 12, borderColor: accent }}>
             <span className="ico-t" style={{ background: "var(--sky)", color: "#fff" }}><Icon name="book" size={20} /></span>
             <div style={{ flex: 1, minWidth: 0 }}>
@@ -107,6 +110,7 @@ export default function SourcePicker({ src, setSrc, accent = "var(--p)" }: { src
           </div>
         </div>
       )}
+      {isLong(src) && <PartPicker src={src} setSrc={setSrc} accent={accent} />}
       <div>
         <p className="xs mu b8" style={{ marginBottom: 6 }}>Course</p>
         <select className="inp" value={src.courseId} onChange={(e) => setSrc({ ...src, courseId: e.target.value })}>
