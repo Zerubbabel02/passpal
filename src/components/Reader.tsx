@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 import { BottomSheet } from "./Sheet";
-import { openPdf } from "@/lib/pdf";
+import { closePdf, openPdf } from "@/lib/pdf";
 import { addRecent, updateRecent } from "@/lib/recent";
 
 type Doc = Awaited<ReturnType<typeof openPdf>>;
@@ -105,13 +105,13 @@ export default function Reader({ blob, mime, title, saveName, memKey, quizHref, 
     if (!isPdf) return;
     let dead = false;
     openPdf(blob).then(async (d) => {
-      if (dead) { d.destroy(); return; }
+      if (dead) { closePdf(d); return; }
       doc.current = d;
       const v = (await d.getPage(1)).getViewport({ scale: 1 });
       setRatio(v.height / v.width);
       setN(d.numPages);
     }).catch((e) => { console.error("PDF open failed:", e); setErr("Couldn't open this PDF here. Use Download a copy (the ⋯ menu) to open it in another app."); });
-    return () => { dead = true; doc.current?.destroy(); doc.current = null; };
+    return () => { dead = true; if (doc.current) closePdf(doc.current); doc.current = null; };
   }, [blob, isPdf]);
 
   // Page width follows the screen (rotate the phone and pages redraw to fit).

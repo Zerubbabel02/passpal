@@ -20,6 +20,8 @@ export async function openPdf(data: Blob | ArrayBuffer) {
   const bytes = new Uint8Array(data instanceof Blob ? await data.arrayBuffer() : data.slice(0));
   return m.getDocument({ data: bytes }).promise;
 }
+// Frees the memory a PDF was using.
+export const closePdf = (doc: Awaited<ReturnType<typeof openPdf>>) => doc.loadingTask.destroy().catch(() => {});
 
 // The text of every page (up to 300 pages), page breaks kept as blank lines.
 export async function pdfText(data: Blob | ArrayBuffer): Promise<{ text: string; pages: number }> {
@@ -39,6 +41,6 @@ export async function pdfText(data: Blob | ArrayBuffer): Promise<{ text: string;
     out.push(lines.join("\n").replace(/\n{3,}/g, "\n\n").trim());
   }
   const pages = doc.numPages;
-  await doc.destroy();
+  await closePdf(doc);
   return { text: out.filter(Boolean).join("\n\n").trim(), pages };
 }

@@ -1,5 +1,5 @@
 "use client";
-import { openPdf, pdfjs } from "@/lib/pdf";
+import { closePdf, openPdf, pdfjs } from "@/lib/pdf";
 import { toJpeg, type Pic, type Read } from "./pics";
 
 // A PDF for Kiki: the words of every page, plus a picture of each page that has a diagram, photo, table or
@@ -80,5 +80,5 @@ export async function readPdf(data: Uint8Array, step?: (s: string) => void): Pro
     }).filter(Boolean).join("\n\n");
     const more = doc.numPages > n ? `\n\n[Kiki read the first ${n} of ${doc.numPages} pages.]` : "";
     return { text: text + more, pics, pages: doc.numPages, scanned };
-  } finally { doc.destroy(); }
+  } finally { closePdf(doc); }
 }

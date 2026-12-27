@@ -198,7 +198,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 @media (min-width: 1024px) {
   .sidenav { padding: 20px 14px; }
   .snav { flex-direction: row; gap: 12px; padding: 7px 12px; font-family: Fredoka; font-size: 16.5px; font-weight: 600; text-align: left; color: var(--muted); }
-  .snav.on { color: var(--tc); }
+  .snav.on { color: color-mix(in srgb, var(--tc) 88%, var(--text)); }
   .snav .lbl-short { display: none; }
   .snav .lbl-full { display: inline; }
   .snav-logo { justify-content: flex-start; padding: 0 8px 16px; }
@@ -784,7 +784,7 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
 .hm-n { display: block; font-size: 46px; font-weight: 700; line-height: .95; }
 .hm-first { font-size: 16px; font-weight: 600; line-height: 1.15; }
 .hm-g { font-size: 25px; font-weight: 700; line-height: 1.1; }
-.hm-go.btn { width: 132px; height: 36px; margin: 11px 0 3px; padding: 0 8px; border-radius: 14px; font-size: 14px; white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
+.hm-go.btn { color: color-mix(in srgb, var(--pd) 72%, #03140C); width: 132px; height: 36px; margin: 11px 0 3px; padding: 0 8px; border-radius: 14px; font-size: 14px; white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
 .hm-go.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
 .hm-r { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 2px; }
 .hm-kiki { margin-right: -16px; margin-bottom: -2px; }

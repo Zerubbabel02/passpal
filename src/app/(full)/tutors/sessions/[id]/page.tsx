@@ -295,7 +295,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
             <div key={m.id} className="sm" style={{ alignSelf: mine ? "flex-end" : "flex-start", maxWidth: "85%", padding: "8px 12px", borderRadius: 16, lineHeight: 1.4, whiteSpace: "pre-wrap", overflowWrap: "anywhere",
               background: mine ? "var(--pt)" : "var(--card)", border: `2px solid ${mine ? "transparent" : "var(--cb)"}` }}>
               {m.body}
-              <span className="fa b7" style={{ display: "block", fontSize: 10.5, marginTop: 2, textAlign: mine ? "right" : "left" }}>{new Date(m.created_at).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
+              <span className="mu b7" style={{ display: "block", fontSize: 11, marginTop: 2, textAlign: mine ? "right" : "left" }}>{new Date(m.created_at).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true })}</span>
             </div>
           );
         })}

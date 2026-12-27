@@ -193,7 +193,7 @@ export default function HomeView(p: Props) {
         s: `Reply in the chat, or decline ${sig.asks === 1 ? "their request" : "their requests"}.` }
     : sig.ended?.length
     ? { href: sig.ended.length === 1 ? `/tutors/sessions/${sig.ended[0]}` : "/tutors/sessions", c: "var(--gold)", ink: "var(--ink-on-gold)", icon: "calendar", badge: sig.ended.length > 1 ? sig.ended.length : 0,
-        t: sig.ended.length === 1 ? "Did your session happen?" : `Did your ${sig.ended.length} sessions happen?`, s: "Tap to answer. It takes a second." }
+        t: sig.ended.length === 1 ? "Did it happen?" : `Did ${sig.ended.length} sessions happen?`, s: sig.ended.length === 1 ? "Tell us how your tutor session went." : "Tell us how each one went." }
     : sig.unread > 0
     ? { href: "/tutors/sessions", c: "var(--p)", ink: "var(--onp)", icon: "send", badge: 0,
         t: sig.unread === 1 ? "New message in a tutor chat" : `New messages in ${sig.unread} tutor chats`,

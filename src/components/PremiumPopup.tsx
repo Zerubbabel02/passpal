@@ -32,7 +32,7 @@ export default function PremiumPopup() {
   return (
     <BottomSheet open={!!n && !here} onClose={close}>
       {n && <>
-        <div className="flex items-center gap-2"><Icon name="star" size={22} style={{ color: "var(--gold-d)" }} />
+        <div className="flex items-center gap-2"><Icon name={n.kind === "refunded" ? "clock" : "star"} size={22} style={{ color: "var(--gold-d)" }} />
           <p className="h2">{n.kind === "receipt" ? "You're Premium now" : n.kind === "ending" ? "Your Premium ends soon" : n.kind === "grace" ? "Your pass has ended" : n.kind === "refunded" ? "Your money is on its way back" : "Your Premium has ended"}</p></div>
         {n.kind === "receipt" ? (
           <div className="card flat" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)", background: "var(--pt)" }}>

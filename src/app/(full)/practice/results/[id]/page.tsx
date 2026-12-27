@@ -64,7 +64,7 @@ export default async function Results({ params }: { params: Promise<{ id: string
       </div>
       {!theory && (
         <div className="grid grid-cols-3 gap-3" style={{ position: "relative" }}>
-          {[["Score", `${score}/${total}`, "var(--gold)", "var(--gold-d)"], ["Accuracy", `${pct}%`, "var(--ok)", "var(--ok)"], ["XP earned", `+${xp}`, "var(--sky)", "var(--sky)"]].map(([l, v, b, c]) => (
+          {[["Score", `${score}/${total}`, "var(--gold)", "var(--gold-t)"], ["Accuracy", `${pct}%`, "var(--ok)", "var(--ok)"], ["XP earned", `+${xp}`, "var(--sky)", "var(--sky)"]].map(([l, v, b, c]) => (
             <div key={l} className="card text-center pop" style={{ padding: "10px 4px", borderColor: b }}>
               <p className="xs b9" style={{ color: c }}>{l}</p>
               <p className="f" style={{ fontSize: 26, fontWeight: 700 }}>{v}</p>

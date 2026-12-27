@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import Reader, { lastPage } from "@/components/Reader";
-import { openPdf } from "@/lib/pdf";
+import { closePdf, openPdf } from "@/lib/pdf";
 import { FILE_TYPES, fileLabel } from "@/lib/fileRules";
 
 // An original file on an item page: the top of page 1 (or the photo) as a card. Tapping it opens the
@@ -44,7 +44,7 @@ export default function FileView({ blob, mime, title, readKey, quizHref, onKikiT
         c.width = Math.floor(v.width); c.height = Math.floor(v.height);
         await page.render({ canvas: c, canvasContext: c.getContext("2d")!, viewport: v }).promise;
         if (!dead) el.replaceChildren(c);
-      } finally { d.destroy(); }
+      } finally { closePdf(d); }
     })().catch((e) => { console.error("PDF preview failed:", e); setErr("Couldn't show this PDF here. Download a copy to open it in a PDF app."); });
     return () => { dead = true; };
   }, [blob, isPdf]);
