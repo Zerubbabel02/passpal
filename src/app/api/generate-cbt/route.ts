@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { overPlan, planOf, takeUse } from "@/lib/plan";
+import { overPlan, planOf, takeUse, textProblem } from "@/lib/plan";
 import { mostFor } from "@/lib/premium";
 import { NO_QUIZ_TEXT, declined, factsFor, practiceQuestions, researchTopic, saveQuiz, type Material } from "@/lib/quizgen";
 
@@ -18,9 +18,10 @@ export async function POST(request: Request) {
   const ai = getAI();
   if (!ai) return fail(NO_KEY, 503);
 
-  const { sourceText, topic: rawTopic, courseId, handoutId, numQuestions, difficulty, questionType } = await request.json().catch(() => ({}));
+  const { sourceText, title: rawTitle, topic: rawTopic, courseId, handoutId, numQuestions, difficulty, questionType } = await request.json().catch(() => ({}));
   const topic = String(rawTopic ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
   const src = String(sourceText ?? "").trim();
+  const title = String(rawTitle ?? "").replace(/\s+/g, " ").trim().slice(0, 80) || null; // sent when only some parts of a handout were picked
   if (!topic && src.length < 40) return fail("Add a bit more material first (at least a paragraph).");
   if (topic && topic.length < 3) return fail("Tell Kiki a bit more about the topic.");
   const theory = questionType === "theory";
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
   // Free and Premium limits: quizzes from notes, topic quizzes, and how many questions.
   const plan = await planOf(user.id), max = mostFor(plan)[theory ? "theory" : "objective"];
+  const long = topic ? null : textProblem(plan, src);
+  if (long) return overPlan(long, plan);
   const use = await takeUse(user.id, topic ? "topic" : "quiz", plan);
   if (use.over) return overPlan(use.over, plan);
   const n = Math.min(Number(numQuestions) || 10, max);
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
   }
   if (!questions.length) { await use.undo(); return fail("Kiki couldn't make questions from that. Try adding more of your notes.", 502); }
   try {
-    const cbtSetId = await saveQuiz(supabase, user.id, { courseId: courseId || null, handoutId: topic ? null : handoutId || null, theory, diff, questions, title: topic || null });
+    const cbtSetId = await saveQuiz(supabase, user.id, { courseId: courseId || null, handoutId: topic ? null : handoutId || null, theory, diff, questions, title: topic || title });
     return NextResponse.json({ cbtSetId });
   } catch (e) {
     await use.undo();

@@ -4,7 +4,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, getAI, NO_KEY, textOf, parseJson, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { overPlan, planOf, takeUse } from "@/lib/plan";
+import { overPlan, planOf, takeUse, textProblem } from "@/lib/plan";
+import { READ, handoutParts } from "@/lib/parts";
 
 export const maxDuration = 60;
 
@@ -25,8 +26,14 @@ export async function POST(request: Request) {
   if (src.length < 40) return fail("Add a bit more material first (at least a paragraph).");
   const diff = ["easy", "medium", "hard"].includes(difficulty) ? difficulty : "medium";
   if (!(await withinLimit(user.id, "essay"))) return fail(OVER_LIMIT, 429);
-  const plan = await planOf(user.id), use = await takeUse(user.id, "essay", plan); // Free and Premium limits
+  const plan = await planOf(user.id), long = textProblem(plan, src); // Free and Premium limits
+  if (long) return overPlan(long, plan);
+  const use = await takeUse(user.id, "essay", plan);
   if (use.over) return overPlan(use.over, plan);
+
+  // One question comes from one part of a long handout, a different one each time, so every part gets its turn.
+  const parts = src.length > READ ? handoutParts(src) : [];
+  const text = parts.length ? parts[Math.floor(Math.random() * parts.length)].text : src;
 
   const prompt = `You are writing ONE theory exam question for a Nigerian university student, at ${diff} difficulty, using ONLY the source material below.
 Also write the marking guide as 2 to 5 gradeable points, each with its marks. The marks should add up to 10 (or 15 or 20 for a big question).
@@ -34,7 +41,7 @@ Each point is a short instruction to the marker, e.g. "Defines a DFA correctly".
 
 Source material:
 """
-${src.slice(0, 40000)}
+${text}
 """`;
 
   let q: z.infer<typeof Essay>;

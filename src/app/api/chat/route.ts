@@ -334,6 +334,9 @@ async function makeIt(call: Anthropic.ToolUseBlock, c: ToolCtx, used: { use?: Us
   const max = quiz ? (theory ? most.theory : most.objective) : most.challenge;
   const asked = Math.round(Number(input.num_questions)) || 10, n = Math.max(3, Math.min(max, asked));
   const capped = c.plan === "free" && asked > max ? ` (Free goes up to ${max} questions. Premium goes up to ${quiz && theory ? MOST.premium.theory : 100}.)` : "";
+  // Who is it for? Checked first: research and writing cost money, and the student would only be refused afterwards.
+  const rival = quiz ? null : findBuddy(c.buddies, String(input.buddy ?? ""));
+  if (rival && "ask" in rival) return { text: rival.ask };
   if ((topic || !noNotes) && !(await withinLimit(c.userId, "quiz"))) return { text: OVER_LIMIT };
   if (topic || !noNotes) {
     used.use = await takeUse(c.userId, quiz ? (topic ? "topic" : "quiz") : "challenge", c.plan);
@@ -356,9 +359,8 @@ async function makeIt(call: Anthropic.ToolUseBlock, c: ToolCtx, used: { use?: Us
       card: { type: "quiz", id, n: questions.length, title, theory } };
   }
 
-  if (call.name === "challenge_buddy") {
-    const b = findBuddy(c.buddies, String(input.buddy ?? ""));
-    if ("ask" in b) return { text: b.ask };
+  if (rival) {
+    const b = rival;
     const qtype = input.question_type === "fill" ? "fill" : "objective";
     const questions = await challengeQuestions(c.ai, c.material, { n, qtype });
     if (questions.length < 3) return { text: "I couldn't make enough questions from that. Try attaching more of your notes." };

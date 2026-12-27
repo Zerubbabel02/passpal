@@ -83,5 +83,10 @@ export function filesProblem(plan: Plan | null, attachments: ChatAttachment[], t
   return big ? `"${big.name}" is too big for Free, which reads files up to about ${f.pages} pages. Go Premium for big handouts.` : null;
 }
 
+// The same limit for notes a quiz, essay or challenge is made from: Free reads about 30 pages at a time. A longer
+// handout can still be used on Free, a few parts at a time.
+export const textProblem = (plan: Plan | null, text: string) => (plan && FILES[plan].chars && text.length > FILES[plan].chars!
+  ? `That's more than Free reads at once (about ${FILES[plan].pages} pages). Pick fewer parts, or go Premium to use the whole handout.` : null);
+
 // A limit answer: `premium: true` tells the screen to show the Go Premium card.
 export const overPlan = (error: string, plan: Plan | null) => NextResponse.json({ error, premium: plan === "free" }, { status: 429 });

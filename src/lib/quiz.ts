@@ -21,3 +21,16 @@ export function shuffle<T>(a: T[]) {
   for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
   return b;
 }
+
+// Kiki tends to put the right answer under B, so a student could guess it. This puts the options in a random order
+// and moves the right letter with them. "All of the above" stays last. A question whose words point at a letter
+// ("Both A and B", "Option C is wrong because...") is left as it is, because moving its options would break it.
+const LAST = /^(all|none|neither|both)( of)? (the )?(above|these|them|options?)\b/i;
+const NAMES_LETTER = /\b(?:[Bb]oth|[Ee]ither|[Oo]nly|[Nn]either|[Oo]ptions?|[Aa]nswers?|[Cc]hoices?)\s+\(?[A-E]\)?(?![A-Za-z'’])|(?:^|[\s(])\(?[A-E]\)?\s*(?:,|and|&|or)\s*\(?[A-E]\)?(?=[\s).,;]|$)/;
+export function mixOptions<T extends { options: unknown; answer: string }>(q: T, words = ""): T {
+  const pairs = optionPairs(q.options);
+  const right = pairs.find(([l]) => l === q.answer);
+  if (pairs.length < 3 || !right || NAMES_LETTER.test(words) || pairs.some(([, t]) => NAMES_LETTER.test(t))) return q;
+  const mixed = [...shuffle(pairs.filter(([, t]) => !LAST.test(t.trim()))), ...pairs.filter(([, t]) => LAST.test(t.trim()))];
+  return { ...q, options: Object.fromEntries(mixed.map(([, t], i) => [LETTERS[i], t])), answer: LETTERS[mixed.indexOf(right)] };
+}

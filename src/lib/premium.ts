@@ -61,7 +61,7 @@ export const PLAN_LINES: [string, string, string, string][] = [
   line("Essays", "essay"),
   line("Buddy challenges", "challenge"),
   ["Files in a message", `${FILES.free.perMessage}`, `${FILES.premium.perMessage}`, times(FILES.free.perMessage, FILES.premium.perMessage)],
-  ["File size", `About ${FILES.free.pages} pages`, "Big handouts, up to 250 pictures", ""],
+  ["Kiki reads at once", `About ${FILES.free.pages} pages`, "A whole big handout", ""],
 ];
 
 const CHANNEL: Record<string, string> = { card: "Card", bank_transfer: "Bank transfer", ussd: "USSD", bank: "Bank" };

@@ -603,7 +603,10 @@ html[data-theme=dark] .kdeco-haze, html[data-theme=dark] .kdeco-leaf, html[data-
 
 /* ---------- Chat text ---------- */
 .md p + p, .md ul, .md ol, .md pre { margin-top: 8px; }
-.md ul, .md ol { padding-left: 20px; margin-bottom: 0; }
+.md ul, .md ol { padding-left: 22px; margin-bottom: 0; list-style: disc outside; }
+.md ol { list-style-type: decimal; }
+.md ul.sub { margin: 3px 0 0 18px; }
+.md li::marker { font-weight: 800; color: var(--muted); }
 .md li + li { margin-top: 3px; }
 .md code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--track); padding: 1px 5px; border-radius: 6px; }
 .md pre { background: var(--track); border-radius: 14px; padding: 10px 12px; overflow-x: auto; font-size: 12.5px; line-height: 1.4; }

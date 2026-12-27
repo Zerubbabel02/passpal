@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { recordPractice } from "@/lib/practice";
 import { correctLetterOf } from "@/lib/quiz";
+import { quizXp } from "@/lib/rules";
 
 type QRow = { options: unknown; correct_answer: string | null; cbt_set_id: string };
 type AnsRow = { cbt_question_id: string; selected_answer: string | null; cbt_questions: QRow | QRow[] | null };
@@ -33,8 +34,11 @@ export async function POST(request: Request) {
     if ((r.selected_answer ?? "").trim().toUpperCase() === correctLetterOf(q.options, q.correct_answer)) score++;
   }
 
+  // The same quiz again pays for getting better, not for repeating it.
+  const { data: before } = await supabase.from("cbt_attempts").select("score").eq("user_id", user.id).eq("cbt_set_id", a.cbt_set_id)
+    .neq("id", attemptId).not("completed_at", "is", null).order("score", { ascending: false, nullsFirst: false }).limit(1);
   const r = await recordPractice(user.id, {
-    key: `quiz:${attemptId}`, xp: score * 4 + 10, seconds: Number(seconds) || 0, day, kind: "quiz", text: `scored ${score}/${a.total} on a quiz`,
+    key: `quiz:${attemptId}`, xp: quizXp(score, before?.length ? before[0].score ?? 0 : null), seconds: Number(seconds) || 0, day, kind: "quiz", text: `scored ${score}/${a.total} on a quiz`,
     courseId: (Array.isArray(a.cbt_sets) ? a.cbt_sets[0] : a.cbt_sets as { course_id: string | null } | null)?.course_id ?? null,
   });
   if (!r) return fail("Couldn't update your streak.", 500);

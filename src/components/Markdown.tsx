@@ -28,7 +28,7 @@ export default function Markdown({ text }: { text: string }) {
       return;
     }
     const lines = part.split("\n");
-    let list: { ordered: boolean; items: string[] } | null = null;
+    let list: { ordered: boolean; start: number; sub: boolean; items: string[] } | null = null;
     let para: string[] = [];
     const flushPara = () => {
       if (para.length) blocks.push(<p key={`p${pi}-${blocks.length}`}>{para.map((l, i) => <Fragment key={i}>{i > 0 && <br />}{inline(l, `p${pi}-${blocks.length}-${i}`)}</Fragment>)}</p>);
@@ -37,22 +37,23 @@ export default function Markdown({ text }: { text: string }) {
     const flushList = () => {
       if (!list) return;
       const items = list.items.map((it, i) => <li key={i}>{inline(it, `l${pi}-${blocks.length}-${i}`)}</li>);
-      blocks.push(list.ordered ? <ol key={`o${pi}-${blocks.length}`}>{items}</ol> : <ul key={`u${pi}-${blocks.length}`}>{items}</ul>);
+      blocks.push(list.ordered ? <ol key={`o${pi}-${blocks.length}`} start={list.start}>{items}</ol> : <ul key={`u${pi}-${blocks.length}`} className={list.sub ? "sub" : undefined}>{items}</ul>);
       list = null;
     };
     for (const raw of lines) {
       const line = raw.trimEnd();
       const ul = line.match(/^\s*[-*•]\s+(.*)$/);
-      const ol = line.match(/^\s*\d+[.)]\s+(.*)$/);
+      const ol = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
       const h = line.match(/^#{1,6}\s+(.*)$/);
       if (!line.trim()) { flushPara(); flushList(); continue; }
       if (h) { flushPara(); flushList(); blocks.push(<h4 key={`h${pi}-${blocks.length}`}>{inline(h[1], `h${pi}`)}</h4>); continue; }
       if (ul || ol) {
         flushPara();
-        const ordered = !!ol;
-        if (list && list.ordered !== ordered) flushList();
-        if (!list) list = { ordered, items: [] };
-        list.items.push((ul || ol)![1]);
+        // A list broken up by a gap or by smaller points carries on from its own number (start), not from 1 again.
+        const ordered = !!ol, sub = !ordered && /^\s{2,}/.test(line);
+        if (list && (list.ordered !== ordered || list.sub !== sub)) flushList();
+        if (!list) list = { ordered, sub, start: ol ? Number(ol[1]) : 1, items: [] };
+        list.items.push(ol ? ol[2] : ul![1]);
         continue;
       }
       flushList();

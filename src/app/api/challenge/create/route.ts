@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { getAI, NO_KEY, aiError } from "@/lib/ai";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { OVER_LIMIT, withinLimit } from "@/lib/quota";
-import { overPlan, planOf, takeUse, type Use } from "@/lib/plan";
+import { overPlan, planOf, takeUse, textProblem, type Use } from "@/lib/plan";
 import { mostFor } from "@/lib/premium";
-import { correctLetterOf, optionPairs, shuffle } from "@/lib/quiz";
+import { correctLetterOf, mixOptions, optionPairs, shuffle } from "@/lib/quiz";
 import { NO_QUIZ_TEXT, challengeQuestions, declined, researchTopic, type ChallengeQ } from "@/lib/quizgen";
 import { sendChallenge } from "@/lib/challenge";
 
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
       .map((q) => ({ q, letter: correctLetterOf(q.options, q.correct_answer) }))
       .filter(({ letter }) => !!letter)
       .slice(0, n)
-      .map(({ q, letter }) => ({ question_text: q.question_text, options: Object.fromEntries(optionPairs(q.options)), answer: letter, explanation: q.explanation ?? "" }));
+      .map(({ q, letter }) => mixOptions({ question_text: q.question_text, options: Object.fromEntries(optionPairs(q.options)), answer: letter, explanation: q.explanation ?? "" }, `${q.question_text} ${q.explanation ?? ""}`));
     qtype = "objective";
     if (questions.length < 3) return fail("That quiz needs at least 3 multiple-choice questions. Pick another one.");
   } else {
@@ -54,11 +54,13 @@ export async function POST(request: Request) {
     if (!isBuddy) return fail("You can only challenge your study buddies.");
     if (!(await withinLimit(user.id, "quiz"))) return fail(OVER_LIMIT, 429);
     const plan = await planOf(user.id); // Free and Premium limits
+    const long = topic ? null : textProblem(plan, src);
+    if (long) return overPlan(long, plan);
     use = await takeUse(user.id, "challenge", plan);
     if (use.over) return overPlan(use.over, plan);
     const m = Math.min(n, mostFor(plan).challenge);
     try {
-      const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, m + 10)))).material : { text: src.slice(0, 80000), files: [] };
+      const material = topic ? (await researchTopic(ai, topic, Math.min(110, Math.max(30, m + 10)))).material : { text: src, files: [] };
       questions = await challengeQuestions(ai, material, { n: m, qtype });
     } catch (e) {
       await use.undo();

@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import * as z from "zod/v4";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { MODEL, effort, parseJson, textOf } from "@/lib/ai";
+import { READ, cut } from "@/lib/parts";
+import { mixOptions } from "@/lib/quiz";
 
 // Kiki writes questions only from material: the student's own (typed notes, a typed PDF's words, and/or files
 // Kiki looks at directly: photos and scanned PDFs, as Claude content blocks), or a fact sheet Kiki writes first
@@ -22,7 +24,8 @@ const Fill = z.object({ questions: z.array(z.object({
   sentence: z.string(), answer: z.string(), also_accept: z.array(z.string()), explanation: z.string(),
 })) });
 
-const MAX_TEXT = 40000;
+// The most text in one question to Kiki. Longer material is shared out over several (inBatches), so all of it is read.
+const MAX_TEXT = READ * 2;
 // The student may never have seen the material (a topic quiz), so questions must make sense on their own.
 const STANDALONE = "Write every question so it makes sense on its own: never say \"according to the material\", \"the source\", \"the passage\" or \"the notes\". For facts that change over time, put the date in the question (e.g. \"As of October 2026, ...\").";
 
@@ -70,8 +73,9 @@ async function run<T extends z.ZodType>(ai: Anthropic, schema: T, content: Anthr
   return (msg.parsed_output ?? parseJson(textOf(msg))) as z.infer<T>;
 }
 
-// A practice quiz: objective (A-D) or theory (essay-style with a marking guide). Up to 30 questions are written in one
-// go; Premium's bigger objective quizzes (`max`, up to 100) are written in batches, like big challenges.
+// A practice quiz: objective (A-D) or theory (essay-style with a marking guide). Up to 30 questions from material Kiki
+// can read in one go are written together. Bigger quizzes (`max`, up to 100) and long handouts are written in batches,
+// each from its own part of the material, like big challenges.
 export async function practiceQuestions(ai: Anthropic, material: Material, o: { n: number; theory: boolean; diff: string; max?: number }) {
   const n = Math.max(3, Math.min(o.theory ? 30 : o.max ?? 30, Math.round(o.n) || 10));
   const promptFor = (n: number, focus = "") => `You are setting a ${o.theory ? "theory" : "CBT"} practice test for a Nigerian university student.
@@ -82,12 +86,19 @@ ${o.theory ? "For each question give max_marks (5 to 15) and a marking_guide: a 
 "Make wrong options plausible. For each question give a one or two sentence explanation of why the answer is right."}
 topic_tag is a short topic name (2 to 4 words) from the material, so the student can see which topics they are weak in.
 ${STANDALONE}`;
-  if (n > 30) return inBatches(material, n, async (count, focus, text) => {
-    const got = await run(ai, Objective, ask(material, promptFor(count, focus), text), Math.min(16000, 600 + count * 450));
+  if (n > 30 || material.text.trim().length > READ) return (await inBatches(material, n, async (count, focus, text) => {
+    const got = await run(ai, o.theory ? Theory : Objective, ask(material, promptFor(count, focus), text), Math.min(16000, 600 + count * (o.theory ? 700 : 450)));
     return ((got?.questions ?? []) as Record<string, unknown>[]).slice(0, count);
-  }, (q) => String(q.question_text));
+  }, (q) => String(q.question_text))).map(mixed);
   const parsed = await run(ai, o.theory ? Theory : Objective, ask(material, promptFor(n)), 16000);
-  return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, n);
+  return ((parsed?.questions ?? []) as Record<string, unknown>[]).slice(0, n).map(mixed);
+}
+// Kiki puts the right answer under B far too often, so the options are shuffled before a quiz is saved.
+const wordsOf = (q: Record<string, unknown>) => `${q.question_text} ${q.explanation ?? ""}`;
+function mixed(q: Record<string, unknown>) {
+  if (!q.options) return q;
+  const m = mixOptions({ options: q.options, answer: String(q.correct_answer) }, wordsOf(q));
+  return { ...q, options: m.options, correct_answer: m.answer };
 }
 
 // Saves a practice quiz and its questions; returns the quiz id (the student then plays /practice/take/<id>).
@@ -108,7 +119,8 @@ export async function saveQuiz(sb: SupabaseClient, userId: string, o: { courseId
 }
 
 // Big sets of questions (up to 100) are written in batches of up to 20 at the same time, each
-// from a different part of the material, so 100 questions take about as long as 20 and don't repeat. Each batch
+// from a different part of the material, so 100 questions take about as long as 20 and don't repeat. A long handout is
+// shared out the same way, so its last pages count as much as its first. Each batch
 // writes a few spare questions, so a batch that comes back short or repeats another batch's question never
 // leaves the set short; if it still is (a batch failed), one more batch fills the gap while there's time.
 const BATCH = 20;
@@ -116,8 +128,9 @@ const spare = (size: number) => size + Math.max(2, Math.ceil(size * 0.15));
 type Write = (count: number, focus: string, text: string) => Promise<Record<string, unknown>[]>;
 async function inBatches(material: Material, n: number, write: Write, textOfQ: (q: Record<string, unknown>) => string) {
   const started = Date.now();
-  const k = Math.ceil(n / BATCH);
-  const parts = splitText(material.text.slice(0, MAX_TEXT * 2), k);
+  // Enough batches that each reads a comfortable amount (more at once when there are pictures, which go with every batch).
+  const text = material.text.trim(), k = Math.min(n, 10, Math.max(Math.ceil(n / BATCH), Math.ceil(text.length / (material.files.length ? MAX_TEXT : READ))));
+  const parts = splitText(text, k);
   const sizes = Array.from({ length: k }, (_, i) => Math.floor(n / k) + (i < n % k ? 1 : 0));
   const batches = await Promise.all(sizes.map(async (size, i) => {
     const focus = k > 1 ? (parts.length === k
@@ -138,7 +151,7 @@ async function inBatches(material: Material, n: number, write: Write, textOfQ: (
   if (out.length < n && Date.now() - started < 60000) {
     const gap = n - out.length, have = out.map((q) => `- ${textOfQ(q)}`).join("\n").slice(0, 12000);
     try {
-      const more = await write(spare(gap), `\nThese questions are already in the set, so write different ones:\n${have}`, material.text);
+      const more = await write(spare(gap), `\nThese questions are already in the set, so write different ones:\n${have}`, parts.length ? parts[Math.floor(Math.random() * parts.length)] : material.text);
       out.push(...more.filter(fresh));
     } catch (e) { console.error("question top-up failed:", e); }
   }
@@ -160,7 +173,7 @@ ${STANDALONE}`;
   };
   const toQ = (q: Record<string, unknown>): ChallengeQ => o.qtype === "fill"
     ? { question_text: String(q.sentence), options: null, answer: String(q.answer).slice(0, 80), accept: ((q.also_accept as string[]) ?? []).slice(0, 5), explanation: String(q.explanation ?? "") }
-    : { question_text: String(q.question_text), options: q.options as Record<string, string>, answer: String(q.correct_answer), explanation: String(q.explanation ?? "") };
+    : mixOptions({ question_text: String(q.question_text), options: q.options as Record<string, string>, answer: String(q.correct_answer), explanation: String(q.explanation ?? "") }, wordsOf(q));
   return (await inBatches(material, n, write, (q) => String(o.qtype === "fill" ? q.sentence : q.question_text))).map(toQ);
 }
 
@@ -169,14 +182,5 @@ ${STANDALONE}`;
 function splitText(text: string, k: number): string[] {
   const t = text.trim();
   if (k <= 1) return [t];
-  if (t.length < k * 1500) return [];
-  const paras = t.split(/\n\s*\n|\n/);
-  const target = t.length / k, out: string[] = [];
-  let cur = "";
-  for (const p of paras) {
-    cur += (cur ? "\n" : "") + p;
-    if (cur.length >= target && out.length < k - 1) { out.push(cur); cur = ""; }
-  }
-  if (cur) out.push(cur);
-  return out.length === k ? out : [];
+  return t.length < k * 1500 ? [] : cut(t, k);
 }

@@ -41,7 +41,7 @@ export function aiError(e: unknown) {
   if (e instanceof Anthropic.APIConnectionError) return "Couldn't reach Kiki's brain. Check your connection and try again.";
   if (e instanceof Anthropic.APIError) {
     if (/credit/i.test(e.message)) return "The Anthropic account is out of credit. The owner needs to top it up.";
-    return `Kiki hit a snag (${e.status ?? "error"}). Please try again.`;
+    return "Kiki hit a snag. Please try again.";
   }
   return "Kiki hit a snag. Please try again.";
 }

@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMe } from "@/lib/me";
 import { liveStreak } from "@/lib/time";
+import { quizXp } from "@/lib/rules";
+import { adminClient } from "@/lib/supabase/admin";
 import { Kiki } from "@/components/Kiki";
 import { Flame } from "@/components/Icon";
 import Confetti from "@/components/Confetti";
@@ -18,16 +20,21 @@ export default async function Results({ params }: { params: Promise<{ id: string
   const set = (Array.isArray(a.cbt_sets) ? a.cbt_sets[0] : a.cbt_sets) as { question_type: string; course_id: string | null } | null;
   const theory = set?.question_type === "theory";
 
-  const [{ data: ans }, { data: prev }] = await Promise.all([
+  const [{ data: ans }, { data: prev }, paid] = await Promise.all([
     supabase.from("cbt_attempt_answers").select("selected_answer,is_correct,cbt_questions(question_text,options,correct_answer,explanation,topic_tag,order_index)").eq("attempt_id", id),
-    supabase.from("cbt_attempts").select("score,total").eq("user_id", user.id).eq("cbt_set_id", a.cbt_set_id).lt("started_at", a.started_at).not("completed_at", "is", null).order("started_at", { ascending: false }).limit(1),
+    supabase.from("cbt_attempts").select("score,total").eq("user_id", user.id).eq("cbt_set_id", a.cbt_set_id).lt("started_at", a.started_at).not("completed_at", "is", null).order("started_at", { ascending: false }),
+    adminClient()?.from("xp_claims").select("xp").eq("user_id", user.id).eq("key", `quiz:${id}`).maybeSingle(),
   ]);
   const rows = ((ans ?? []) as unknown as Ans[]).filter((r) => r.cbt_questions).sort((x, y) => x.cbt_questions!.order_index - y.cbt_questions!.order_index);
 
   const score = a.score ?? 0, total = a.total ?? 0;
   const pct = total ? Math.round((score / total) * 100) : 0;
   const good = theory || pct >= 70;
-  const xp = score * 4 + 10;
+  // The XP that was really added, not a guess: a repeat pays less, and there's a limit per quiz and per day.
+  const best = prev?.length ? Math.max(...prev.map((x) => x.score ?? 0)) : null;
+  const full = quizXp(score, best), xp = (paid?.data?.xp as number | null | undefined) ?? Math.min(150, full);
+  const xpNote = xp < Math.min(150, full) ? "You've reached today's XP limit. It starts again at midnight." : full > 150 ? "One quiz can earn up to 150 XP."
+    : best !== null ? "You've done this quiz before, so XP is for new right answers." : "";
   const last = prev?.[0];
   const lastPct = last?.total ? Math.round((last.score / last.total) * 100) : null;
   const delta = lastPct === null ? null : pct - lastPct;
@@ -65,6 +72,7 @@ export default async function Results({ params }: { params: Promise<{ id: string
           ))}
         </div>
       )}
+      {!theory && xpNote && <p className="xs mu b7 text-center" style={{ marginTop: -6, position: "relative" }}>{xpNote}</p>}
       <div className="card flex items-center gap-3" style={{ padding: "12px 14px", position: "relative", borderColor: "var(--gold)", background: "color-mix(in srgb, var(--gold) 16%, var(--card))" }}>
         <Flame size={34} />
         <div>

@@ -1,11 +1,7 @@
 import { adminClient } from "@/lib/supabase/admin";
+import { nextStreak } from "@/lib/rules";
 
 const re = /^\d{4}-\d{2}-\d{2}$/;
-const prevDay = (d: string) => {
-  const t = new Date(d + "T00:00:00Z");
-  t.setUTCDate(t.getUTCDate() - 1);
-  return t.toISOString().slice(0, 10);
-};
 
 // The client sends its local date (YYYY-MM-DD) so Nigeria's timezone is respected. Accept it if within 2 days.
 export function cleanDay(d?: string) {
@@ -38,14 +34,16 @@ export async function recordPractice(
   const { data: pd } = await db.from("practice_days").select("seconds").eq("user_id", userId).eq("day", day).maybeSingle();
   await db.from("practice_days").upsert({ user_id: userId, day, seconds: (pd?.seconds ?? 0) + seconds });
 
-  const { data: p } = await db.from("profiles").select("streak_count,streak_best,last_practiced_date,xp").eq("id", userId).maybeSingle();
+  const [{ data: p }, { data: past }] = await Promise.all([
+    db.from("profiles").select("streak_count,streak_best,last_practiced_date,xp").eq("id", userId).maybeSingle(),
+    db.from("practice_days").select("day").eq("user_id", userId).order("day", { ascending: false }).limit(400),
+  ]);
   if (!p) return null;
-  let streak = p.streak_count ?? 0;
-  if (p.last_practiced_date !== day) streak = p.last_practiced_date === prevDay(day) ? streak + 1 : 1;
-  if (streak < 1) streak = 1;
+  // Practice for an older day (reading done offline, sent later) can fill a gap but never resets the streak.
+  const { streak, last } = nextStreak({ streak: p.streak_count ?? 0, last: p.last_practiced_date, day, days: (past ?? []).map((x) => x.day as string) });
   const best = Math.max(p.streak_best ?? 0, streak);
   // XP isn't written here: grant_xp already added it, and writing a total back could undo a +20 win bonus.
-  await db.from("profiles").update({ streak_count: streak, streak_best: best, last_practiced_date: day }).eq("id", userId);
+  await db.from("profiles").update({ streak_count: streak, streak_best: best, last_practiced_date: last }).eq("id", userId);
 
   const events: { user_id: string; kind: string; text: string; with_user?: string | null }[] = [{ user_id: userId, kind: o.kind, text: o.text, with_user: o.withUser ?? null }];
   if (streak !== p.streak_count && [3, 7, 14, 30, 50, 100].includes(streak)) {
