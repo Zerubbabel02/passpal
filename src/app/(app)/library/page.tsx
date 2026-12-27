@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import AskFiles from "@/components/AskFiles";
 import { createClient } from "@/lib/supabase/client";
 import { Icon, Verified } from "@/components/Icon";
 import { Kiki } from "@/components/Kiki";
@@ -596,6 +597,7 @@ function SchoolLibrary({ me, q, offline, start, shelf, nav, toMine }: {
   }
 
   const needle = q.trim().toLowerCase();
+  const canAsk = !!me?.dept && dept?.id === me.dept && level === me.level && !isRep;
   const verified = (r: Row) => !!(r.role && VERIFIED[r.role]);
   return (
     <>
@@ -634,7 +636,7 @@ function SchoolLibrary({ me, q, offline, start, shelf, nav, toMine }: {
             <FileRow key={r.id} r={r} href={itemHref(r.id, "p")} meta={<>{verified(r) && <Verified size={15} />}{kindLine(r, `${r.session || r.year ? ` · ${r.session || r.year}` : ""}${r.hidden ? " · Hidden" : ""}`)}</>} />
           ))}</List></div> : <Empty title="Nothing matches that" body="Try another word, or the course code." />;
         })()
-        : !items.length ? <Empty title="Nothing here yet" body="When your class rep adds handouts and past questions for this class, they appear here." />
+        : !items.length ? !canAsk && <Empty title="Nothing here yet" body="When this class's rep adds handouts and past questions, they appear here." />
         : (
           <>
             <Head title="Courses" sub={`${courses.length} with files`} />
@@ -644,6 +646,9 @@ function SchoolLibrary({ me, q, offline, start, shelf, nav, toMine }: {
             ))}</List>
           </>
         )}
+
+      {/* Asking is for your own class: its courses, at your level. */}
+      {canAsk && items !== null && !needle && <AskFiles level={level} empty={!items.length} hasRep={team.length > 0} />}
 
       {!isRep && !admin && (
         <Link href="/me/class-rep" className="xs b8" style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 14, color: "var(--p)" }}>

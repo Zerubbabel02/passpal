@@ -35,6 +35,25 @@ export function chatOpen(b: Pick<Booking, "status" | "chat_locked_at" | "expires
 export function sessionEnd(b: Pick<Booking, "starts_at" | "minutes">) {
   return b.starts_at ? Date.parse(b.starts_at) + (b.minutes ?? 60) * 60000 : 0;
 }
+export const sessionOver = (b: Pick<Booking, "status" | "starts_at" | "minutes">, now = Date.now()) => b.status === "accepted" && !!b.starts_at && sessionEnd(b) <= now;
+
+// "Did your session happen?" (components/SessionFollowUp.tsx): what each person can say. [id, words, small line]
+// self = the person answering couldn't make it. The student's and the tutor's lists are different on purpose.
+type Choice = [id: string, label: string, sub?: string];
+export const FOLLOW: Record<"moved" | "problem", Record<"student" | "tutor", Choice[]>> = {
+  moved: {
+    student: [["agreed", "We agreed a new time", "{name} gets your time in the chat"], ["later", "We haven't picked a time yet", "We'll ask you both again in 3 days"], ["off", "We don't need it any more", "This cancels the session"], ["other", "Other", "Type what you agreed"]],
+    tutor: [["agreed", "We agreed a new time", "Send {name} an offer with it"], ["later", "We haven't picked a time yet", "We'll ask you both again in 3 days"], ["other", "Other", "Type what you agreed"]],
+  },
+  problem: {
+    student: [["no_show", "{name} didn't come"], ["self", "I couldn't make it", "We'll tell {name} in the chat, so you can pick a new time"], ["tech", "The call or network didn't work"], ["short", "It ended too early"], ["other", "Other", "Type what happened"]],
+    tutor: [["no_show", "{name} didn't come"], ["self", "I couldn't make it", "We'll tell {name} in the chat, so you can pick a new time"], ["tech", "The call or network didn't work"], ["other", "Other", "Type what happened"]],
+  },
+};
+export const ASK_AFTER_MS = 2 * HOUR;       // both people are asked 2 hours after the agreed end
+export const ASK_AGAIN_MS = 3 * 24 * HOUR;  // "we moved it": asked again after this
+export const NO_ANSWER_MS = 48 * HOUR;      // nobody answered: the admin decides
+
 // Online rooms open from 10 minutes before the start until 30 minutes after the agreed end.
 export function roomWindowOpen(b: Pick<Booking, "starts_at" | "minutes">, now = Date.now()) {
   return !!b.starts_at && now >= Date.parse(b.starts_at) - JOIN_BEFORE_MS && now <= sessionEnd(b) + ROOM_AFTER_MS;

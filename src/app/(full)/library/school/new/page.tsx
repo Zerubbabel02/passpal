@@ -41,6 +41,10 @@ export default function NewSchoolItem() {
       setCls({ dept, deptName: d?.name ?? "", level, school: sch?.short ?? "" });
       const { data: cs } = await sb.rpc("school_courses").select("id, code");
       setCourses((cs ?? []) as Course[]);
+      // From "Your class needs files": the course and kind that were asked for.
+      if (qs.get("course")) setCid(qs.get("course")!);
+      const k = KINDS.find((x) => x === qs.get("kind"));
+      if (k) setKind(k);
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 

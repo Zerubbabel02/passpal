@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { BottomSheet, PageHead } from "@/components/Sheet";
@@ -30,6 +31,10 @@ type Tab = "reps" | "hidden" | "schools" | "depts" | "tutors" | "reports";
 export default function AdminView({ data }: { data: AdminData }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("reps");
+  useEffect(() => { // "Needs you" opens the right tab
+    const t = new URLSearchParams(location.search).get("tab");
+    if (["reps", "hidden", "schools", "depts", "tutors", "reports"].includes(t ?? "")) setTab(t as Tab);
+  }, []);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
   const [reject, setReject] = useState<{ kind: string; id: string } | null>(null);
@@ -55,7 +60,7 @@ export default function AdminView({ data }: { data: AdminData }) {
     ["depts", "Departments", data.depts.length], ["tutors", "Tutors", data.tutors.length], ["reports", "Reports", data.reports.length]];
   return (
     <main className="pgf flex flex-col gap-4">
-      <PageHead title="Admin" back="/me/settings/study" />
+      <PageHead title="Admin" back="/me/settings/study" right={<Link href="/admin/needs" className="chip" style={{ height: 40 }}>Needs you</Link>} />
       <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", paddingBottom: 2 }}>
         {tabs.map(([t, l, n]) => <button key={t} className={`chip${tab === t ? " on" : ""}`} onClick={() => setTab(t)}>{l}{n ? ` (${n})` : ""}</button>)}
       </div>
@@ -178,7 +183,8 @@ export default function AdminView({ data }: { data: AdminData }) {
                 {data.chat.filter((m) => m.booking_id === r.booking_id).map((m) => <p key={m.id} className="xs" style={{ overflowWrap: "anywhere" }}><b>{m.sender_id ? who(m.sender_id).split(" (")[0] : "PassPal"}:</b> {m.kind === "offer" ? "(sent an offer)" : m.body}</p>)}
               </div></details>
             <div className="flex gap-2 flex-wrap">
-              <button className="chip" disabled={!!busy} onClick={() => act({ kind: "report", id: r.id, decision: "dismiss" })}>Close, no fault</button>
+              <button className="chip" disabled={!!busy} onClick={() => act({ kind: "report", id: r.id, decision: "dismiss" })}>{r.kind === "problem" ? "It happened, no fault" : "Close, no fault"}</button>
+              {r.kind === "problem" && <button className="chip" disabled={!!busy} onClick={() => act({ kind: "report", id: r.id, decision: "not_held" })}>It didn&apos;t happen, no fault</button>}
               {r.kind === "problem" && <button className="chip on" disabled={!!busy} onClick={() => act({ kind: "report", id: r.id, decision: "tutor_fault" })}>Close, tutor at fault</button>}
             </div>
           </div>

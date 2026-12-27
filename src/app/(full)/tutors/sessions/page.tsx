@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { PageHead } from "@/components/Sheet";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { timeAgo } from "@/lib/library";
-import { BOOKING_COLS, STATUS, whenText, type Booking } from "@/lib/sessions";
+import { BOOKING_COLS, STATUS, sessionOver, whenText, type Booking } from "@/lib/sessions";
 
 type Pf = { id: string; display_name: string | null; full_name: string | null; avatar_url: string | null };
 type Chat = { booking_id: string; last_body: string | null; last_kind: string | null; last_at: string | null; unread: number };
@@ -57,7 +57,7 @@ export default function Sessions() {
         const asTutor = b.tutor_id === me;
         const other = asTutor ? b.student_id : b.tutor_id;
         const code = (Array.isArray(b.courses) ? b.courses[0] : b.courses)?.code;
-        const [label, tc] = STATUS[b.status] ?? [b.status, ""];
+        const [label, tc] = sessionOver(b) ? ["Did it happen?", "y"] : STATUS[b.status] ?? [b.status, ""];
         const c = chats[b.id];
         return (
           <Link key={b.id} href={`/tutors/sessions/${b.id}`} className="card flex items-center gap-3" style={{ padding: 14 }}>

@@ -1,8 +1,22 @@
 import { NextResponse } from "next/server";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
-import { pushTo } from "@/lib/push";
+import { broadcast, pushTo } from "@/lib/push";
+import { payMode } from "@/lib/plan";
+import { naira } from "@/lib/premium";
+import { sendBack } from "@/lib/refunds";
+import { NEWS, needs } from "@/lib/needs";
 import { levelLabel } from "@/lib/levels";
+
+// How many things are waiting, for the number next to "Needs you" in Settings.
+export async function GET() {
+  const { supabase, user } = await authed();
+  if (!user) return NOT_SIGNED_IN(supabase);
+  const { data: isAdmin } = await supabase.rpc("is_admin");
+  const db = isAdmin ? adminClient() : null;
+  if (!db) return fail("Admins only.", 403);
+  return NextResponse.json({ needs: (await needs(db)).filter((n) => !NEWS.includes(n.kind)).length });
+}
 
 // Everything the admin screen (/admin) changes: class rep applications, class roles, school and department
 // requests, tutor checks, chat reports and rating comments. Admins only (the owner for now).
@@ -77,11 +91,32 @@ export async function POST(request: Request) {
     case "report": {
       const { data: r } = await db.from("booking_reports").select("id,booking_id,kind").eq("id", id).eq("status", "open").maybeSingle();
       if (!r) return fail("That report was already handled.", 409);
-      const atFault = b.decision === "tutor_fault";
-      await db.from("booking_reports").update({ status: "closed", outcome: atFault ? "tutor_fault" : "no_fault", closed_at: now, closed_by: user.id }).eq("id", id);
+      const atFault = b.decision === "tutor_fault", didnt = b.decision === "not_held"; // it didn't happen, and it's nobody's fault
+      await db.from("booking_reports").update({ status: "closed", outcome: atFault ? "tutor_fault" : didnt ? "not_held" : "no_fault", closed_at: now, closed_by: user.id }).eq("id", id);
       // A session problem held its chat open and its result back. Closing it settles the session.
-      if (r.kind === "problem" && r.booking_id) await db.from("bookings").update({ chat_locked_at: now, ...(atFault ? { against_tutor: true } : { confirmed_at: now }) }).eq("id", r.booking_id);
+      if (r.kind === "problem" && r.booking_id) await db.from("bookings").update({ chat_locked_at: now, ...(didnt ? { status: "cancelled", cancelled_by: null } : { status: "completed", done_at: now, ...(atFault ? { against_tutor: true } : { confirmed_at: now }) }) }).eq("id", r.booking_id);
       return NextResponse.json({ ok: true });
+    }
+    // Needs you (/admin/needs): a session nobody answered for, "I've seen this", and trying a stuck refund again.
+    case "session": {
+      const { data: b2 } = await db.from("bookings").select("id,student_id,tutor_id,status").eq("id", id).maybeSingle();
+      if (!b2 || b2.status !== "accepted") return fail("That session was already settled.", 409);
+      const { error } = await db.from("bookings").update(approve ? { status: "completed", done_at: now, confirmed_at: now } : { status: "cancelled", cancelled_by: null, chat_locked_at: now }).eq("id", id);
+      if (error) return fail("Couldn't save that. Try again.", 502);
+      await db.from("booking_messages").insert({ booking_id: id, kind: "system", body: approve ? "PassPal marked this session as done, because nobody answered." : "PassPal closed this session as not held, because nobody answered." });
+      await db.from("admin_alerts").update({ closed_at: now, closed_by: user.id }).eq("booking_id", id).is("closed_at", null);
+      await broadcast(`booking:${id}`, "changed");
+      return NextResponse.json({ ok: true });
+    }
+    case "alert": {
+      const { error } = await db.from("admin_alerts").update({ closed_at: now, closed_by: user.id }).eq("id", id);
+      return error ? fail("Couldn't save that. Try again.", 502) : NextResponse.json({ ok: true });
+    }
+    case "refund_again": {
+      const { data: p } = await db.from("payments").select("id,user_id,reference,amount,mode,status,refund_status").eq("id", id).maybeSingle();
+      if (!p || p.mode !== payMode() || p.status !== "review" || p.refund_status !== "starting") return fail("There's no refund waiting on that payment.", 409);
+      const sent = await sendBack(db, p, `The amount didn't match a ${naira(p.amount)} pass. No Premium was given.`).catch(() => false);
+      return sent ? NextResponse.json({ ok: true }) : fail("Paystack still didn't accept it. Check your balance on Paystack, then try again.", 502);
     }
     case "comment": {
       const { error } = await db.from("tutor_ratings").update({ comment_removed_at: now }).eq("id", id);

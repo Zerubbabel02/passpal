@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Icon } from "@/components/Icon";
 import { Avatar } from "@/components/Kiki";
 import { TYPE, timeAgo } from "@/lib/library";
+import { WHAT, type Asked } from "@/components/AskFiles";
 import { classLabel, roleName, untilLabel, type Role, type TeamMember } from "@/lib/classRep";
 import { levelLabel } from "@/lib/levels";
 
@@ -16,6 +17,8 @@ export default function RepDashboard({ role, me }: { role: Role; me: string }) {
   const sb = createClient();
   const [team, setTeam] = useState<TeamMember[] | null>(null);
   const [items, setItems] = useState<Item[] | null>(null);
+  const [asked, setAsked] = useState<Asked[]>([]);
+  const [allAsked, setAllAsked] = useState(false);
 
   useEffect(() => {
     try { localStorage.setItem(`pp-rep-seen-${role.id}`, "1"); } catch {}
@@ -25,6 +28,7 @@ export default function RepDashboard({ role, me }: { role: Role; me: string }) {
       .eq("school_id", role.school_id).eq("department_id", role.department_id).eq("level", role.level).neq("status", "removed")
       .order("created_at", { ascending: false }).limit(100)
       .then(({ data }) => setItems((data ?? []) as Item[]));
+    fetch(`/api/school-library/request?dept=${role.department_id}&level=${role.level}`).then((r) => r.json()).then((j) => setAsked(j.on ? j.courses : [])).catch(() => {});
   }, [role.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const mine = (items ?? []).filter((i) => i.uploaded_by === me);
@@ -51,6 +55,29 @@ export default function RepDashboard({ role, me }: { role: Role; me: string }) {
           <div className="card flat flex-1" style={{ padding: "8px 12px" }}><p className="f" style={{ fontSize: 22, fontWeight: 700 }}>{items ? hidden.length : "…"}</p><p className="xs mu b8">hidden</p></div>
         </div>
       </div>
+
+      {asked.length > 0 && (
+        <div>
+          <p className="h3">Your class needs files</p>
+          <p className="xs mu b7" style={{ margin: "4px 0 8px" }}>When you add one, everyone who asked for it gets a message.</p>
+          <div className="flex flex-col gap-2">
+            {(allAsked ? asked : asked.slice(0, 5)).map((c, i) => {
+              const kinds = WHAT.filter(([k]) => c.kinds[k]).sort((a, b) => c.kinds[b[0]] - c.kinds[a[0]]);
+              return (
+                <div key={c.id} className="card flex items-center gap-3" style={{ padding: "10px 12px", borderColor: i ? undefined : "var(--gold)" }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p className="h3" style={{ fontSize: 15.5 }}>{c.code}</p>
+                    <p className="xs mu b8">{c.people} {c.people === 1 ? "student" : "students"} asked</p>
+                    <p className="xs mu b7">{kinds.map(([k, l]) => `${l} (${c.kinds[k]})`).join(" · ")}</p>
+                  </div>
+                  <Link href={`/library/school/new?${classQs}&course=${c.id}&kind=${kinds[0]?.[0] ?? "handout"}`} className="btn sm2" style={{ width: "auto", flex: "none" }}>Add file</Link>
+                </div>
+              );
+            })}
+          </div>
+          {asked.length > 5 && !allAsked && <button className="btn sec sm2" style={{ marginTop: 8 }} onClick={() => setAllAsked(true)}>Show {asked.length - 5} more</button>}
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         <Link href={`/library/school/new?${classQs}`} className="btn"><Icon name="plus" size={20} sw={3} />Add a handout or past question</Link>

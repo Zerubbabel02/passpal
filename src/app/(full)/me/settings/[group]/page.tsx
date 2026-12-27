@@ -34,13 +34,17 @@ export default function SettingsGroup({ params }: { params: Promise<{ group: str
   const [pushMsg, setPushMsg] = useState("");
   const [usage, setUsage] = useState<{ count: number; bytes: number } | null>(null);
   const [admin, setAdmin] = useState(false);
+  const [waiting, setWaiting] = useState<number | null>(null); // things on the admin's Needs you page
   const [repLabel, setRepLabel] = useState("");
 
   useEffect(() => {
     if (new URLSearchParams(location.search).get("goal")) setSheet("goal");
     pushState().then(setPush);
     offlineUsage().then(setUsage);
-    sb.rpc("is_admin").then(({ data }) => setAdmin(!!data));
+    sb.rpc("is_admin").then(({ data }) => {
+      setAdmin(!!data);
+      if (data) fetch("/api/admin").then((r) => r.json()).then((j) => setWaiting(j.needs ?? null)).catch(() => {});
+    });
     sb.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       setUid(user.id);
@@ -101,7 +105,7 @@ export default function SettingsGroup({ params }: { params: Promise<{ group: str
     study: [
       <Row key="g" label="Daily goal" value={formatMins(p.daily_goal_minutes ?? 20)} onClick={() => setSheet("goal")} />,
       <Row key="cr" label="Class rep" value={repLabel || "Apply or manage"} href="/me/class-rep" />,
-      ...(admin ? [<Row key="ad" label="Admin" value="Reps, requests, tutors" href="/admin" />] : []),
+      ...(admin ? [<Row key="ny" label="Needs you" value={waiting === null ? "" : waiting ? `${waiting} waiting` : "Nothing"} href="/admin/needs" />, <Row key="ad" label="Admin" value="Reps, requests, tutors" href="/admin" />] : []),
     ],
     notifications: [
       <Row key="pn" label="Phone notifications" value={push ? PUSH_LABEL[push] : "..."} onClick={togglePush} />,

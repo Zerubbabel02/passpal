@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
+import { pushTo } from "@/lib/push";
 
 const TYPES = ["past_question", "handout", "notes"];
 
@@ -52,5 +53,17 @@ export async function POST(request: Request) {
   }).select("id").single();
   if (error || !item) return fail(/library_items_school_file/.test(error?.message || "") ? "This file is already in the library." : "Couldn't add it. Try again.", 502);
   await db.from("library_moderation").insert({ item_id: item.id, action: "add", by_user: user.id });
+  if (courseId) after(() => arrived(item.id, { school_id: schoolId, department_id: deptId, level, course_id: courseId!, kind: itemType }, user.id));
   return NextResponse.json({ id: item.id });
+}
+
+// Classmates who asked for this (AskFiles) hear that it's here, and their request is done.
+async function arrived(itemId: string, what: { school_id: string; department_id: string; level: string; course_id: string; kind: string }, by: string) {
+  const db = adminClient()!;
+  const { data } = await db.from("library_requests").update({ done_at: new Date().toISOString() }).match(what).is("done_at", null).select("user_id");
+  const to = (data ?? []).map((r) => r.user_id as string).filter((x) => x !== by);
+  if (!to.length) return;
+  const { data: c } = await db.from("courses").select("code").eq("id", what.course_id).maybeSingle();
+  await pushTo(to, { kind: "share", title: `${c?.code ?? "Your course"}: ${what.kind === "past_question" ? "a past question is" : what.kind === "notes" ? "notes are" : "a handout is"} here`,
+    body: "You asked for it, and it's in the School library now.", url: `/library/item/${itemId}?k=p`, tag: `file-${what.course_id}` }, { ttl: 3 * 86400 }).catch(() => 0);
 }

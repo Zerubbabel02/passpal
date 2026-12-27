@@ -6,7 +6,9 @@ import { BottomSheet, PageHead } from "@/components/Sheet";
 import { Avatar } from "@/components/Kiki";
 import { Icon } from "@/components/Icon";
 import { channel, liveAuth } from "@/lib/live";
-import { BOOKING_COLS, chatOpen, hasRequestedTime, JOIN_BEFORE_MS, lengthText, maxPrice, modeText, priceText, RATE_WINDOW_MS, roomWindowOpen, STATUS, whenText, type Booking, type ChatMessage, type Offer } from "@/lib/sessions";
+import { FollowCard, FollowSheets, type FollowSheet } from "@/components/SessionFollowUp";
+import { overlaps } from "@/lib/rules";
+import { clockText, sessionEnd, sessionOver, BOOKING_COLS, chatOpen, hasRequestedTime, JOIN_BEFORE_MS, lengthText, maxPrice, modeText, priceText, RATE_WINDOW_MS, roomWindowOpen, STATUS, whenText, type Booking, type ChatMessage, type Offer } from "@/lib/sessions";
 
 type Pf = { display_name: string | null; full_name: string | null; avatar_url: string | null };
 type Lib = { id: string; title: string; isSet: boolean };
@@ -39,7 +41,11 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
   const [roomsOn, setRoomsOn] = useState(false);
   const [room, setRoom] = useState<string | null>(null);
   const [ask, setAsk] = useState<Ask>(null);
-  const [sheet, setSheet] = useState<"" | "offer" | "share" | "meet" | "more" | "report" | "problem" | "rate">("");
+  const [sheet, setSheet] = useState<"" | "offer" | "share" | "meet" | "more" | "report" | "rate">("");
+  const [follow, setFollow] = useState<FollowSheet>("");
+  const [told, setTold] = useState(false); // I already said there was a problem
+  const [askFrom, setAskFrom] = useState<string | null>(null); // we said it was moved: ask again from then
+  const [clash, setClash] = useState(""); // the tutor is already booked at the asked time
   const [lib, setLib] = useState<Lib[] | null>(null);
   const [o, setO] = useState({ when: localNow(), minutes: 60, mode: "in_person", place: "", amount: 0 });
   const [meet, setMeet] = useState("");
@@ -75,6 +81,20 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
     setBlockedByMe(!!blocks?.length);
     setRated(!!rate);
     api({ action: "read" }, true);
+    const isTutor = bk.tutor_id === user.id;
+    if (bk.status === "accepted" || bk.status === "completed") {
+      const { data: f } = await sb.from("bookings").select("ask_from,student_answer,tutor_answer").eq("id", id).maybeSingle();
+      setTold((isTutor ? f?.tutor_answer : f?.student_answer) === "problem");
+      setAskFrom(f?.ask_from ?? null);
+    }
+    // Tell the tutor before they tap Accept that they're already booked then.
+    if (isTutor && hasRequestedTime(bk)) {
+      const { data: agreed } = await sb.from("bookings").select("student_id,tutor_id,starts_at,minutes").eq("status", "accepted").not("starts_at", "is", null).neq("id", id).limit(200);
+      const hit = (agreed ?? []).find((x) => overlaps(x, { starts_at: bk.preferred_at, minutes: bk.minutes }));
+      if (!hit) { setClash(""); return; }
+      const { data: w } = await sb.from("public_profiles").select("display_name,full_name").eq("id", hit.tutor_id === user.id ? hit.student_id : hit.tutor_id).maybeSingle();
+      setClash(`You have a session with ${w?.display_name || (w?.full_name || "").split(" ")[0] || "someone"} on ${whenText(hit.starts_at)} to ${clockText(sessionEnd(hit)).toLowerCase()}.`);
+    }
   }
 
   async function api(body: Record<string, unknown>, quiet = false) {
@@ -149,6 +169,9 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
   const open = chatOpen(b);
   const canWrite = open && !blockedByMe;
   const started = !b.starts_at || Date.parse(b.starts_at) <= Date.now();
+  const over = sessionOver(b) && !(askFrom && Date.parse(askFrom) > Date.now());
+  const said = <div className="card flat" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)" }}><p className="sm b8">Thanks for telling us.</p><p className="xs mu b7" style={{ marginTop: 3 }}>PassPal&apos;s team will look at this within a day. The session stays open until then.</p></div>;
+  const yes = () => doit({ action: asTutor ? "done" : "confirm" }).then((j) => { if (j && !asTutor) setSheet("rate"); });
   const online = b.status === "accepted" && b.mode === "online" && !!b.starts_at;
   const canRate = !asTutor && !!b.confirmed_at && !rated && Date.now() - Date.parse(b.confirmed_at) < RATE_WINDOW_MS;
 
@@ -164,7 +187,8 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
       </div>
 
       {/* What was agreed, and what to do next. */}
-      {b.status === "accepted" && (
+      {over && (told ? said : <FollowCard b={b} name={name} code={code} busy={busy} onYes={yes} onSheet={(s) => { setErr(""); setFollow(s); }} />)}
+      {b.status === "accepted" && !over && (
         <div className="card flat flex flex-col gap-2" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)", background: "var(--pt)" }}>
           {b.starts_at
             ? <p className="sm b8"><Icon name="calendar" size={15} style={{ display: "inline-block", verticalAlign: -2, marginRight: 5 }} />{whenText(b.starts_at)} · {lengthText(b.minutes ?? 60)} · {priceText(b.amount)}{b.place ? ` · ${b.place}` : ""}</p>
@@ -178,7 +202,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
           {!!b.amount && <p className="xs mu b7">Payment coming soon.</p>}
           <div className="flex gap-2 flex-wrap">
             {asTutor && started && <button className="btn sm2" style={{ flex: 1 }} disabled={busy} onClick={() => setAsk("done")}>Mark as done</button>}
-            {!asTutor && started && <button className="btn sm2" style={{ flex: 1 }} disabled={busy} onClick={() => doit({ action: "confirm" }).then((j) => { if (j) setSheet("rate"); })}>The session happened</button>}
+            {!asTutor && started && <button className="btn sm2" style={{ flex: 1 }} disabled={busy} onClick={yes}>It happened</button>}
             <button className="btn sec sm2" style={{ flex: 1 }} disabled={busy} onClick={() => setAsk("cancel")}>Cancel session</button>
           </div>
         </div>
@@ -192,10 +216,15 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
           {Date.parse(b.preferred_at!) < Date.now()
             ? <p className="xs b8" style={{ color: "var(--tail)" }}>That time has passed. {asTutor ? "Suggest a new time." : "Your tutor can suggest a new time."}</p>
             : <p className="xs mu b7">{asTutor ? "Accept to book it as it is, or suggest a different time, length or price." : `Waiting for ${name} to accept, or to suggest a change.`}{b.expires_at ? ` No answer by ${whenText(b.expires_at)} and this request expires.` : ""}</p>}
+          {asTutor && clash && Date.parse(b.preferred_at!) >= Date.now() && (
+            <div className="card flat" role="alert" style={{ padding: "9px 12px", borderColor: "var(--tail)", background: "color-mix(in srgb, var(--tail) 9%, var(--card))" }}>
+              <p className="sm b9">You&apos;re already booked then</p><p className="xs b7" style={{ marginTop: 2 }}>{clash}</p>
+            </div>
+          )}
           {asTutor ? <>
-            {Date.parse(b.preferred_at!) >= Date.now() && <button className="btn sm2" disabled={busy} onClick={() => { setPlace(""); setErr(""); setAsk("accept"); }}>Accept</button>}
+            {!clash && Date.parse(b.preferred_at!) >= Date.now() && <button className="btn sm2" disabled={busy} onClick={() => { setPlace(""); setErr(""); setAsk("accept"); }}>Accept</button>}
             <div className="flex gap-2">
-              <button className="btn sec sm2" style={{ flex: 1.5, whiteSpace: "nowrap" }} disabled={busy} onClick={() => { setO({ when: Date.parse(b.preferred_at!) > Date.now() ? toLocal(b.preferred_at!) : localNow(), minutes: b.minutes!, mode: b.mode === "online" ? "online" : "in_person", place: "", amount: b.amount ?? 0 }); setSheet("offer"); }}>Suggest a change</button>
+              <button className="btn sec sm2" style={{ flex: 1.5, whiteSpace: "nowrap" }} disabled={busy} onClick={() => { setO({ when: Date.parse(b.preferred_at!) > Date.now() ? toLocal(b.preferred_at!) : localNow(), minutes: b.minutes!, mode: b.mode === "online" ? "online" : "in_person", place: "", amount: b.amount ?? 0 }); setSheet("offer"); }}>{clash ? "Suggest another time" : "Suggest a change"}</button>
               <button className="btn sec sm2" style={{ flex: 1 }} disabled={busy} onClick={() => setAsk("decline")}>Decline</button>
             </div>
           </> : <button className="btn sec sm2" disabled={busy} onClick={() => setAsk("cancel")}>Cancel request</button>}
@@ -208,13 +237,13 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
             : <button className="btn sec sm2" disabled={busy} onClick={() => setAsk("cancel")}>Cancel request</button>}
         </div>
       ))}
-      {!asTutor && b.status === "completed" && !b.confirmed_at && (
+      {!asTutor && b.status === "completed" && !b.confirmed_at && (told ? said :
         <div className="card flat flex flex-col gap-2" style={{ marginTop: 12, padding: 12, borderColor: "var(--gold)" }}>
           <p className="h3" style={{ fontSize: 15.5 }}>Did the session happen?</p>
           <p className="xs mu b7">No answer in 48 hours counts as yes.</p>
           <div className="flex gap-2">
-            <button className="btn sec sm2" style={{ flex: 1 }} disabled={busy} onClick={() => { setReason(""); setSheet("problem"); }}>There was a problem</button>
-            <button className="btn sm2" style={{ flex: 1 }} disabled={busy} onClick={() => doit({ action: "confirm" }).then((j) => { if (j) setSheet("rate"); })}>Yes, it happened</button>
+            <button className="btn sec sm2" style={{ flex: 1 }} disabled={busy} onClick={() => { setErr(""); setFollow("problem"); }}>There was a problem</button>
+            <button className="btn sm2" style={{ flex: 1 }} disabled={busy} onClick={yes}>Yes, it happened</button>
           </div>
         </div>
       )}
@@ -333,10 +362,14 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
         </div>
       </BottomSheet>
 
-      <BottomSheet open={sheet === "report" || sheet === "problem"} onClose={() => setSheet("")}>
-        <p className="h2">{sheet === "problem" ? "What went wrong?" : "Report this chat"}</p>
+      <FollowSheets sheet={follow} asTutor={asTutor} name={name} busy={busy} err={err} onClose={() => setFollow("")}
+        onOffer={() => { setFollow(""); setO({ when: localNow(), minutes: b.minutes ?? 60, mode: b.mode === "online" ? "online" : "in_person", place: b.place ?? "", amount: b.amount ?? 0 }); setSheet("offer"); }}
+        onSend={async (body) => { const j = await doit({ action: "followup", ...body }); if (j) { setFollow(""); setNote(body.answer === "problem" && body.why !== "self" ? "Thanks. PassPal's team will look at this within a day." : body.why === "off" ? "" : "Thanks. We'll ask again in 3 days."); } }} />
+
+      <BottomSheet open={sheet === "report"} onClose={() => setSheet("")}>
+        <p className="h2">Report this chat</p>
         <p className="sm mu b7" style={{ margin: "8px 0 12px", lineHeight: 1.45 }}>PassPal&apos;s team replies within a day. Staff read a chat only after a report like this one.</p>
-        <textarea className="inp" style={{ minHeight: 100 }} maxLength={1000} placeholder={sheet === "problem" ? "e.g. The tutor didn't come." : "Tell us what happened."} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <textarea className="inp" style={{ minHeight: 100 }} maxLength={1000} placeholder="Tell us what happened." value={reason} onChange={(e) => setReason(e.target.value)} />
         {err && <p className="xs b8" style={{ color: "var(--tail)", marginTop: 8 }}>{err}</p>}
         <button className="btn" style={{ marginTop: 12 }} disabled={busy || reason.trim().length < 3} onClick={async () => { const j = await doit({ action: sheet, reason }); if (j) setNote("Thanks. PassPal's team will look at this within a day."); }}>Send</button>
       </BottomSheet>
@@ -353,7 +386,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
       </BottomSheet>
 
       <BottomSheet open={sheet === "offer"} onClose={() => setSheet("")}>
-        <p className="h2">{hasRequestedTime(b) ? "Suggest a change" : "Send an offer"}</p>
+        <p className="h2">{hasRequestedTime(b) ? "Suggest a change" : b.status === "accepted" ? "Set the new time" : "Send an offer"}</p>
         <div className="flex flex-col gap-3" style={{ marginTop: 14 }}>
           <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Date and time</p><input className="inp" type="datetime-local" value={o.when} onChange={(e) => setO({ ...o, when: e.target.value })} /></label>
           <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Length</p>

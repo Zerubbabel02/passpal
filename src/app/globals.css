@@ -612,6 +612,16 @@ html[data-theme=dark] .kdeco-haze, html[data-theme=dark] .kdeco-leaf, html[data-
 .ptk[aria-pressed=true] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--card)); }
 .ptk-c { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--tabi); color: var(--onp); }
 .ptk[aria-pressed=true] .ptk-c, .ptk-c[data-on] { background: var(--c); border-color: var(--c); }
+/* Needs you (admin). */
+.nd { display: flex; gap: 12px; padding: 13px; align-items: flex-start; }
+.nd .btn { padding: 0 18px; }
+.nd-t { padding: 4px 14px; }
+.nd-t p { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 42px; font-size: 14px; }
+.nd-t p + p { border-top: 2px solid var(--cb); }
+.nd-t span { color: var(--muted); font-weight: 700; flex: none; }
+.ptk[data-on] { border-color: var(--c); background: color-mix(in srgb, var(--c) 9%, var(--card)); }
+.ptk[data-on] .ptk-c { background: var(--c); border-color: var(--c); }
+.ptk-c.rd { border-radius: 50%; }
 .ptk-t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Chat text ---------- */

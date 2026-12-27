@@ -3,7 +3,8 @@ import { authed, fail, NOT_SIGNED_IN } from "@/lib/api";
 import { adminClient } from "@/lib/supabase/admin";
 import { broadcast, pushTo } from "@/lib/push";
 import { firstName } from "@/lib/me";
-import { BOOKING_COLS, chatOpen, lengthText, MAX_MESSAGES_PER_MINUTE, MAX_OPEN_REQUESTS, maskContacts, maxPrice, meetLink, modeText, priceText, RATE_WINDOW_MS, REQUEST_LENGTHS, requestPrice, whenText, type Booking, type Offer } from "@/lib/sessions";
+import { overlaps } from "@/lib/rules";
+import { ASK_AGAIN_MS, BOOKING_COLS, FOLLOW, clockText, sessionEnd, sessionOver, chatOpen, lengthText, MAX_MESSAGES_PER_MINUTE, MAX_OPEN_REQUESTS, maskContacts, maxPrice, meetLink, modeText, priceText, RATE_WINDOW_MS, REQUEST_LENGTHS, requestPrice, whenText, type Booking, type Offer } from "@/lib/sessions";
 
 type Row = Booking & { first_reply_at: string | null; student_read_at: string | null; tutor_read_at: string | null };
 const OK = (extra: Record<string, unknown> = {}) => NextResponse.json({ ok: true, ...extra });
@@ -26,6 +27,16 @@ export async function POST(request: Request) {
     return !!data?.length;
   };
 
+  // Who of these two already has an agreed session at that time? The database refuses it too (035), for two taps at once.
+  const busyThen = async (startsAt: string, minutes: number, ids: string[], notId = "") => {
+    const from = new Date(Date.parse(startsAt) - 9 * 3600000).toISOString(), to = new Date(Date.parse(startsAt) + minutes * 60000).toISOString();
+    const { data } = await db.from("bookings").select("id,student_id,tutor_id,starts_at,minutes").eq("status", "accepted").gt("starts_at", from).lt("starts_at", to)
+      .or(ids.map((x) => `student_id.eq.${x},tutor_id.eq.${x}`).join(","));
+    const hit = (data ?? []).find((x) => x.id !== notId && overlaps(x, { starts_at: startsAt, minutes }));
+    if (!hit) return null;
+    return { mine: [hit.student_id, hit.tutor_id].includes(user.id), text: `${whenText(hit.starts_at)} to ${clockText(sessionEnd(hit)).toLowerCase()}` };
+  };
+
   if (action === "request") {
     const tutorId = String(a.tutorId || "");
     const body = maskContacts(text(a.message, 2000));
@@ -44,6 +55,8 @@ export async function POST(request: Request) {
     const minutes = Math.round(Number(a.minutes)) || 0;
     if (minutes && !REQUEST_LENGTHS.includes(minutes)) return fail("Pick how long the session lasts.");
     if (minutes && (!preferred || Date.parse(preferred) < Date.now())) return fail("Pick a day and time that hasn't passed yet.");
+    const busy = minutes && preferred ? await busyThen(preferred, minutes, [user.id, tutorId]) : null;
+    if (busy) return fail(busy.mine ? `You already have a session then (${busy.text}). Pick another time.` : "This tutor is already booked at that time. Pick another time.", 409);
     const courseId = typeof a.courseId === "string" && a.courseId ? a.courseId : null;
     const now = new Date().toISOString();
     const { data: made, error } = await db.from("bookings").insert({ student_id: user.id, tutor_id: tutorId, course_id: courseId, amount: minutes ? requestPrice(tutor.hourly_rate, minutes) : tutor.hourly_rate ?? null,
@@ -77,6 +90,10 @@ export async function POST(request: Request) {
   };
   const changed = () => broadcast(`booking:${b.id}`, "changed");
   const ping = (title: string, body: string) => pushTo([other], { kind: "session", url: `/tutors/sessions/${b.id}`, tag: `chat-${b.id}`, title, body }, { ttl: 86400 }).catch(() => 0);
+  const clashText = (c: { mine: boolean; text: string }, them: string) => (c.mine ? `You already have a session then (${c.text}). Pick another time.` : `${them} already has another session then. Pick another time.`);
+  const isClash = (e: { message: string } | null) => !!e && /SESSION_CLASH/.test(e.message);
+  // A new time was agreed, so "Did your session happen?" starts again. (Fine if SQL 035 hasn't run yet.)
+  const askAfresh = () => db.from("bookings").update({ ask_from: null, asked_at: null, student_answer: null, tutor_answer: null }).eq("id", b.id);
   const closeOffers = () => db.from("booking_offers").update({ status: "closed" }).eq("booking_id", b.id).eq("status", "open");
 
   switch (action) {
@@ -113,6 +130,8 @@ export async function POST(request: Request) {
       const most = maxPrice(b, minutes);
       if (amount > most) return fail(`The most you can charge for ${lengthText(minutes)} is ${priceText(most)}. To charge more, raise your rate on your tutor listing.`);
       if (mode === "in_person" && !place) return fail("Say where you'll meet.");
+      const busy = await busyThen(new Date(startsAt).toISOString(), minutes, [user.id], b.id);
+      if (busy) return fail(clashText(busy, "Your student"), 409);
       await db.from("booking_offers").update({ status: "replaced" }).eq("booking_id", b.id).eq("status", "open");
       const { data: offer, error } = await db.from("booking_offers").insert({ booking_id: b.id, starts_at: new Date(startsAt).toISOString(), minutes, mode, place: mode === "online" ? null : place, amount }).select("id").single();
       if (error || !offer) return fail("Couldn't send the offer. Try again.", 502);
@@ -136,8 +155,12 @@ export async function POST(request: Request) {
         return OK();
       }
       if (Date.parse(offer.starts_at) < Date.now()) return refuse("That time has passed. Ask for a new offer.");
+      const busy = await busyThen(offer.starts_at, offer.minutes, [b.student_id, b.tutor_id], b.id);
+      if (busy) return refuse(clashText(busy, "Your tutor"));
+      const { error: taken } = await db.from("bookings").update({ status: "accepted", agreed_at: stamp(), starts_at: offer.starts_at, minutes: offer.minutes, mode: offer.mode, place: offer.place, amount: offer.amount, expires_at: null }).eq("id", b.id);
+      if (taken) return isClash(taken) ? refuse("One of you was just booked for another session then. Ask for a different time.") : fail("Couldn't book it. Try again.", 502);
       await db.from("booking_offers").update({ status: "accepted" }).eq("id", offer.id);
-      await db.from("bookings").update({ status: "accepted", agreed_at: stamp(), starts_at: offer.starts_at, minutes: offer.minutes, mode: offer.mode, place: offer.place, amount: offer.amount, expires_at: null }).eq("id", b.id);
+      await askAfresh();
       await say({ system: true, body: `Session agreed: ${whenText(offer.starts_at)}, ${lengthText(offer.minutes)}, ${modeText(offer.mode).toLowerCase()}.` });
       await changed();
       await ping(`${myName} accepted your offer`, `${whenText(offer.starts_at)} · ${lengthText(offer.minutes)}`);
@@ -150,8 +173,11 @@ export async function POST(request: Request) {
       if (!b.preferred_at || !b.minutes) return refuse("This request has no time set. Send an offer instead.");
       if (Date.parse(b.preferred_at) < Date.now()) return refuse("That time has passed. Suggest a change instead.");
       const place = b.mode === "in_person" ? maskContacts(text(a.place, 120)).text || null : null;
-      const { data: done } = await db.from("bookings").update({ status: "accepted", agreed_at: stamp(), starts_at: b.preferred_at, place, expires_at: null, ...(b.first_reply_at ? {} : { first_reply_at: stamp() }) })
+      const busy = await busyThen(b.preferred_at, b.minutes, [b.student_id, b.tutor_id], b.id);
+      if (busy) return refuse(clashText(busy, "Your student"));
+      const { data: done, error: taken } = await db.from("bookings").update({ status: "accepted", agreed_at: stamp(), starts_at: b.preferred_at, place, expires_at: null, ...(b.first_reply_at ? {} : { first_reply_at: stamp() }) })
         .eq("id", b.id).eq("status", "requested").select("id");
+      if (isClash(taken)) return refuse("One of you was just booked for another session then. Suggest a different time.");
       if (!done?.length) return refuse();
       await closeOffers();
       await say({ system: true, body: `Session agreed: ${whenText(b.preferred_at)}, ${lengthText(b.minutes)}, ${modeText(b.mode).toLowerCase()}.` });
@@ -205,6 +231,55 @@ export async function POST(request: Request) {
       return OK();
     }
 
+    // The agreed time is over: "Not yet, we moved it" or "There was a problem" (lib/sessions.ts FOLLOW). "Yes" is
+    // done (tutor) or confirm (student) above.
+    case "followup": {
+      const answer = a.answer === "moved" ? "moved" : a.answer === "problem" ? "problem" : null;
+      const why = String(a.why || ""), choice = answer && FOLLOW[answer][isTutor ? "tutor" : "student"].find(([id]) => id === why);
+      if (!answer || !choice) return fail("Pick what happened.");
+      const over = sessionOver(b), doneNotSure = b.status === "completed" && !b.confirmed_at;
+      if (!over && !(doneNotSure && answer === "problem")) return refuse();
+      const other500 = maskContacts(text(a.text, 500)).text;
+      if (why === "other" && other500.length < 3) return fail("Type what happened first.");
+      const note = async (patch: Record<string, unknown>) => { await db.from("bookings").update({ [isTutor ? "tutor_answer" : "student_answer"]: answer, ...patch }).eq("id", b.id); };
+      const later = { ask_from: new Date(Date.now() + ASK_AGAIN_MS).toISOString(), asked_at: null };
+      // Said in the chat, so both can sort out a new time there. "I couldn't make it" isn't a complaint about anyone.
+      const inChat = async (body: string) => {
+        if (!await say({ system: true, body })) return fail("Couldn't send that. Try again.", 502);
+        await note(later);
+        await changed();
+        await ping(`About your session with ${myName}`, body);
+        return OK();
+      };
+      if (answer === "moved") {
+        if (why === "off") {
+          await db.from("bookings").update({ status: "cancelled", cancelled_by: user.id, chat_locked_at: stamp() }).eq("id", b.id);
+          await closeOffers();
+          await say({ system: true, body: `${myName} said the session isn't needed any more, so it's cancelled.` });
+          await note({});
+          await changed();
+          await ping(`${myName} cancelled`, "They don't need the session any more.");
+          return OK();
+        }
+        if (why === "agreed") {
+          const at = Date.parse(String(a.when || ""));
+          if (Number.isNaN(at) || at < Date.now()) return fail("Pick a date and time that hasn't passed yet.");
+          return inChat(`${myName} says you moved the session to ${whenText(new Date(at).toISOString())}. ${isTutor ? "" : "Tutor: send an offer with that time to book it."}`.trim());
+        }
+        return inChat(why === "other" ? `${myName} says the session was moved: ${other500}` : `${myName} says the session was moved. Pick a new time here when you're ready.`);
+      }
+      if (why === "self") return inChat(`${myName} couldn't make it. Pick a new time here if you still want the session.`);
+      const { data: open } = await db.from("booking_reports").select("id").eq("booking_id", b.id).eq("reporter_id", user.id).eq("kind", "problem").eq("status", "open").limit(1);
+      if (open?.length) return refuse("You've already told us. PassPal's team will reply within a day.");
+      const reason = `${isTutor ? "Tutor" : "Student"}: ${why === "other" ? other500 : why === "no_show" ? `the ${isTutor ? "student" : "tutor"} didn't come` : choice[1].replace(/^./, (x) => x.toLowerCase())}`;
+      const { error } = await db.from("booking_reports").insert({ booking_id: b.id, reporter_id: user.id, against_id: other, kind: "problem", reason });
+      if (error) return fail("Couldn't send that. Try again.", 502);
+      await note({});
+      const { data: admins } = await db.from("admins").select("user_id");
+      await pushTo((admins ?? []).map((x) => x.user_id as string), { kind: "admin", url: "/admin/needs", tag: `report-${b.id}`, title: "A problem with a session", body: reason.slice(0, 120) }, { ttl: 86400 }).catch(() => 0);
+      return OK();
+    }
+
     case "rate": {
       if (!isStudent || !b.confirmed_at) return refuse();
       if (Date.now() - Date.parse(b.confirmed_at) > RATE_WINDOW_MS) return refuse("Ratings close 7 days after a session.");
@@ -218,15 +293,13 @@ export async function POST(request: Request) {
       return OK();
     }
 
-    case "problem":
     case "report": {
       const reason = text(a.reason, 1000);
       if (reason.length < 3) return fail("Say briefly what happened.");
-      if (action === "problem" && (!isStudent || b.confirmed_at || !["accepted", "completed"].includes(b.status))) return refuse();
       const { error } = await db.from("booking_reports").insert({ booking_id: b.id, reporter_id: user.id, against_id: other, kind: action, reason });
       if (error) return fail("Couldn't send that. Try again.", 502);
       const { data: admins } = await db.from("admins").select("user_id");
-      await pushTo((admins ?? []).map((x) => x.user_id as string), { kind: "session", url: "/admin", tag: `report-${b.id}`, title: action === "problem" ? "A student reported a problem with a session" : "A chat was reported", body: reason.slice(0, 120) }, { ttl: 86400 }).catch(() => 0);
+      await pushTo((admins ?? []).map((x) => x.user_id as string), { kind: "admin", url: "/admin/needs", tag: `report-${b.id}`, title: "A chat was reported", body: reason.slice(0, 120) }, { ttl: 86400 }).catch(() => 0);
       return OK();
     }
 

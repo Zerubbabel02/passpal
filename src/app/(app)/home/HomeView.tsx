@@ -186,11 +186,14 @@ export default function HomeView(p: Props) {
     ["/tutors", "user", "Find a tutor", "Book a session", "var(--gold)", "var(--ink-on-gold)"],
   ];
 
-  // One thing at a time: students waiting, then a new tutor message, then the Leaderboard.
+  // One thing at a time: students waiting, then a session that's over, then a new tutor message, then the Leaderboard.
   const right = sig.asks > 0
     ? { href: "/tutors/sessions", c: "var(--gold)", ink: "var(--ink-on-gold)", icon: "calendar", badge: sig.asks,
         t: sig.asks === 1 ? "A student is waiting for you" : `${sig.asks} students are waiting for you`,
         s: `Reply in the chat, or decline ${sig.asks === 1 ? "their request" : "their requests"}.` }
+    : sig.ended?.length
+    ? { href: sig.ended.length === 1 ? `/tutors/sessions/${sig.ended[0]}` : "/tutors/sessions", c: "var(--gold)", ink: "var(--ink-on-gold)", icon: "calendar", badge: sig.ended.length > 1 ? sig.ended.length : 0,
+        t: sig.ended.length === 1 ? "Did your session happen?" : `Did your ${sig.ended.length} sessions happen?`, s: "Tap to answer. It takes a second." }
     : sig.unread > 0
     ? { href: "/tutors/sessions", c: "var(--p)", ink: "var(--onp)", icon: "send", badge: 0,
         t: sig.unread === 1 ? "New message in a tutor chat" : `New messages in ${sig.unread} tutor chats`,
