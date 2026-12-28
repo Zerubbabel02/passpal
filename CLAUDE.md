@@ -178,6 +178,8 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 
 ### Launch day (only when Zerubbabel says "go live")
 Local branch `go-live` holds everything for launch: the refund policy (`/refunds`), the receipt email, the sign-in typo and Junk tips, and the Privacy page's payment lines. Not merged, pushed or live. The real-key block in `/api/premium` is still on.
+Since 28 Dec 2026 the branch to launch is **`launch-fixes`** (it contains `go-live`): the 7 inspection fixes, First steps, part picker, Ask for files, session follow-up, Needs you (`/admin/needs`), and "exact price or it goes straight back". Local only: not merged, pushed or live.
+0. **Run SQL 034, then 035, before the deploy**, and only after his OK. `scripts/test-paystack.mjs` needs both.
 1. Before: Vercel Pro; Zoho has approved ZeptoMail (sign-in emails arrive, `ZEPTOMAIL_TOKEN` on Vercel); Paystack's review is settled; the Money page is ready, with "used since paying: yes/no" and a refund button that also switches Premium off.
 2. Zerubbabel puts the live secret key and the live webhook secret on Vercel himself, and `https://passpal.ng/api/paystack/webhook` in Paystack's Live webhook box.
 3. Remove the real-key block, merge, deploy with only his account as tester, make one small real payment, check the row, the receipt and the email.
@@ -185,4 +187,4 @@ Local branch `go-live` holds everything for launch: the refund policy (`/refunds
 Refund rule for a mistaken purchase (his, Dec 2026): emailed within 24 hours of paying, and nothing used from paying until we finish checking.
 
 ## Not built yet
-Tutor payments and escrow, buddy-request notifications, block/ghost mode for buddies, account deletion, a clean-up job for stored files nothing uses any more, more schools' own department lists.
+Tutor payments and escrow, block/ghost mode for buddies, account deletion, a clean-up job for stored files nothing uses any more, more schools' own department lists.
