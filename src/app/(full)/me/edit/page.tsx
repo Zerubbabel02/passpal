@@ -9,6 +9,7 @@ import { PageHead } from "@/components/Sheet";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
 import { hasContactInfo } from "@/lib/sessions";
 import { levelLabel, levelsFor } from "@/lib/levels";
+import { USERNAME } from "@/lib/username";
 
 const BIO_MAX = 120;
 
@@ -65,7 +66,7 @@ export default function EditProfile() {
 
   async function save() {
     const username = f.username.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) { setErr("Usernames are 3 to 20 letters, numbers or _ (no spaces)."); return; }
+    if (!USERNAME.test(username)) { setErr("Usernames are 3 to 20 letters, numbers or _ (no spaces)."); return; }
     if (!sch || !dep) { setErr("Pick your school and department from the lists."); return; }
     if (hasContactInfo(f.bio)) { setErr("Take phone numbers, links and usernames out of your bio."); return; }
     setBusy(true); setErr("");

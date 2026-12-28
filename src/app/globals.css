@@ -613,6 +613,10 @@ html[data-theme=dark] .kdeco-haze, html[data-theme=dark] .kdeco-leaf, html[data-
 .ptk-c { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 8px; border: 2px solid var(--tabi); color: var(--onp); }
 .ptk[aria-pressed=true] .ptk-c, .ptk-c[data-on] { background: var(--c); border-color: var(--c); }
 /* Needs you (admin). */
+.mny { display: grid; grid-template-columns: repeat(3, 1fr); padding: 14px 6px; }
+.mny p { padding: 0 8px; min-width: 0; } .mny p + p { border-left: 2px solid var(--cb); }
+.mny b { display: block; font-size: clamp(15px, 4.6vw, 21px); margin-top: 2px; overflow-wrap: anywhere; }
+.mny-r { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; min-height: 64px; } .mny-r + .mny-r { border-top: 2px solid var(--cb); }
 .nd { display: flex; gap: 12px; padding: 13px; align-items: flex-start; }
 .nd .btn { padding: 0 18px; }
 .nd-t { padding: 4px 14px; }
@@ -831,6 +835,7 @@ html[data-motion=reduce] .hm-em { display: none; }
 .hm-fs-skip { justify-self: center; min-width: 88px; height: 44px; font-size: 13px; font-weight: 700; color: var(--faint); }
 .hm-fs-end { margin-top: -24px; position: relative; z-index: 2; padding: 18px 18px 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .hm-fs-end .btn { margin-top: 8px; }
+.hm-fs-x { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; display: grid; place-items: center; }
 .hm-fs + .hm-two { margin-top: 0; } .hm-fs-end + .hm-two { margin-top: 5px; }
 .hm-two > * { min-width: 0; }
 .hm-bx { position: relative; padding: 9px 11px 10px; }

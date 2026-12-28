@@ -175,17 +175,18 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - Screens: `components/Plan.tsx` (`usePlan`, `GoPremium` card, shown when an answer has `premium: true`), `components/PremiumPopup.tsx` (one-time receipt, "ends soon", "pass has ended" (grace), "Premium has ended"; seen ones in `notify_sent`), `/me/premium`. Reminders and rechecking slow payments: `lib/premiumJobs.ts`, from `/api/cron/sessions` (`?only=premium` runs just that part).
 - Quizzes over 30 questions (Premium, objective only) are written in batches, like big challenges (`inBatches` in `quizgen.ts`).
 - Test everything: `node scripts/test-paystack.mjs` (pretend Paystack and AI, throwaway students it deletes; stop `npm run dev` first). `PAYSTACK_API_URL` only works outside production, for that script.
-- Left for stage 2: the Money page (payments, and the ones marked `review`) and SUG codes. Later stages: tutor payments, holding and releasing money, refunds, payouts, going live (live key and webhook secret on Vercel, webhook address in Paystack for live, refund policy and contact details on the site, Vercel Pro).
+- Left for stage 2: SUG codes. Later stages: tutor payments, holding and releasing money, refunds, payouts, going live (live key and webhook secret on Vercel, webhook address in Paystack for live, refund policy and contact details on the site, Vercel Pro).
 
-### Launch day (only when Zerubbabel says "go live")
-Local branch `go-live` holds everything for launch: the refund policy (`/refunds`), the receipt email, the sign-in typo and Junk tips, and the Privacy page's payment lines. Not merged, pushed or live. The real-key block in `/api/premium` is still on.
-Since 28 Dec 2026 the branch to launch is **`launch-fixes`** (it contains `go-live`): the 7 inspection fixes, First steps, part picker, Ask for files, session follow-up, Needs you (`/admin/needs`), and "exact price or it goes straight back". Local only: not merged, pushed or live.
-0. SQL 034 and 035 are **already run on the live database** (28 Dec 2026, with his OK; checked against the tested copy). The live website doesn't use them until the deploy.
-1. Before: Vercel Pro; Zoho has approved ZeptoMail (sign-in emails arrive, `ZEPTOMAIL_TOKEN` on Vercel); Paystack's review is settled; the Money page is ready, with "used since paying: yes/no" and a refund button that also switches Premium off.
+### Opening Premium to everyone (only when Zerubbabel says so)
+The app part of the launch went LIVE on 28 Dec 2026, with SQL 034 and 035 (run the same day): the inspection fixes, First steps, tiered badges, part picker, Ask for files, session follow-up, Needs you (`/admin/needs`), the Money tab, the refund policy and "exact price or it goes straight back". Payments are still in TEST mode and only his account sees them. Still to do, in this order:
+1. Before: Vercel Pro; ZeptoMail works (sign-in emails arrive, `ZEPTOMAIL_TOKEN` on Vercel); Paystack's review is settled.
 2. Zerubbabel puts the live secret key and the live webhook secret on Vercel himself, and `https://passpal.ng/api/paystack/webhook` in Paystack's Live webhook box.
-3. Remove the real-key block, merge, deploy with only his account as tester, make one small real payment, check the row, the receipt and the email.
+3. Remove the real-key block in `/api/premium`, deploy with only his account as tester, make one small real payment, check the row, the receipt and the email.
 4. Set `PAYMENTS_ON=1` and redeploy: from then on every student sees Premium and the Free limits.
-Every refund is what was paid minus Paystack's fee, which Paystack keeps (his rule, 28 Dec 2026; `refundable()` in `lib/paystack.ts`). When you refund a pass by hand on Paystack's site, type ₦1,182 for ₦1,200, ₦1,970 for ₦2,000, ₦6,795 for ₦7,000 (check the fee Paystack shows): that counts as the whole refund and switches the pass off. A smaller amount counts as a part refund and leaves Premium on. Every reply promise in the app is "within 2 days".
+
+Money tab (`/admin?tab=money`, `MoneyTab.tsx`, `/api/admin/money`): totals, payments with search, "used since paying", and Refund (`refundPass()` in `lib/refunds.ts`). Two reasons: "They bought it by mistake" = minus Paystack's fee; "It wasn't their fault" (charged twice, Premium never came on) = all of it, and PassPal pays the fee. Use this button, not Paystack's site.
+Usernames: onboarding asks new students to pick one (`lib/username.ts`), offered from their name.
+Every other refund, and the automatic one for a wrong amount, is what was paid minus Paystack's fee, which Paystack keeps (his rule, 28 Dec 2026; `refundable()` in `lib/paystack.ts`). When you refund a pass by hand on Paystack's site, type ₦1,182 for ₦1,200, ₦1,970 for ₦2,000, ₦6,795 for ₦7,000 (check the fee Paystack shows): that counts as the whole refund and switches the pass off. A smaller amount counts as a part refund and leaves Premium on. Every reply promise in the app is "within 2 days".
 
 Refund rule for a mistaken purchase (his, Dec 2026): emailed within 24 hours of paying, and nothing used from paying until we finish checking.
 

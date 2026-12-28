@@ -21,6 +21,7 @@ export function StepsPanel({ steps }: { steps: Steps }) {
 export default function FirstSteps({ steps, school, course, streak, onSkip, onDone }: { steps: Steps; school: boolean; course: string | null; streak: number; onSkip: () => void; onDone: () => void }) {
   if (stepsDone(steps) === 3) return (
     <div className="card hm-fs-end">
+      <button className="fa hm-fs-x" aria-label="Close" onClick={onDone}><Icon name="close" size={20} sw={3} /></button>
       <Kiki mood="cheer" size={150} />
       <h2 className="h1" style={{ fontSize: 26 }}>You&apos;re all set!</h2>
       <p className="mu b7">{streak > 1 ? `You're on a ${streak} day streak. Come back tomorrow to make it ${streak + 1}.` : streak ? "Your first flame is lit. Come back tomorrow to make it two." : "Do a quiz today to light your flame."}</p>

@@ -4,7 +4,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { broadcast, pushTo } from "@/lib/push";
 import { payMode } from "@/lib/plan";
 import { naira } from "@/lib/premium";
-import { sendBack } from "@/lib/refunds";
+import { refundPass, sendBack } from "@/lib/refunds";
 import { NEWS, needs } from "@/lib/needs";
 import { levelLabel } from "@/lib/levels";
 
@@ -19,7 +19,7 @@ export async function GET() {
 }
 
 // Everything the admin screen (/admin) changes: class rep applications, class roles, school and department
-// requests, tutor checks, chat reports and rating comments. Admins only (the owner for now).
+// requests, tutor checks, chat reports, rating comments and refunds (the Money tab). Admins only (the owner for now).
 export async function POST(request: Request) {
   const { supabase, user } = await authed();
   if (!user) return NOT_SIGNED_IN(supabase);
@@ -111,6 +111,11 @@ export async function POST(request: Request) {
     case "alert": {
       const { error } = await db.from("admin_alerts").update({ closed_at: now, closed_by: user.id }).eq("id", id);
       return error ? fail("Couldn't save that. Try again.", 502) : NextResponse.json({ ok: true });
+    }
+    case "refund": {
+      if (b.why !== "mistake" && b.why !== "fault") return fail("Say why it's being refunded.");
+      const r = await refundPass(db, id, user.id, b.why);
+      return "error" in r ? fail(r.error, 409) : NextResponse.json(r);
     }
     case "refund_again": {
       const { data: p } = await db.from("payments").select("id,user_id,reference,amount,mode,status,refund_status").eq("id", id).maybeSingle();

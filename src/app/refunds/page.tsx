@@ -18,18 +18,19 @@ export default function Refunds() {
       <p className="xs mu b8" style={{ marginTop: 6 }}>Last updated 28 December 2026</p>
       <div className="card" style={{ padding: 16, marginTop: 14 }}>
         <p className="h3">The short version</p>
-        <P>If something went wrong with your payment, we give your money back. If you bought a pass by mistake, email us within 24 hours and don&apos;t use it. We&apos;ll check, and refund it if nothing was used. Paystack keeps its fee on every payment, so you get back a little less than you paid.</P>
+        <P>If something went wrong with your payment, we give your money back. If you bought a pass by mistake, email us within 24 hours and don&apos;t use it. We&apos;ll check, and refund it if nothing was used. If it wasn&apos;t your fault, you get all of it back. If you bought by mistake or sent the wrong amount, Paystack&apos;s small fee is taken off.</P>
       </div>
 
       <H>When you get your money back</H>
       <L>
-        <li>You were charged twice for the same pass. We refund the extra payment.</li>
-        <li>You paid, but Premium never switched on.</li>
+        <li>You were charged twice for the same pass. We refund all of the extra payment.</li>
+        <li>You paid the right price, but Premium never switched on. We refund all of it.</li>
         <li>You paid more or less than the price of your pass, for example by typing the wrong amount in a transfer. It goes back to you by itself, minus Paystack&apos;s fee, and Premium stays off. You can then pay again with the exact amount.</li>
       </L>
 
       <H>How much you get back</H>
-      <P>What you paid, minus Paystack&apos;s fee. Paystack is the company that handles our payments. It takes a small fee from every payment and doesn&apos;t give it back when a payment is refunded. PassPal takes nothing. For a Nigerian card or transfer it usually looks like this:</P>
+      <P><b>If it wasn&apos;t your fault</b> (you were charged twice, or Premium never switched on), you get back everything you paid. PassPal covers the fee.</P>
+      <P><b>If you bought by mistake or sent the wrong amount</b>, you get back what you paid, minus Paystack&apos;s fee. Paystack is the company that handles our payments. It takes a small fee from every payment and doesn&apos;t give it back when a payment is refunded. PassPal takes nothing. For a Nigerian card or transfer it usually looks like this:</P>
       <table className="sm" style={{ width: "100%", marginTop: 8, borderCollapse: "collapse", textAlign: "left" }}>
         <thead><tr>{["You paid", "Paystack keeps", "You get back"].map((x) => <th key={x} className="b9" style={{ padding: "6px 8px 6px 0" }}>{x}</th>)}</tr></thead>
         <tbody>{[["₦1,200", "₦18", "₦1,182"], ["₦2,000", "₦30", "₦1,970"], ["₦7,000", "₦205", "₦6,795"]].map((r) => (

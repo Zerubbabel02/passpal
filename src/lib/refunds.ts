@@ -50,6 +50,33 @@ export async function sendBack(db: SupabaseClient, p: Pay, line: string, currenc
   return sum ?? { back: 0, fee: 0 };
 }
 
+// The Refund button on the Money tab. "mistake" = they bought it by mistake, so Paystack's fee comes off. "fault" = it
+// wasn't their fault (charged twice, Premium never came on), so they get all of it and PassPal pays the fee.
+// It can't go back twice: refund_start (034) lets one tap begin, and Paystack refuses more than what's left of a payment.
+export async function refundPass(db: SupabaseClient, id: string, admin: string, why: "mistake" | "fault"): Promise<{ back: number; fee: number } | { error: string }> {
+  const { data: p } = await db.from("payments").select("id,user_id,reference,pass,amount,mode,status,refund_status,refund_at").eq("id", id).maybeSingle();
+  if (!p || p.mode !== payMode() || p.status !== "paid") return { error: "That payment can't be refunded here. It may already be refunded." };
+  // A try that stopped half way (the server went away) can start again after 2 minutes.
+  if (p.refund_status === "starting" && Date.now() - Date.parse(p.refund_at) > 120_000) await db.from("payments").update({ refund_status: null }).eq("id", id).eq("status", "paid").eq("refund_at", p.refund_at);
+  const { data: began, error } = await db.rpc("refund_start", { p_id: id, p_admin: admin });
+  if (error) return { error: "Couldn't start the refund. Try again." };
+  if (began !== true) return { error: "A refund on this payment has already started. Wait two minutes, then check it again." };
+  const stop = async (error: string) => { await db.from("payments").update({ refund_status: null, refund_at: null, refund_by: null }).eq("id", id).eq("status", "paid"); return { error }; };
+
+  const sum = await refundable(p.reference);
+  if (!sum) return stop("Paystack didn't answer, so nothing was sent. Try again in a minute.");
+  const fee = why === "fault" ? 0 : sum.fee, back = sum.back + sum.fee - fee;
+  const r = await sendRefund(p.reference, back);
+  const before = !r.ok && /fully reversed|already.{0,20}(refund|revers)|been.{0,12}(refund|revers)/i.test(r.message ?? "");
+  if (!r.ok && !before) return stop(r.message ? "Paystack didn't accept the refund. Check that your Paystack balance is enough, then try again." : "No answer came back from Paystack. Look at this payment on Paystack first: if it shows a refund, PassPal catches up by itself.");
+  await db.from("payments").update({ review_note: `${naira(back)} sent back. ${why === "fault" ? "Not the student's fault, so PassPal paid the fee." : `Bought by mistake. Paystack kept ${naira(fee)}.`}` }).eq("id", id);
+  // If this fails, Paystack's own "refund done" message switches the pass off a little later.
+  const { error: e2 } = await db.rpc("refund_done", { p_id: id, p_refund_id: r.data?.id ?? null, p_status: before ? "processed" : r.data?.status ?? "pending" });
+  if (e2) { console.error("saving the refund failed:", p.reference, e2.message); return { error: "The money is going back, but the pass is still on. It switches off when Paystack finishes the refund." }; }
+  if (p.user_id) await pushTo([p.user_id], { kind: "premium", title: "Your refund is on its way", body: `${naira(back)} is going back to the way you paid${fee ? `. Paystack keeps its ${naira(fee)} fee` : ""}. That pass is switched off.`, url: "/me/premium", tag: "premium" }, { ttl: 86400 }).catch(() => 0);
+  return { back, fee };
+}
+
 // The 5-minute job: refunds that couldn't go out yet.
 export async function retryRefunds(db: SupabaseClient) {
   const { data } = await db.from("payments").select("id,user_id,reference,amount,checked_at").eq("mode", payMode()).eq("status", "review").eq("refund_status", "starting")

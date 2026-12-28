@@ -36,6 +36,11 @@ function paintStatusBar() {
   meta.setAttribute("content", `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`);
 }
 
+function keepSteps(how: "skip" | "done") {
+  try { localStorage.setItem("pp-first", how); } catch {}
+  document.cookie = `pp-first=${how}; path=/; max-age=${30 * 86400}; samesite=lax`;
+}
+
 export default function HomeView(p: Props) {
   // Dates depend on the phone's clock, so they are worked out in the browser after the first render.
   const [today, setToday] = useState("");
@@ -139,12 +144,18 @@ export default function HomeView(p: Props) {
   }, [today, p.last, p.days]);
 
   // Skipping or finishing the first steps is remembered on this phone, and in a cookie so the server doesn't draw them again.
+  // "You're all set!" counts as finished the moment it shows, so it's seen once: the next time Home opens, it's gone.
+  const cheering = useRef(false);
   useEffect(() => {
-    try { if (localStorage.getItem("pp-first") && p.steps) setSteps(null); else setSteps(p.steps); } catch { setSteps(p.steps); }
+    let over = false;
+    try { over = !!localStorage.getItem("pp-first"); } catch {}
+    if (over && !cheering.current) { setSteps(null); return; }
+    setSteps(p.steps);
+    if (p.steps && stepsDone(p.steps) === 3) { cheering.current = true; keepSteps("done"); }
   }, [p.steps]);
   const endSteps = (how: "skip" | "done") => {
-    try { localStorage.setItem("pp-first", how); } catch {}
-    document.cookie = `pp-first=${how}; path=/; max-age=${30 * 86400}; samesite=lax`;
+    cheering.current = false;
+    keepSteps(how);
     setSteps(null);
     window.scrollTo({ top: 0 });
   };

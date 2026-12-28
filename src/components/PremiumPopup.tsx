@@ -47,7 +47,7 @@ export default function PremiumPopup() {
             : "You're back on Free. Your chats, library, XP and streaks are all still here."}</p>
         )}
         <div className="flex gap-2" style={{ marginTop: 18 }}>
-          <Link href="/me/premium" className="btn" onClick={close}>{n.kind === "receipt" ? "See receipt" : n.kind === "refunded" ? "Try again" : n.kind === "ending" && !canBuy(n.until) ? "See my Premium" : "Renew"}</Link>
+          <Link href="/me/premium" className="btn" onClick={close}>{n.kind === "receipt" ? "See receipt" : n.kind === "refunded" ? (n.got != null && n.got !== n.kobo ? "Try again" : "See my Premium") : n.kind === "ending" && !canBuy(n.until) ? "See my Premium" : "Renew"}</Link>
           <button className="btn sec" onClick={close}>Got it</button>
         </div>
       </>}

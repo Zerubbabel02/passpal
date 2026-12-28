@@ -8,6 +8,9 @@ export type Need = {
   pay?: { id: string; reference: string; price: number; got: number | null; currency: string | null; status: string; refund: string | null; name: string; email: string | null; used: string | null } | null;
 };
 // Most urgent first. The last two are only news: nothing to do.
+export type UsedRow = { payment_id: string; messages: number; quizzes: number; essays: number; challenges: number; not_sure: boolean };
+// "2 messages, 1 quiz", "Nothing" or "Not sure" (they used something that day, before times were kept).
+export const usedText = (u: UsedRow | undefined) => u ? ([[u.messages, "message"], [u.quizzes, "quiz"], [u.essays, "essay"], [u.challenges, "challenge"]] as const).filter(([n]) => Number(n) > 0).map(([n, w]) => `${n} ${w}${Number(n) === 1 ? "" : w === "quiz" ? "zes" : "s"}`).join(", ") || (u.not_sure ? "Not sure" : "Nothing") : null;
 const ORDER: Need["kind"][] = ["dispute", "refund_failed", "payment", "problem", "session", "report", "tutors", "reps", "schools", "bounced", "refund"];
 export const NEWS: Need["kind"][] = ["bounced", "refund"];
 const ago = (iso: string) => { const d = Math.floor((Date.now() - Date.parse(iso)) / 86400000); return d < 1 ? "today" : d < 14 ? `${d} day${d === 1 ? "" : "s"}` : `${Math.floor(d / 7)} weeks`; };
@@ -34,11 +37,9 @@ export async function needs(db: SupabaseClient): Promise<Need[]> {
   for (const a of alerts.data ?? []) {
     const p = (pays ?? []).find((x) => x.id === a.payment_id), who = p && (people ?? []).find((x) => x.id === p.user_id);
     if (a.payment_id && !p) continue; // the other Paystack mode's
-    const u = p && ((used ?? []) as { payment_id: string; messages: number; quizzes: number; essays: number; challenges: number; not_sure: boolean }[]).find((x) => x.payment_id === p.id);
-    const did = u && [[u.messages, "message"], [u.quizzes, "quiz"], [u.essays, "essay"], [u.challenges, "challenge"]].filter(([n]) => Number(n) > 0).map(([n, w]) => `${n} ${w}${Number(n) === 1 ? "" : w === "quiz" ? "zes" : "s"}`).join(", ");
     list.push({ id: a.id, alert: a.id, kind: a.kind, title: a.title, body: a.body, at: a.created_at, due: a.due_at, bookingId: a.booking_id,
       pay: p ? { id: p.id, reference: p.reference, price: p.amount, got: p.got_amount, currency: p.got_currency, status: p.status, refund: p.refund_status, name: who ? who.full_name || who.display_name || "Student" : "Deleted account", email: who?.email ?? null,
-        used: u ? did || (u.not_sure ? "Not sure" : "Nothing") : null } : null });
+        used: usedText(((used ?? []) as UsedRow[]).find((x) => x.payment_id === p.id)) } : null });
   }
   for (const r of reports.data ?? []) list.push({ id: r.id, kind: r.kind === "problem" ? "problem" : "report", title: r.kind === "problem" ? "A session problem" : "A chat was reported", body: r.reason, at: r.created_at, href: "/admin?tab=reports" });
   const many = (q: { count: number | null; data: { created_at: string }[] | null }, kind: Need["kind"], title: string, href: string) => {

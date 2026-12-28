@@ -7,6 +7,7 @@ import { mixOptions } from "../src/lib/quiz.ts";
 import { READ, cut, handoutParts } from "../src/lib/parts.ts";
 import { PASSES, canBuy, renewFrom } from "../src/lib/premium.ts";
 import { fromPaystack, mustBounce } from "../src/lib/payRules.ts";
+import { USERNAME, cleanUsername, fromName, madeByUs } from "../src/lib/username.ts";
 
 const back = (d, n) => Array.from({ length: n }, () => (d = prevDay(d)));
 
@@ -133,4 +134,15 @@ test("badges: tiers, progress and what's new", async () => {
   assert.equal(nextUp(list).key, "essay"); // 79 of 80, closer than 9 of 10
   assert.deepEqual(newBadges(list, ["badge:quizzes:1", "badge:xp:1", "badge:wins:4", "badge:essay:2"]).map((b) => b.key), ["xp"]);
   for (const b of Object.values(BADGES)) assert.ok(b.at.every((n, i) => !i || n > b.at[i - 1]));
+});
+
+test("usernames are offered from the name", () => {
+  assert.equal(fromName("Ada Grace Okafor"), "adaokafor");
+  assert.equal(fromName("Chíká  O'Neil"), "chikaoneil");
+  assert.equal(fromName("Jo"), null);
+  assert.ok(USERNAME.test(fromName("Oluwaseunfunmilayo Adebayo-Ogunlesi")));
+  assert.equal(cleanUsername("Ada.Okafor 22@"), "adaokafor22");
+  assert.ok(madeByUs("student_1f9a", "1f9abc00-0000"));
+  assert.ok(madeByUs("adaokafor22_1f9a", "1f9abc00-0000"));
+  assert.ok(!madeByUs("adaokafor", "1f9abc00-0000"));
 });

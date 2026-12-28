@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getMe } from "@/lib/me";
 import { adminClient } from "@/lib/supabase/admin";
+import { NEWS, needs } from "@/lib/needs";
 import AdminView, { type AdminData } from "./AdminView";
 
 // Admin screen: class rep applications (with their proof), hidden School library items, school and department
@@ -12,7 +13,7 @@ export default async function AdminPage() {
   const db = adminClient();
   if (!db) return <main className="pgf"><p className="mu">The server key (SUPABASE_SERVICE_ROLE_KEY) isn&apos;t set, so the admin screen can&apos;t load.</p></main>;
 
-  const [apps, roles, hidden, schools, depts, tutors, reports, comments] = await Promise.all([
+  const [apps, roles, hidden, schools, depts, tutors, reports, comments, todo] = await Promise.all([
     db.from("rep_applications").select("id,user_id,role,level,session,note,proofs,created_at,schools(short,name),departments(name)").eq("status", "pending").order("created_at"),
     db.from("class_roles").select("id,user_id,role,level,session,ends_at,schools(short),departments(name)").eq("status", "active").order("created_at", { ascending: false }).limit(200),
     db.from("library_items").select("id,title,level,hidden_reason,hidden_at,hidden_by,schools(short),departments(name)").eq("status", "hidden").order("hidden_at", { ascending: false }),
@@ -21,6 +22,7 @@ export default async function AdminPage() {
     db.from("tutors").select("id,bio,hourly_rate,subjects,verification_status,created_at").or("verification_status.is.null,verification_status.eq.pending").is("left_at", null).order("created_at"),
     db.from("booking_reports").select("id,booking_id,reporter_id,against_id,kind,reason,created_at").eq("status", "open").order("created_at"),
     db.from("tutor_ratings").select("id,tutor_id,student_id,stars,comment,created_at").not("comment", "is", null).is("comment_removed_at", null).order("created_at", { ascending: false }).limit(30),
+    needs(db),
   ]);
   const reported = [...new Set((reports.data ?? []).map((r) => r.booking_id).filter(Boolean))] as string[];
   const { data: chat } = reported.length ? await db.from("booking_messages").select("id,booking_id,sender_id,kind,body,created_at").in("booking_id", reported).order("created_at") : { data: [] };
@@ -36,5 +38,5 @@ export default async function AdminPage() {
   }
   const data = { apps: apps.data ?? [], roles: roles.data ?? [], hidden: hidden.data ?? [], schools: schools.data ?? [], depts: depts.data ?? [],
     tutors: tutors.data ?? [], reports: reports.data ?? [], comments: comments.data ?? [], chat: chat ?? [], people: people ?? [], proofUrls } as unknown as AdminData;
-  return <AdminView data={data} />;
+  return <AdminView data={data} waiting={todo.filter((n) => !NEWS.includes(n.kind)).length} />;
 }

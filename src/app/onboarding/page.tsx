@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import CoursePicker, { type Picks } from "@/components/CoursePicker";
 import { SchoolFields, type PickedDept, type PickedSchool } from "@/components/SchoolFields";
 import GoalPicker from "@/components/GoalPicker";
+import { USERNAME, cleanUsername, fromName, madeByUs } from "@/lib/username";
 
 const GOALS: [string, number][] = [["Casual", 5], ["Regular", 10], ["Serious", 20], ["Exam mode", 40]];
 
@@ -18,6 +19,10 @@ export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [uid, setUid] = useState("");
   const [name, setName] = useState("");
+  // The username they'll have. Until they type one themselves, it follows their name.
+  const [user, setUser] = useState("");
+  const [typed, setTyped] = useState(false);
+  const [free, setFree] = useState<"" | "checking" | "yes" | "taken">("");
   const [sch, setSch] = useState<PickedSchool | null>(null);
   const [dep, setDep] = useState<PickedDept | null>(null);
   const [level, setLevel] = useState("100");
@@ -32,8 +37,9 @@ export default function Onboarding() {
       if (!user) return;
       setUid(user.id);
       const { data: p } = await sb.from("profiles")
-        .select("full_name,level,daily_goal_minutes,school_id,department_id,schools!profiles_school_id_fkey(id,short,name,kind),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
+        .select("full_name,username,level,daily_goal_minutes,school_id,department_id,schools!profiles_school_id_fkey(id,short,name,kind),departments!profiles_department_id_fkey(id,name)").eq("id", user.id).maybeSingle();
       if (p?.full_name) setName(p.full_name);
+      if (p?.username && !madeByUs(p.username, user.id)) { setUser(p.username); setTyped(true); }
       if (p?.level) setLevel(p.level);
       if (p?.daily_goal_minutes) setGoal(p.daily_goal_minutes);
       const one = <T,>(x: T | T[] | null | undefined) => (Array.isArray(x) ? x[0] : x) ?? null;
@@ -41,6 +47,43 @@ export default function Onboarding() {
       setDep(one(p?.departments as PickedDept | PickedDept[] | null));
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const taken = async (u: string) => {
+    const { data } = await sb.rpc("find_profile", { u });
+    return !!(data as { id: string }[] | null)?.some((x) => x.id !== uid);
+  };
+  // Offers a username from their name, with two numbers after it when someone already has it.
+  useEffect(() => {
+    if (!uid || typed) return;
+    const base = fromName(name);
+    if (!base) { setUser(""); setFree(""); return; }
+    let on = true;
+    const t = setTimeout(async () => {
+      let u = base;
+      for (let i = 0; i < 4 && await taken(u); i++) u = base + (10 + Math.floor(Math.random() * 90));
+      if (on) setUser(u);
+    }, 400);
+    return () => { on = false; clearTimeout(t); };
+  }, [name, uid, typed]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Tells them while they type whether it's free. Saving checks again.
+  useEffect(() => {
+    if (!uid || !USERNAME.test(user)) { setFree(""); return; }
+    let on = true;
+    setFree("checking");
+    const t = setTimeout(async () => { const no = await taken(user); if (on) setFree(no ? "taken" : "yes"); }, 350);
+    return () => { on = false; clearTimeout(t); };
+  }, [user, uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function next() {
+    setBusy(true); setErr("");
+    const { error } = await sb.from("profiles").update({ username: user }).eq("id", uid);
+    setBusy(false);
+    if (error) {
+      if (/duplicate|unique/i.test(error.message)) setFree("taken"); else setErr("Couldn't save that. Check your connection and try again.");
+      return;
+    }
+    setTyped(true); setStep(1);
+  }
 
   // The school and department are saved as soon as they're picked, so the course list (and adding a course)
   // already belongs to that class. `dep` is only set once saved, so the picker reloads for the right department.
@@ -91,12 +134,19 @@ export default function Onboarding() {
         <div className="flex flex-col gap-4" style={{ marginTop: 14, flex: 1 }}>
           <label><p className="xs mu b8" style={{ marginBottom: 6 }}>Your name</p>
             <input className="inp" placeholder="Full name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <div><label><p className="xs mu b8" style={{ marginBottom: 6 }}>Pick a username</p>
+            <span className="relative" style={{ display: "block" }}><span className="mu b8" style={{ position: "absolute", left: 14, top: 15 }}>@</span>
+              <input className="inp" style={{ paddingLeft: 32, paddingRight: 42 }} placeholder="e.g. adaokafor" autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} maxLength={20}
+                value={user} onChange={(e) => { setTyped(true); setErr(""); setUser(cleanUsername(e.target.value)); }} aria-describedby="un-help" />
+              {free === "yes" && <Icon name="check" size={18} sw={3.4} style={{ position: "absolute", right: 14, top: 16, color: "var(--p)" }} />}</span></label>
+            <p id="un-help" role="status" className="xs b7" style={{ marginTop: 6, color: free === "taken" ? "var(--tail)" : "var(--muted)" }}>
+              {free === "taken" ? `Someone already has @${user}. Try another.` : user && user.length < 3 ? "At least 3 letters or numbers." : "Friends find you with this. You can change it later in your profile."}</p></div>
           <SchoolFields school={sch} dept={dep} onSchool={pickSchool} onDept={pickDept} />
           <div><p className="xs mu b8" style={{ marginBottom: 6 }}>Level</p>
             <div className="flex gap-2 flex-wrap">{levelsFor(sch?.kind, level).map((l) => <button key={l} className={`chip${level === l ? " on" : ""}`} onClick={() => setLevel(l)}>{levelLabel(l)}</button>)}</div></div>
           {sch && dep && <CoursePicker level={level} reload={dep.id} sel={sel} onChange={setSel} />}
           {err && <p className="xs" style={{ color: "var(--tail)" }}>{err}</p>}
-          <button className="btn" style={{ marginTop: "auto" }} disabled={!name.trim() || !sch || !dep} onClick={() => { setErr(""); setStep(1); }}>Continue</button>
+          <button className="btn" style={{ marginTop: "auto" }} disabled={!name.trim() || !USERNAME.test(user) || free === "taken" || !sch || !dep || busy} onClick={next}>{busy ? "Saving..." : "Continue"}</button>
         </div>
       ) : (
         <div className="flex flex-col gap-3" style={{ marginTop: 18, flex: 1 }}>

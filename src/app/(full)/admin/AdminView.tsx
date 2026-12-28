@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { BottomSheet, PageHead } from "@/components/Sheet";
+import MoneyTab from "./MoneyTab";
 import { SchoolSheet } from "@/components/SchoolFields";
 import { KIND } from "@/lib/schools";
 import { timeAgo } from "@/lib/library";
@@ -25,15 +26,15 @@ export type AdminData = {
   proofUrls: Record<string, string>;
 };
 const one = <T,>(x: Rel<T>) => (Array.isArray(x) ? x[0] : x) ?? null;
-type Tab = "reps" | "hidden" | "schools" | "depts" | "tutors" | "reports";
+type Tab = "reps" | "hidden" | "schools" | "depts" | "tutors" | "reports" | "money";
 
 // The admin screen. Every decision goes through /api/admin (or the moderation route), then the page reloads.
-export default function AdminView({ data }: { data: AdminData }) {
+export default function AdminView({ data, waiting }: { data: AdminData; waiting: number }) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("reps");
   useEffect(() => { // "Needs you" opens the right tab
     const t = new URLSearchParams(location.search).get("tab");
-    if (["reps", "hidden", "schools", "depts", "tutors", "reports"].includes(t ?? "")) setTab(t as Tab);
+    if (["reps", "hidden", "schools", "depts", "tutors", "reports", "money"].includes(t ?? "")) setTab(t as Tab);
   }, []);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState("");
@@ -56,15 +57,17 @@ export default function AdminView({ data }: { data: AdminData }) {
     return true;
   }
 
-  const tabs: [Tab, string, number][] = [["reps", "Class reps", data.apps.length], ["hidden", "Hidden", data.hidden.length], ["schools", "Schools", data.schools.length],
+  const tabs: [Tab, string, number][] = [["money", "Money", 0], ["reps", "Class reps", data.apps.length], ["hidden", "Hidden", data.hidden.length], ["schools", "Schools", data.schools.length],
     ["depts", "Departments", data.depts.length], ["tutors", "Tutors", data.tutors.length], ["reports", "Reports", data.reports.length]];
   return (
     <main className="pgf flex flex-col gap-4">
-      <PageHead title="Admin" back="/me/settings/study" right={<Link href="/admin/needs" className="chip" style={{ height: 40 }}>Needs you</Link>} />
+      <PageHead title="Admin" back="/me/settings/study" right={<Link href="/admin/needs" className="chip" style={{ height: 40 }}>Needs you{waiting ? ` (${waiting})` : ""}</Link>} />
       <div className="flex gap-2 noscroll bleed" style={{ overflowX: "auto", paddingBottom: 2 }}>
         {tabs.map(([t, l, n]) => <button key={t} className={`chip${tab === t ? " on" : ""}`} onClick={() => setTab(t)}>{l}{n ? ` (${n})` : ""}</button>)}
       </div>
       {msg && <p className="sm b8" style={{ color: "var(--tail)" }}>{msg}</p>}
+
+      {tab === "money" && <MoneyTab />}
 
       {tab === "reps" && <>
         <p className="h3">Waiting for a decision</p>

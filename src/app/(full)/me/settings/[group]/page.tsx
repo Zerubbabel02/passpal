@@ -105,7 +105,7 @@ export default function SettingsGroup({ params }: { params: Promise<{ group: str
     study: [
       <Row key="g" label="Daily goal" value={formatMins(p.daily_goal_minutes ?? 20)} onClick={() => setSheet("goal")} />,
       <Row key="cr" label="Class rep" value={repLabel || "Apply or manage"} href="/me/class-rep" />,
-      ...(admin ? [<Row key="ny" label="Needs you" value={waiting === null ? "" : waiting ? `${waiting} waiting` : "Nothing"} href="/admin/needs" />, <Row key="ad" label="Admin" value="Reps, requests, tutors" href="/admin" />] : []),
+      ...(admin ? [<Row key="ny" label="Needs you" value={waiting === null ? "" : waiting ? `${waiting} waiting` : "Nothing"} href="/admin/needs" />, <Row key="ad" label="Admin" value="Money, reps, tutors" href="/admin" />] : []),
     ],
     notifications: [
       <Row key="pn" label="Phone notifications" value={push ? PUSH_LABEL[push] : "..."} onClick={togglePush} />,

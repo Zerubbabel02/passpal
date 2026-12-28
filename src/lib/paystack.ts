@@ -35,7 +35,7 @@ type Verified = { status: string; reference: string; domain: string; amount: num
 const verify = (reference: string) => call<Verified>(`/transaction/verify/${encodeURIComponent(reference)}`);
 
 // What a refund returns: what was paid, minus the fee Paystack took. Paystack keeps its fee when a payment is refunded, so
-// the student gets the rest (his rule, Dec 2026; /refunds says so). Asked from Paystack each time, never worked out here.
+// the student gets the rest (his rule, Dec 2026; /refunds says so), unless it wasn't their fault: then PassPal pays the fee. Asked from Paystack each time, never worked out here.
 // null = Paystack couldn't be reached, or there's nothing to send.
 export async function refundable(reference: string): Promise<{ back: number; fee: number } | null> {
   const { ok, data: v } = await verify(reference);
