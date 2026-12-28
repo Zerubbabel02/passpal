@@ -768,7 +768,7 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
 /* ---------- Home (the Campfire design) ----------
    A dark panel with two sheets of glass over it: one behind the greeting and XP, running off the top and both
    sides of the phone, and one holding This week. On tablets and computers the panel is a rounded banner. */
-.hm { padding-bottom: 120px; --hh: calc(env(safe-area-inset-top, 0px) + 69px); --deep: color-mix(in srgb, var(--pd) 38%, #03140C); --glass: linear-gradient(112deg, rgba(255,255,255,.17), rgba(255,255,255,.07) 46%, rgba(255,255,255,.12)); --glass-edge: rgba(255,255,255,.24); }
+.hm { padding-bottom: 120px; --hh: calc(env(safe-area-inset-top, 0px) + 54px); --deep: color-mix(in srgb, var(--pd) 38%, #03140C); --glass: linear-gradient(112deg, rgba(255,255,255,.17), rgba(255,255,255,.07) 46%, rgba(255,255,255,.12)); --glass-edge: rgba(255,255,255,.24); }
 .hm-camp { --cx: 20px; position: relative; color: #fff; padding: 0 var(--cx) 34px; border-radius: 0 0 30px 30px;
   /* The panel starts behind the fixed greeting bar. */
   margin-top: calc(-1 * var(--hh)); padding-top: var(--hh);
@@ -777,7 +777,7 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
    passing, and dark enough to read the white words even over a white card (5 to 1). Over the panel it looks as it always did. */
 .hm-hd { position: sticky; top: 0; z-index: 20; height: var(--hh); display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #fff;
   /* 2 px past the screen, so the bright edge never shows as a line down the sides. */
-  margin-inline: -2px; padding: calc(env(safe-area-inset-top, 0px) + 11px) 22px 10px;
+  margin-inline: -2px; padding: calc(env(safe-area-inset-top, 0px) + 4px) 22px 5px;
   border: solid var(--glass-edge); border-width: 0 1.5px 1.5px; border-radius: 0 0 26px 26px;
   background: var(--glass), color-mix(in srgb, var(--deep) 74%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   box-shadow: 0 10px 22px -6px rgba(0,0,0,.42), 0 2px 5px rgba(0,0,0,.16), inset 0 -7px 12px -9px rgba(255,255,255,.3); }
@@ -789,9 +789,9 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
 .hm-l { min-width: 0; text-shadow: 0 1px 4px rgba(0,0,0,.4); }
 .hm-l .btn { text-shadow: none; }
 .hm-l .bar { max-width: 140px; }
-.hm-who { display: flex; align-items: center; gap: 11px; min-width: 0; }
-.hm-xp { flex: none; gap: 5px; padding: 0 12px; background: rgba(255,255,255,.12); border-color: var(--glass-edge); color: #fff; }
-.hm-m { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 138px; align-items: start; margin-top: 13px; min-height: 214px; }
+.hm-who { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; }
+.hm-xp { flex: none; gap: 4px; height: 34px; padding: 0 11px; background: rgba(255,255,255,.12); border-color: var(--glass-edge); color: #fff; }
+.hm-m { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 138px; align-items: start; margin-top: 12px; min-height: 230px; }
 .hm-s { display: flex; align-items: center; gap: 13px; padding-left: 4px; }
 .hm-n { display: block; font-size: 46px; font-weight: 700; line-height: .95; }
 .hm-first { font-size: 16px; font-weight: 600; line-height: 1.15; }
@@ -903,7 +903,7 @@ html[data-motion=reduce] .hm-em { display: none; }
 @media (min-width: 768px) {
   .hm { max-width: var(--pgw, 1080px); margin: 0 auto; padding: 28px var(--padx) 56px; }
   .hm-camp { border-radius: 28px; padding-bottom: 24px; }
-  .hm-hd { position: relative; z-index: 3; margin-inline: 0; padding: 11px 20px 10px; background: var(--glass); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 28px 28px 26px 26px; border-width: 0 0 1.5px; }
+  .hm-hd { position: relative; z-index: 3; margin-inline: 0; padding: 4px 20px 5px; background: var(--glass); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 28px 28px 26px 26px; border-width: 0 0 1.5px; }
   .hm-body { padding: 0; gap: 14px; }
   /* The panel is a rounded banner here, so the two boxes sit under it instead of tucking into its edge. */
   .hm-two { gap: 14px; margin-top: 14px; }
@@ -914,7 +914,7 @@ html[data-motion=reduce] .hm-em { display: none; }
   /* Tablets and laptops: the goal on the left, Kiki's scene across the whole panel, and the Study timer over This week on
      the right. Phones keep the stacked panel. */
   .hm-camp { --cx: 28px; }
-  .hm-panes { display: grid; grid-template-columns: 210px minmax(0, 1fr) minmax(0, 330px); grid-template-rows: auto 1fr; gap: 14px 16px; margin-top: 19px; min-height: 238px; }
+  .hm-panes { display: grid; grid-template-columns: 210px minmax(0, 1fr) minmax(0, 330px); grid-template-rows: auto 1fr; gap: 14px 16px; margin-top: 18px; min-height: 254px; }
   .hm-m { display: contents; }
   .hm-l { grid-row: 1 / 3; align-self: center; }
   .hm-r { grid-column: 3; }

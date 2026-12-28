@@ -236,13 +236,13 @@ export default function HomeView(p: Props) {
       {/* On phones this stays at the top while everything else slides under its glass. */}
       <div className="hm-hd">
         <Link href="/me" className="hm-who">
-          {p.avatar ? <Avatar url={p.avatar} name={p.name} size={46} /> : <KikiFace size={46} ring="#fff" />}
+          {p.avatar ? <Avatar url={p.avatar} name={p.name} size={40} /> : <KikiFace size={40} ring="#fff" />}
           <span style={{ minWidth: 0 }}>
-            <span className="xs b8" style={{ display: "block", opacity: 0.85 }}>{steps && stepsDone(steps) < 3 ? "Welcome" : hi}</span>
-            <span className="h2" style={{ display: "block", fontSize: 22, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{steps && stepsDone(steps) < 3 ? `Hi ${p.name}` : p.name}</span>
+            <span className="xs b8" style={{ display: "block", opacity: 0.85, fontSize: 11.5, lineHeight: 1.2 }}>{steps && stepsDone(steps) < 3 ? "Welcome" : hi}</span>
+            <span className="h2" style={{ display: "block", fontSize: 19, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{steps && stepsDone(steps) < 3 ? `Hi ${p.name}` : p.name}</span>
           </span>
         </Link>
-        <Link href="/leaderboard" className="pill hm-xp" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt size={21} color="#7CC4FF" />{p.xp.toLocaleString("en-US")}</Link>
+        <Link href="/leaderboard" className="pill hm-xp" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt size={19} color="#7CC4FF" />{p.xp.toLocaleString("en-US")}</Link>
       </div>
       <div className={`hm-camp${panes ? " sky" : ""}`} ref={panel} style={panes ? { background: `linear-gradient(178deg, ${scene.sky[0]} 12%, ${scene.sky[1]} 66%)` } : undefined}>
         {steps && stepsDone(steps) < 3 && <StepsPanel steps={steps} />}
