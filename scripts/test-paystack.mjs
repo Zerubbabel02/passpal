@@ -25,7 +25,7 @@ const part = (t) => console.log(`\n${t}`);
 
 // ---------- the pretend Paystack and AI ----------
 const pays = new Map(); // reference -> what Paystack would answer
-const paystack = { down: false }, mails = [], ai = { fail: false, calls: [] };
+const paystack = { down: false, noRefunds: false, refunds: [] }, mails = [], ai = { fail: false, calls: [] };
 let qn = 0;
 const question = (fill) => { const t = `Question ${++qn} ${randomBytes(4).toString("hex")}`; return fill
   ? { sentence: `${t} is ____.`, answer: "ok", also_accept: [], explanation: "x" }
@@ -56,6 +56,10 @@ const fake = http.createServer((req, res) => {
     }
     if (req.url === "/v1.1/email") { mails.push(JSON.parse(body)); return send(201, { data: [], message: "OK" }); }
     if (paystack.down) return send(500, { status: false });
+    if (req.url === "/refund") {
+      const ref = JSON.parse(body).transaction; paystack.refunds.push(ref);
+      return paystack.noRefunds ? send(400, { status: false, message: "Your balance is not enough to fulfil this request" }) : send(200, { status: true, data: { id: 5000 + paystack.refunds.length, status: "pending" } });
+    }
     if (req.url === "/transaction/initialize") {
       const b = JSON.parse(body); pays.set(b.reference, { status: "abandoned", amount: b.amount, currency: b.currency, domain: "test", sent: b });
       return send(200, { status: true, data: { authorization_url: `https://checkout.example/${b.reference}`, reference: b.reference } });
@@ -71,7 +75,8 @@ async function start(env) {
   await stop();
   child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "dev", "-p", String(PORT)], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env,
     PAYSTACK_API_URL: `http://127.0.0.1:${FAKE}`, PAYSTACK_SECRET_KEY: KEY, PAYSTACK_WEBHOOK_SECRET: WH, PAYMENTS_ON: "0", PAYMENTS_TESTERS: "",
-    ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE}`, ANTHROPIC_API_KEY: "sk-pretend", AI_MODEL: "claude-haiku-5-5", ZEPTOMAIL_TOKEN: "pretend", ZEPTOMAIL_API_URL: `http://127.0.0.1:${FAKE}`, DAILY_ROOMS_ON: "0", ...env } });
+    ANTHROPIC_BASE_URL: `http://127.0.0.1:${FAKE}`, ANTHROPIC_API_KEY: "sk-pretend", AI_MODEL: "claude-haiku-5-5", ZEPTOMAIL_TOKEN: "pretend", ZEPTOMAIL_API_URL: `http://127.0.0.1:${FAKE}`, DAILY_ROOMS_ON: "0",
+    NEXT_PUBLIC_VAPID_PUBLIC_KEY: "", VAPID_PRIVATE_KEY: "", ...env } });
   let log = ""; child.stdout.on("data", (d) => (log += d)); child.stderr.on("data", (d) => (log += d));
   child.log = () => log;
   const me = child; me.on("exit", (code, sig) => { if (!me.killedByUs) console.log(`PassPal stopped by itself (code ${code}, ${sig}):\n${log.slice(-600)}`); });
@@ -125,8 +130,8 @@ const clearUsed = (s) => db.from("usage_daily").delete().eq("user_id", s.id);
 
 const hmac = (key, ...p) => { const h = createHmac("sha512", key); p.forEach((x) => h.update(x)); return h.digest("hex"); };
 const newSig = (raw, t = Math.floor(Date.now() / 1000), key = WH) => ({ "paystack-signature": `t=${t},v1=whk_test:${hmac(key, `${t}.`, raw)}` });
-async function hook(ref, headers, event = "charge.success") {
-  const raw = JSON.stringify({ event, data: { reference: ref, status: "success" } });
+async function hook(ref, headers, event = "charge.success", data = { reference: ref, status: "success" }) {
+  const raw = JSON.stringify({ event, data });
   return (await visit(`${SITE}/api/paystack/webhook`, { method: "POST", headers: { "content-type": "application/json", ...(headers ? headers(raw) : newSig(raw)) }, body: raw, redirect: "manual" })).status;
 }
 async function buy(s, pass, change = {}) {
@@ -150,6 +155,8 @@ const notes = "Photosynthesis is how green plants make food from light, water an
 async function main() {
   const { error: missing } = await db.from("premium").select("user_id").limit(1);
   if (missing) throw new Error("The database file 033_premium.sql hasn't been run yet.");
+  const { error: older } = await db.from("admin_alerts").select("id").limit(1);
+  if (older) throw new Error("The database files 034 and 035 haven't been run yet.");
   await new Promise((r) => fake.listen(FAKE, "127.0.0.1", r));
   console.log("Making three throwaway students and starting PassPal...");
   const A = await student("Amaka"), B = await student("Bola"), C = await student("Chidi");
@@ -222,10 +229,17 @@ async function main() {
 
   part("Money that doesn't match, late money, and Paystack being down");
   let was = await until(A);
-  ref = await buy(A, "semester", { amount: 70000 }); await hook(ref); v = await verify(A, ref);
-  ok("a wrong amount gives nothing and is marked for review", v.status === "review" && (await until(A)) === was && (await row(ref)).status === "review");
+  const sentBack = (r) => paystack.refunds.filter((x) => x === r).length, alerts = async (r) => (await db.from("admin_alerts").select("kind,closed_at").eq("payment_id", (await row(r)).id)).data ?? [];
+  ref = await buy(A, "semester", { amount: 70000 }); await Promise.all([hook(ref), verify(A, ref)]); v = await verify(A, ref);
+  ok("too little: no Premium, and all of it goes back once", v.status === "refunded" && (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1, JSON.stringify(v));
+  ref = await buy(A, "month", { amount: 700000 }); await hook(ref);
+  ok("too much: no Premium (not even a bigger pass), and all of it goes back", (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1);
+  ok("Paystack saying the refund is done is saved", (await hook(ref, null, "refund.processed", { transaction_reference: ref, status: "processed", amount: 700000, id: 1 })) === 200 && (await row(ref)).refund_status === "processed");
   ref = await buy(A, "exam", { currency: "USD" }); await hook(ref);
-  ok("a wrong currency gives nothing and is marked for review", (await until(A)) === was && (await row(ref)).status === "review");
+  ok("the wrong currency goes back too", (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1);
+  paystack.noRefunds = true; ref = await buy(A, "exam", { amount: 100 }); await hook(ref);
+  ok("if Paystack can't send it back yet, the admin is told", (await row(ref)).refund_status === "starting" && (await alerts(ref)).some((a) => a.kind === "refund_failed" && !a.closed_at));
+  paystack.noRefunds = false; const stuck = ref;
   ref = await buy(A, "exam", { domain: "live" }); await hook(ref);
   ok("a payment from the other Paystack mode gives nothing", (await until(A)) === was && (await row(ref)).status === "review");
   ref = await buy(A, "exam", { status: "pending" }); v = await verify(A, ref);
@@ -236,7 +250,9 @@ async function main() {
   await db.from("payments").update({ created_at: new Date(Date.now() - 5 * 60000).toISOString() }).eq("reference", ref);
   const { data: tok } = await db.from("cron_token").select("token").limit(1).single();
   const cron = () => visit(`${SITE}/api/cron/sessions?only=premium`, { method: "POST", headers: { "x-tick": tok.token } }).then((x) => x.json());
+  await db.from("payments").update({ checked_at: new Date(Date.now() - 31 * 60000).toISOString() }).eq("reference", stuck);
   await cron();
+  ok("half an hour later the refund is tried again and goes through", (await row(stuck)).status === "refunded" && (await alerts(stuck)).every((a) => a.kind !== "refund_failed" || a.closed_at));
   ok("late money still switches Premium on by itself (5-minute job)", (await row(ref)).status === "paid" && Math.round(((await until(A)) - was) / DAY) === 14);
 
   part("Privacy");
@@ -261,6 +277,7 @@ async function main() {
   await setUntil(A, 0.5 * DAY); await Promise.all([cron(), cron()]);
   ok("1 day before: one reminder, even if two jobs overlap", (await reminders()) === "premium-1d", await reminders());
   await db.from("payments").update({ paid_at: new Date(Date.now() - 30 * DAY).toISOString() }).eq("user_id", A.id).eq("status", "paid");
+  await db.from("payments").update({ refund_at: new Date(Date.now() - 30 * DAY).toISOString() }).eq("user_id", A.id).eq("status", "refunded"); // those messages were read
   let n = (await api(A, "/api/premium")).notice;
   ok("the app also says it ends soon", n?.kind === "ending");
   await clearUsed(A); await setUntil(A, -47 * 3600000); await cron();
@@ -369,6 +386,8 @@ finally {
   if (crash && child) console.log(child.log().split("\n").filter((l) => /error|failed/i.test(l)).slice(-12).join("\n"));
   await stop().catch(() => {}); fake.close(); fake.closeAllConnections?.();
   for (const s of people) {
+    const { data: mine } = await db.from("payments").select("id").eq("user_id", s.id);
+    if (mine?.length) await db.from("admin_alerts").delete().in("payment_id", mine.map((x) => x.id));
     const { error: p } = await db.from("payments").delete().eq("user_id", s.id); // before the account, or they'd lose their owner and stay
     const { error: u } = await db.auth.admin.deleteUser(s.id);
     if ((p && !/payments/.test(p.message)) || u) console.log(`COULDN'T DELETE ${s.email}:`, (p ?? u).message);
