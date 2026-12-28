@@ -7,6 +7,7 @@ import { adminClient } from "@/lib/supabase/admin";
 import { Kiki } from "@/components/Kiki";
 import { Flame } from "@/components/Icon";
 import Confetti from "@/components/Confetti";
+import NewBadges from "@/components/NewBadges";
 import Review from "./Review";
 
 type Ans = { selected_answer: string | null; is_correct: boolean | null; cbt_questions: { question_text: string; options: unknown; correct_answer: string | null; explanation: string | null; topic_tag: string | null; order_index: number } | null };
@@ -57,6 +58,7 @@ export default async function Results({ params }: { params: Promise<{ id: string
   return (
     <main className="pgf flex flex-col gap-4" style={{ position: "relative", overflow: "hidden" }}>
       {good && <Confetti />}
+      <NewBadges />
       <div className="flex flex-col items-center text-center" style={{ position: "relative", marginTop: 8 }}>
         <Kiki mood={good ? "celebrate" : "happy"} cap={good} size={190} className="pop" />
         <h1 className="h1" style={{ fontSize: 32, marginTop: 4 }}>{headline}</h1>

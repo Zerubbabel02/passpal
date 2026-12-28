@@ -34,7 +34,7 @@ export default function Terms() {
 
       <H>PassPal Premium</H>
       <P>PassPal is free to use, with limits. Premium is a pass you buy once for 14, 30 or 120 days that raises those limits. It never renews by itself, so you won&apos;t be charged again unless you buy another one. You see the price and what you get before you pay.</P>
-      <P>You pay on Paystack&apos;s page, and PassPal never sees your card details. Pay the exact price shown: if a different amount arrives, it is sent back to you and Premium stays off. A pass belongs to one account and can&apos;t be sold, shared or moved.</P>
+      <P>You pay on Paystack&apos;s page, and PassPal never sees your card details. Pay the exact price shown: if a different amount arrives, it is sent back to you, minus Paystack&apos;s fee, and Premium stays off. A pass belongs to one account and can&apos;t be sold, shared or moved.</P>
       <P>When a pass ends, Premium stays on for 48 more hours, then you go back to Free. Your chats, library, XP and streaks stay. If we ever change prices or limits, a pass you already paid for keeps what you bought until it ends. How and when we give money back is in our <Link href="/refunds" style={{ color: "var(--p)" }}>Refund policy</Link>.</P>
 
       <H>Your account</H>

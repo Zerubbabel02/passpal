@@ -3,14 +3,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { payMode } from "@/lib/plan";
 import { pushTo } from "@/lib/push";
 import { closeAlert, notThere, raiseAlert } from "@/lib/alerts";
-import { sendRefund } from "@/lib/paystack";
+import { refundable, sendRefund } from "@/lib/paystack";
 import { naira } from "@/lib/premium";
 import type { Bounce, PaystackEvent } from "@/lib/payRules";
 
 type Pay = { id: string; user_id: string | null; reference: string; amount: number };
 const money = (kobo: number | null, currency: string | null) => (kobo === null ? "The wrong amount" : !currency || currency === "NGN" ? naira(kobo) : `${(kobo / 100).toLocaleString("en-NG")} ${currency}`);
 
-// The money that arrived isn't exactly the price of the pass: send all of it back, and give no Premium.
+// The money that arrived isn't exactly the price of the pass: send it back (minus Paystack's fee), and give no Premium.
 // refund_start (034) lets only one caller begin, so the return page and the webhook together can't refund twice.
 // True = it's going back. False = it couldn't start (SQL 034 not run yet), so a person has to look.
 export async function bounce(db: SupabaseClient, p: Pay, got: { amount: number | null; currency: string | null }, why: Bounce): Promise<boolean> {
@@ -23,28 +23,31 @@ export async function bounce(db: SupabaseClient, p: Pay, got: { amount: number |
     return false;
   }
   if (began !== true) return true; // the other caller is doing it
-  if (await sendBack(db, p, `${line} ${why === "under" ? "Too little" : why === "over" ? "Too much" : "The wrong currency"}, so PassPal is sending all of it back. No Premium was given.`)) {
-    if (p.user_id) await pushTo([p.user_id], { kind: "premium", title: "Your payment is on its way back", body: `${line} It has to be exact, so we're sending it all back to you.`, url: "/me/premium", tag: "premium" }, { ttl: 86400 }).catch(() => 0);
+  const sent = await sendBack(db, p, `${line} ${why === "under" ? "Too little" : why === "over" ? "Too much" : "The wrong currency"}, so PassPal is sending it back. No Premium was given.`, got.currency);
+  if (sent) {
+    if (p.user_id) await pushTo([p.user_id], { kind: "premium", title: "Your payment is on its way back", body: `${line} It has to be exact, so we're sending back ${money(sent.back, got.currency)}${sent.fee ? `. Paystack keeps its ${money(sent.fee, got.currency)} fee` : ""}.`, url: "/me/premium", tag: "premium" }, { ttl: 86400 }).catch(() => 0);
   }
   return true;
 }
 
-// Asks Paystack to send a payment back in full. If Paystack can't (often: not enough balance), it stays "starting"
-// and the 5-minute job tries again every half hour for 3 days, while the admin can see it on Needs you.
-export async function sendBack(db: SupabaseClient, p: Pay, line: string): Promise<boolean> {
+// Asks Paystack to send a payment back, minus Paystack's own fee. If Paystack can't (often: not enough balance), it stays
+// "starting" and the 5-minute job tries again every half hour for 3 days, while the admin can see it on Needs you.
+// It can't go back twice: after the first refund less than half is left, and Paystack refuses more than what's left.
+export async function sendBack(db: SupabaseClient, p: Pay, line: string, currency: string | null = "NGN"): Promise<{ back: number; fee: number } | null> {
   await db.from("payments").update({ checked_at: new Date().toISOString() }).eq("id", p.id);
-  const r = await sendRefund(p.reference);
+  const sum = await refundable(p.reference);
+  const r: Awaited<ReturnType<typeof sendRefund>> = sum ? await sendRefund(p.reference, sum.back) : { ok: false };
   // "Already reversed" is what Paystack says when an earlier try did go through.
   const before = !r.ok && /fully reversed|already.{0,20}(refund|revers)|been.{0,12}(refund|revers)/i.test(r.message ?? "");
   if (!r.ok && !before) {
     await raiseAlert(db, { key: `refund-failed:${p.id}`, kind: "refund_failed", title: "Money couldn't be sent back", body: `${line} Paystack didn't accept the refund, often because the balance is too low. PassPal tries again every 30 minutes for 3 days.`, payment_id: p.id });
-    return false;
+    return null;
   }
   const { error } = await db.rpc("refund_done", { p_id: p.id, p_refund_id: r.data?.id ?? null, p_status: before ? "processed" : r.data?.status ?? "pending" });
   if (error) throw new Error(`saving the refund: ${error.message}`);
   await closeAlert(db, `refund-failed:${p.id}`);
-  await raiseAlert(db, { key: `bounced:${p.id}`, kind: "bounced", title: "A wrong payment was sent back", body: line, payment_id: p.id });
-  return true;
+  await raiseAlert(db, { key: `bounced:${p.id}`, kind: "bounced", title: "A wrong payment was sent back", body: sum ? `${line} ${money(sum.back, currency)} goes to the student${sum.fee ? `, and Paystack keeps its ${money(sum.fee, currency)} fee` : ""}.` : line, payment_id: p.id });
+  return sum ?? { back: 0, fee: 0 };
 }
 
 // The 5-minute job: refunds that couldn't go out yet.
@@ -54,7 +57,7 @@ export async function retryRefunds(db: SupabaseClient) {
   let sent = 0;
   for (const p of (data ?? []) as (Pay & { checked_at: string | null })[]) {
     if (p.checked_at && Date.now() - Date.parse(p.checked_at) < 30 * 60000) continue;
-    if (await sendBack(db, p, `The amount didn't match a ${naira(p.amount)} pass. No Premium was given.`).catch((e) => { console.error("refund retry failed:", p.reference, (e as Error).message); return false; })) sent++;
+    if (await sendBack(db, p, `The amount didn't match a ${naira(p.amount)} pass. No Premium was given.`).catch((e) => { console.error("refund retry failed:", p.reference, (e as Error).message); return null; })) sent++;
   }
   return sent;
 }
@@ -82,12 +85,20 @@ export async function refundOrDispute(db: SupabaseClient, ev: Extract<PaystackEv
   if (ev.status !== "processed") { if (p.status === "refunded") await db.from("payments").update({ refund_status: ev.status }).eq("id", p.id); return; }
 
   await closeAlert(db, `refund-stuck:${p.id}`);
+  await closeAlert(db, `refund-failed:${p.id}`);
+  // A refund minus Paystack's fee is the whole refund, so the pass goes off (up to ₦1 less is only rounding).
+  let fee = 0;
   if (p.status === "paid" && ev.amount !== null && ev.amount < p.amount) {
+    const sum = await refundable(p.reference);
+    if (!sum) throw new Error("Paystack couldn't say what its fee was");
+    fee = sum.fee;
+  }
+  if (p.status === "paid" && ev.amount !== null && ev.amount < p.amount - fee - 100) {
     await raiseAlert(db, { key: `refund-part:${p.id}:${ev.id ?? ev.amount}`, kind: "refund", title: "Part of a payment was sent back", body: `${naira(ev.amount)} of ${naira(p.amount)} went back. Premium was left on.`, payment_id: p.id });
     return;
   }
   if (!["paid", "review", "refunded"].includes(p.status)) return;
   const { error: e2 } = await db.rpc("refund_done", { p_id: p.id, p_refund_id: ev.id, p_status: "processed" });
   if (e2 && !notThere(e2)) throw new Error(`saving the refund: ${e2.message}`);
-  if (p.status === "paid") await raiseAlert(db, { key: `refund:${p.id}`, kind: "refund", title: "A payment was refunded", body: `${naira(p.amount)} went back from Paystack. ${e2 ? "Premium is still on, so check it." : "That pass has been switched off."}`, payment_id: p.id });
+  if (p.status === "paid") await raiseAlert(db, { key: `refund:${p.id}`, kind: "refund", title: "A payment was refunded", body: `${naira(ev.amount ?? p.amount)} went back from Paystack. ${e2 ? "Premium is still on, so check it." : "That pass has been switched off."}`, payment_id: p.id });
 }

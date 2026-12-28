@@ -270,7 +270,7 @@ export async function POST(request: Request) {
       }
       if (why === "self") return inChat(`${myName} couldn't make it. Pick a new time here if you still want the session.`);
       const { data: open } = await db.from("booking_reports").select("id").eq("booking_id", b.id).eq("reporter_id", user.id).eq("kind", "problem").eq("status", "open").limit(1);
-      if (open?.length) return refuse("You've already told us. PassPal's team will reply within a day.");
+      if (open?.length) return refuse("You've already told us. PassPal's team will reply within 2 days.");
       const reason = `${isTutor ? "Tutor" : "Student"}: ${why === "other" ? other500 : why === "no_show" ? `the ${isTutor ? "student" : "tutor"} didn't come` : choice[1].replace(/^./, (x) => x.toLowerCase())}`;
       const { error } = await db.from("booking_reports").insert({ booking_id: b.id, reporter_id: user.id, against_id: other, kind: "problem", reason });
       if (error) return fail("Couldn't send that. Try again.", 502);

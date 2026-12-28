@@ -115,7 +115,7 @@ export async function POST(request: Request) {
     case "refund_again": {
       const { data: p } = await db.from("payments").select("id,user_id,reference,amount,mode,status,refund_status").eq("id", id).maybeSingle();
       if (!p || p.mode !== payMode() || p.status !== "review" || p.refund_status !== "starting") return fail("There's no refund waiting on that payment.", 409);
-      const sent = await sendBack(db, p, `The amount didn't match a ${naira(p.amount)} pass. No Premium was given.`).catch(() => false);
+      const sent = await sendBack(db, p, `The amount didn't match a ${naira(p.amount)} pass. No Premium was given.`).catch(() => null);
       return sent ? NextResponse.json({ ok: true }) : fail("Paystack still didn't accept it. Check your balance on Paystack, then try again.", 502);
     }
     case "comment": {

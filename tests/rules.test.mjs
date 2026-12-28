@@ -118,3 +118,19 @@ test("colours: words and buttons can be read in the sun (4.5 to 1), in every acc
     }
   }
 });
+
+test("badges: tiers, progress and what's new", async () => {
+  const { BADGES, badgesFor, newBadges, nextUp, tiersEarned } = await import("../src/lib/badges.ts");
+  const none = { quizzes: 0, perfect: 0, streak: 0, hours: 0, xp: 0, essay: 0, buddies: 0, wins: 0, owl: 0 };
+  assert.equal(tiersEarned(badgesFor(none)), 0);
+  assert.equal(nextUp(badgesFor(none)), null);
+  const list = badgesFor({ ...none, quizzes: 9, xp: 2500, hours: 0.99, essay: 79.9, wins: 60 }), get = (k) => list.find((b) => b.key === k);
+  assert.deepEqual(get("quizzes"), { key: "quizzes", tier: 1, have: 9, next: 10 });
+  assert.equal(get("xp").tier, 2);
+  assert.equal(get("hours").tier, 0);
+  assert.equal(get("essay").tier, 2);
+  assert.deepEqual([get("wins").tier, get("wins").next], [4, null]);
+  assert.equal(nextUp(list).key, "essay"); // 79 of 80, closer than 9 of 10
+  assert.deepEqual(newBadges(list, ["badge:quizzes:1", "badge:xp:1", "badge:wins:4", "badge:essay:2"]).map((b) => b.key), ["xp"]);
+  for (const b of Object.values(BADGES)) assert.ok(b.at.every((n, i) => !i || n > b.at[i - 1]));
+});

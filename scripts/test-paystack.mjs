@@ -25,7 +25,7 @@ const part = (t) => console.log(`\n${t}`);
 
 // ---------- the pretend Paystack and AI ----------
 const pays = new Map(); // reference -> what Paystack would answer
-const paystack = { down: false, noRefunds: false, refunds: [] }, mails = [], ai = { fail: false, calls: [] };
+const paystack = { down: false, noRefunds: false, refunds: [], sums: {} }, feeOf = (kobo) => Math.round(kobo * 0.015) + (kobo >= 250_000 ? 10_000 : 0), mails = [], ai = { fail: false, calls: [] };
 let qn = 0;
 const question = (fill) => { const t = `Question ${++qn} ${randomBytes(4).toString("hex")}`; return fill
   ? { sentence: `${t} is ____.`, answer: "ok", also_accept: [], explanation: "x" }
@@ -57,7 +57,7 @@ const fake = http.createServer((req, res) => {
     if (req.url === "/v1.1/email") { mails.push(JSON.parse(body)); return send(201, { data: [], message: "OK" }); }
     if (paystack.down) return send(500, { status: false });
     if (req.url === "/refund") {
-      const ref = JSON.parse(body).transaction; paystack.refunds.push(ref);
+      const { transaction: ref, amount } = JSON.parse(body); paystack.refunds.push(ref); paystack.sums[ref] = amount;
       return paystack.noRefunds ? send(400, { status: false, message: "Your balance is not enough to fulfil this request" }) : send(200, { status: true, data: { id: 5000 + paystack.refunds.length, status: "pending" } });
     }
     if (req.url === "/transaction/initialize") {
@@ -65,7 +65,7 @@ const fake = http.createServer((req, res) => {
       return send(200, { status: true, data: { authorization_url: `https://checkout.example/${b.reference}`, reference: b.reference } });
     }
     const ref = decodeURIComponent(req.url.split("/").at(-1)), p = pays.get(ref);
-    return p ? send(200, { status: true, data: { status: p.status, reference: ref, domain: p.domain, amount: p.amount, currency: p.currency, channel: "card", paid_at: new Date().toISOString() } }) : send(400, { status: false });
+    return p ? send(200, { status: true, data: { status: p.status, reference: ref, domain: p.domain, amount: p.amount, currency: p.currency, fees: feeOf(p.amount), channel: "card", paid_at: new Date().toISOString() } }) : send(400, { status: false });
   });
 });
 
@@ -225,16 +225,20 @@ async function main() {
   ok("two v1 values work while the secret is replaced", (await hook(ref, (raw) => ({ "paystack-signature": `t=${now},v1=whk_a:${"0".repeat(128)},v1=whk_b:${hmac(WH, `${now}.`, raw)}` }))) === 200 && (await until(B)) > before);
   ref = await buy(B, "exam"); const b2 = await until(B);
   ok("the old signature works when the new one is missing", (await hook(ref, (raw) => ({ "x-paystack-signature": hmac(KEY, raw) }))) === 200 && (await until(B)) > b2);
+  const undo = (amount, id) => hook(ref, null, "refund.processed", { transaction_reference: ref, status: "processed", amount, id }), on = await until(B);
+  ok("a part refund made by hand leaves Premium on", (await undo(50000, 71)) === 200 && (await row(ref)).status === "paid" && (await until(B)) === on);
+  paystack.down = true; ok("a refund that can't be checked is asked for again", (await undo(118200, 72)) === 500); paystack.down = false;
+  ok("a refund made by hand, minus Paystack's fee, switches that pass off", (await undo(118200, 72)) === 200 && (await row(ref)).status === "refunded" && (await until(B)) < on);
   ok("a payment that isn't ours is ignored", (await hook("someone-elses")) === 200);
 
   part("Money that doesn't match, late money, and Paystack being down");
   let was = await until(A);
   const sentBack = (r) => paystack.refunds.filter((x) => x === r).length, alerts = async (r) => (await db.from("admin_alerts").select("kind,closed_at").eq("payment_id", (await row(r)).id)).data ?? [];
   ref = await buy(A, "semester", { amount: 70000 }); await Promise.all([hook(ref), verify(A, ref)]); v = await verify(A, ref);
-  ok("too little: no Premium, and all of it goes back once", v.status === "refunded" && (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1, JSON.stringify(v));
+  ok("too little: no Premium, and it goes back once, minus Paystack's fee", v.status === "refunded" && (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1 && paystack.sums[ref] === 68950, JSON.stringify([v, paystack.sums[ref]]));
   ref = await buy(A, "month", { amount: 700000 }); await hook(ref);
-  ok("too much: no Premium (not even a bigger pass), and all of it goes back", (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1);
-  ok("Paystack saying the refund is done is saved", (await hook(ref, null, "refund.processed", { transaction_reference: ref, status: "processed", amount: 700000, id: 1 })) === 200 && (await row(ref)).refund_status === "processed");
+  ok("too much: no Premium (not even a bigger pass), and it goes back minus the fee", (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1 && paystack.sums[ref] === 679500);
+  ok("Paystack saying the refund is done is saved", (await hook(ref, null, "refund.processed", { transaction_reference: ref, status: "processed", amount: 679500, id: 1 })) === 200 && (await row(ref)).refund_status === "processed");
   ref = await buy(A, "exam", { currency: "USD" }); await hook(ref);
   ok("the wrong currency goes back too", (await until(A)) === was && (await row(ref)).status === "refunded" && sentBack(ref) === 1);
   paystack.noRefunds = true; ref = await buy(A, "exam", { amount: 100 }); await hook(ref);

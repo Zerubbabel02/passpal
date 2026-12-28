@@ -170,7 +170,7 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
   const canWrite = open && !blockedByMe;
   const started = !b.starts_at || Date.parse(b.starts_at) <= Date.now();
   const over = sessionOver(b) && !(askFrom && Date.parse(askFrom) > Date.now());
-  const said = <div className="card flat" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)" }}><p className="sm b8">Thanks for telling us.</p><p className="xs mu b7" style={{ marginTop: 3 }}>PassPal&apos;s team will look at this within a day. The session stays open until then.</p></div>;
+  const said = <div className="card flat" style={{ marginTop: 12, padding: 12, borderColor: "var(--p)" }}><p className="sm b8">Thanks for telling us.</p><p className="xs mu b7" style={{ marginTop: 3 }}>PassPal&apos;s team will reply within 2 days. The session stays open until then.</p></div>;
   const yes = () => doit({ action: asTutor ? "done" : "confirm" }).then((j) => { if (j && !asTutor) setSheet("rate"); });
   const online = b.status === "accepted" && b.mode === "online" && !!b.starts_at;
   const canRate = !asTutor && !!b.confirmed_at && !rated && Date.now() - Date.parse(b.confirmed_at) < RATE_WINDOW_MS;
@@ -364,14 +364,14 @@ export default function SessionChat({ params }: { params: Promise<{ id: string }
 
       <FollowSheets sheet={follow} asTutor={asTutor} name={name} busy={busy} err={err} onClose={() => setFollow("")}
         onOffer={() => { setFollow(""); setO({ when: localNow(), minutes: b.minutes ?? 60, mode: b.mode === "online" ? "online" : "in_person", place: b.place ?? "", amount: b.amount ?? 0 }); setSheet("offer"); }}
-        onSend={async (body) => { const j = await doit({ action: "followup", ...body }); if (j) { setFollow(""); setNote(body.answer === "problem" && body.why !== "self" ? "Thanks. PassPal's team will look at this within a day." : body.why === "off" ? "" : "Thanks. We'll ask again in 3 days."); } }} />
+        onSend={async (body) => { const j = await doit({ action: "followup", ...body }); if (j) { setFollow(""); setNote(body.answer === "problem" && body.why !== "self" ? "Thanks. PassPal's team will reply within 2 days." : body.why === "off" ? "" : "Thanks. We'll ask again in 3 days."); } }} />
 
       <BottomSheet open={sheet === "report"} onClose={() => setSheet("")}>
         <p className="h2">Report this chat</p>
-        <p className="sm mu b7" style={{ margin: "8px 0 12px", lineHeight: 1.45 }}>PassPal&apos;s team replies within a day. Staff read a chat only after a report like this one.</p>
+        <p className="sm mu b7" style={{ margin: "8px 0 12px", lineHeight: 1.45 }}>PassPal&apos;s team replies within 2 days. Staff read a chat only after a report like this one.</p>
         <textarea className="inp" style={{ minHeight: 100 }} maxLength={1000} placeholder="Tell us what happened." value={reason} onChange={(e) => setReason(e.target.value)} />
         {err && <p className="xs b8" style={{ color: "var(--tail)", marginTop: 8 }}>{err}</p>}
-        <button className="btn" style={{ marginTop: 12 }} disabled={busy || reason.trim().length < 3} onClick={async () => { const j = await doit({ action: sheet, reason }); if (j) setNote("Thanks. PassPal's team will look at this within a day."); }}>Send</button>
+        <button className="btn" style={{ marginTop: 12 }} disabled={busy || reason.trim().length < 3} onClick={async () => { const j = await doit({ action: sheet, reason }); if (j) setNote("Thanks. PassPal's team will reply within 2 days."); }}>Send</button>
       </BottomSheet>
 
       <BottomSheet open={sheet === "rate"} onClose={() => setSheet("")}>

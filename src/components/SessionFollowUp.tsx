@@ -40,7 +40,7 @@ export function FollowSheets({ sheet, asTutor, name, busy, err, onClose, onSend,
   return (
     <BottomSheet open onClose={onClose}>
       <p className="h2">{sheet === "moved" ? "What did you agree?" : "What went wrong?"}</p>
-      <p className="sm mu b7" style={{ margin: "4px 0 12px", lineHeight: 1.45 }}>{sheet === "moved" ? "Your session stays open." : "Only PassPal's team sees this. They reply within a day."}</p>
+      <p className="sm mu b7" style={{ margin: "4px 0 12px", lineHeight: 1.45 }}>{sheet === "moved" ? "Your session stays open." : "Only PassPal's team sees this. They reply within 2 days."}</p>
       <div className="flex flex-col gap-2" role="radiogroup" aria-label={sheet === "moved" ? "What did you agree?" : "What went wrong?"}>
         {list.map(([id, label, sub]) => (
           <button key={id} role="radio" aria-checked={why === id} className="card flat ptk" data-on={why === id || undefined} style={{ ["--c" as string]: "var(--p)" }} onClick={() => setWhy(id)}>

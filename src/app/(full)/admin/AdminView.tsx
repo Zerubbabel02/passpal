@@ -171,7 +171,7 @@ export default function AdminView({ data }: { data: AdminData }) {
       </>}
 
       {tab === "reports" && <>
-        <p className="xs mu b7">Reply within a day. You see a chat only because someone reported it.</p>
+        <p className="xs mu b7">Reply within 2 days. You see a chat only because someone reported it.</p>
         {!data.reports.length && <p className="sm mu b7">No reports waiting.</p>}
         {data.reports.map((r) => (
           <div key={r.id} className="card flex flex-col gap-2" style={{ padding: 14 }}>

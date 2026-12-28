@@ -157,7 +157,7 @@ export default function PremiumView({ now, name, until: startUntil, paid, test }
               {err && <p className="sm b8" role="alert" style={{ color: "var(--tail)", marginBottom: 8 }}>{err}</p>}
               <button className="btn" onClick={pay} disabled={busy || state === "checking"}>{busy ? "Opening Paystack..." : <><Icon name="lock" size={18} sw={2.8} />Pay {naira(PASSES[pick].kobo)}</>}</button>
               <p className="xs mu b8" style={{ marginTop: 10, lineHeight: 1.5, textAlign: "center" }}>
-                Card, bank transfer or USSD on Paystack&apos;s secure page. Send the exact amount: anything else goes back to you and Premium stays off. You pay once and nothing renews by itself. <a href="/refunds" style={{ color: "var(--p)" }}>Refund policy</a>
+                Card, bank transfer or USSD on Paystack&apos;s secure page. Send the exact amount: anything else goes back to you, minus Paystack&apos;s fee, and Premium stays off. You pay once and nothing renews by itself. <a href="/refunds" style={{ color: "var(--p)" }}>Refund policy</a>
               </p>
             </section>
           ) : until && (

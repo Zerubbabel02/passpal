@@ -66,7 +66,7 @@ export const PLAN_LINES: [string, string, string, string][] = [
 
 const CHANNEL: Record<string, string> = { card: "Card", bank_transfer: "Bank transfer", ussd: "USSD", bank: "Bank" };
 export const paidWith = (channel: string | null | undefined) => (channel ? CHANNEL[channel] ?? channel.replace(/_/g, " ") : "Paystack");
-export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG")}`;
+export const naira = (kobo: number) => `₦${(kobo / 100).toLocaleString("en-NG", kobo % 100 ? { minimumFractionDigits: 2 } : {})}`;
 export const premiumDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
 
@@ -77,4 +77,4 @@ export const premiumTime = (iso: string) =>
 export type PremiumNotice = { key: string; kind: "receipt" | "ending" | "grace" | "ended" | "refunded"; until: string; pass?: string; kobo?: number; got?: number | null };
 // What to tell a student whose money is going back. `got` is only known when the amount was wrong.
 export const backText = (price?: number, got?: number | null) => (got != null && price && got !== price ? `${naira(got)} arrived for a ${naira(price)} pass. It has to be the exact price, so we're` : "We're")
-  + " sending all of it back to the way you paid. It usually takes 3 to 10 working days, depending on your bank. Premium isn't on.";
+  + " sending your money back to the way you paid. Paystack keeps its fee, so you'll get a little less than you sent. It usually takes 3 to 10 working days, depending on your bank. Premium isn't on.";

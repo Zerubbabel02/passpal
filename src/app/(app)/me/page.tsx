@@ -2,7 +2,8 @@ import Link from "next/link";
 import { getMe } from "@/lib/me";
 import { myCourses, courseStats } from "@/lib/courses";
 import { badgesFor } from "@/lib/badges";
-import { liveStreak, lagosHour } from "@/lib/time";
+import { badgeStats } from "@/lib/badgeStats";
+import { liveStreak } from "@/lib/time";
 import { Avatar } from "@/components/Kiki";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import Badges from "./Badges";
@@ -15,23 +16,15 @@ import { graceEnds, premiumDate } from "@/lib/premium";
 // Profile (blueprint p.20): photo, name, stats and badges, then MeSettings (Needs attention, My study, settings, Sign out).
 export default async function Me() {
   const { supabase, user, profile: p } = await getMe();
-  const [attempts, essays, buddies, courses, roles, premiumTill] = await Promise.all([
-    supabase.from("cbt_attempts").select("completed_at").eq("user_id", user.id).not("completed_at", "is", null),
-    supabase.from("essay_submissions").select("marks_awarded, essay_questions(max_marks)").eq("user_id", user.id),
-    supabase.from("friendships").select("id", { count: "exact", head: true }).eq("status", "accepted").or(`requester.eq.${user.id},addressee.eq.${user.id}`),
+  const [did, courses, roles, premiumTill] = await Promise.all([
+    badgeStats(supabase, user.id, p),
     myCourses(supabase, user.id),
     myRoles(supabase, user.id),
     paymentsOpen(user.id) ? premiumUntil(user.id).catch(() => null) : null,
   ]);
   const pay = paymentsOpen(user.id);
   const stats = await courseStats(supabase, user.id, courses);
-  const done = (attempts.data ?? []) as { completed_at: string }[];
-  const bestEssayPct = Math.max(0, ...((essays.data ?? []) as { marks_awarded: number | null; essay_questions: { max_marks: number } | { max_marks: number }[] | null }[])
-    .map((e) => { const q = Array.isArray(e.essay_questions) ? e.essay_questions[0] : e.essay_questions; return q?.max_marks ? ((e.marks_awarded ?? 0) / q.max_marks) * 100 : 0; }));
-  const badges = badgesFor({
-    quizzes: done.length, streakBest: p.streak_best ?? 0, bestEssayPct, buddies: buddies.count ?? 0, xp: p.xp ?? 0,
-    nightOwl: done.some((a) => { const h = lagosHour(a.completed_at); return h >= 21 || h < 4; }),
-  });
+  const badges = badgesFor(did);
   const name = p.full_name || p.display_name || "Student";
   const scored = stats.filter((c) => c.attempts); // a course with no quiz yet has no score, which is not 0%
   const avg = scored.length ? Math.round(scored.reduce((s, c) => s + c.readiness, 0) / scored.length) : null;
@@ -40,7 +33,7 @@ export default async function Me() {
     [<Flame key="f" size={20} />, liveStreak(p.streak_count, p.last_practiced_date), "Streak"],
     [<Icon key="t" name="trophy" size={20} style={{ color: "var(--gold-t)" }} />, p.streak_best ?? 0, "Best"],
     [<Bolt key="b" size={20} />, (p.xp ?? 0).toLocaleString(), "XP"],
-    [<Icon key="q" name="target" size={20} style={{ color: "var(--p)" }} />, done.length, "Quizzes"],
+    [<Icon key="q" name="target" size={20} style={{ color: "var(--p)" }} />, did.quizzes, "Quizzes"],
   ];
 
   return (
@@ -78,7 +71,7 @@ export default async function Me() {
         <Badges badges={badges} />
 
         <MeSettings goal={p.daily_goal_minutes} rep={roles[0] ? `${roleName(roles[0])} · ${levelLabel(roles[0].level)}` : ""} email={p.email ?? ""}
-          courses={stats.length ? `${stats.length}${avg === null ? "" : ` · ${avg}% ready`}` : "Add yours"} buddies={buddies.count ?? 0}
+          courses={stats.length ? `${stats.length}${avg === null ? "" : ` · ${avg}% ready`}` : "Add yours"} buddies={did.buddies}
           alerts={[p.notify_challenges, p.notify_buddies, p.reminder_on].filter((x) => x ?? true).length}
           lb={p.show_on_leaderboard ?? true} online={p.share_online ?? true} tone={p.kiki_tone || "chill"}
           greetings={p.greetings_on ?? true} sound={!!p.sound_on} theme={p.theme || "auto"} accent={p.accent || "green"}

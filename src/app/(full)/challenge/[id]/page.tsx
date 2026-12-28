@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Avatar, Kiki } from "@/components/Kiki";
 import { Bolt, Icon } from "@/components/Icon";
 import Confetti from "@/components/Confetti";
+import NewBadges from "@/components/NewBadges";
 import { channel, liveAuth } from "@/lib/live";
 import { ymd } from "@/lib/greetings";
 import { buzz } from "@/lib/sound";
@@ -396,6 +397,7 @@ export default function ChallengePage({ params }: { params: Promise<{ id: string
   return (
     <main className="pgf flex flex-col gap-4" style={{ position: "relative", overflow: "hidden" }}>
       {iWon && <Confetti />}
+      {done && <NewBadges />}
       <div className="flex items-center gap-2" style={{ position: "relative" }}><Link href="/buddies" className="fa tap" aria-label="Close"><Icon name="close" size={26} sw={3} /></Link><p className="h3" style={{ flex: 1 }}>{c.title || "Challenge"}</p></div>
       <div className="flex flex-col items-center text-center" style={{ position: "relative" }}>
         <Kiki mood={declined ? "sad" : expired ? "sleep" : !done ? "remind" : iWon ? "celebrate" : draw ? "happy" : "worry"} cap={iWon} size={150} />

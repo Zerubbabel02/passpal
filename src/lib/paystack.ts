@@ -31,11 +31,19 @@ async function call<T>(path: string, body?: object): Promise<{ ok: boolean; data
 export const initialize = (b: { email: string; amount: number; reference: string; callback_url: string; metadata: object }) =>
   call<{ authorization_url: string }>("/transaction/initialize", { ...b, currency: "NGN", channels: ["card", "bank_transfer", "ussd", "bank"] });
 
-type Verified = { status: string; reference: string; domain: string; amount: number; currency: string; channel: string | null; paid_at: string | null };
+type Verified = { status: string; reference: string; domain: string; amount: number; currency: string; channel: string | null; paid_at: string | null; fees?: number | null };
 const verify = (reference: string) => call<Verified>(`/transaction/verify/${encodeURIComponent(reference)}`);
 
-// Sends a whole payment back. With no amount, Paystack returns everything that was paid.
-export const sendRefund = (reference: string) => call<{ id?: number; status?: string }>("/refund", { transaction: reference });
+// What a refund returns: what was paid, minus the fee Paystack took. Paystack keeps its fee when a payment is refunded, so
+// the student gets the rest (his rule, Dec 2026; /refunds says so). Asked from Paystack each time, never worked out here.
+// null = Paystack couldn't be reached, or there's nothing to send.
+export async function refundable(reference: string): Promise<{ back: number; fee: number } | null> {
+  const { ok, data: v } = await verify(reference);
+  if (!ok || !v || v.reference !== reference || !Number.isSafeInteger(v.amount)) return null;
+  const fee = Math.max(0, Math.ceil(Number(v.fees) || 0)), back = v.amount - fee;
+  return back > 0 ? { back, fee } : null;
+}
+export const sendRefund = (reference: string, amount: number) => call<{ id?: number; status?: string }>("/refund", { transaction: reference, amount });
 
 // Is this webhook really from Paystack? (paystack.com/docs/v2/raw/developer-tools/integration/webhooks.md)
 // - Paystack-Signature: t=<seconds>,v1=<key id>:<signature>, signed with the webhook secret (whsec_...). There are two
@@ -72,7 +80,7 @@ export type Settled = { status: "paid" | "pending" | "unfinished" | "failed" | "
 
 // The one place that turns a payment into Premium: the return page, the webhook and the 5-minute job all call it.
 // It asks Paystack itself, then grant_pass (033) checks mode, currency and amount and adds the days once. Money that isn't
-// exactly the price goes straight back (lib/refunds.ts) and gives no Premium. Only the
+// exactly the price goes straight back, minus Paystack's fee (lib/refunds.ts), and gives no Premium. Only the
 // call that added them gets a `receipt` to send, after it has answered.
 // Throws when Paystack or our database couldn't be reached, so the webhook can ask Paystack to try again.
 export async function settle(reference: string): Promise<Settled> {
