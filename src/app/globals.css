@@ -781,27 +781,35 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
   border: solid var(--glass-edge); border-width: 0 1.5px 1.5px; border-radius: 0 0 26px 26px;
   background: var(--glass), color-mix(in srgb, var(--deep) 74%, transparent); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   box-shadow: 0 10px 22px -6px rgba(0,0,0,.42), 0 2px 5px rgba(0,0,0,.16), inset 0 -7px 12px -9px rgba(255,255,255,.3); }
+/* Kiki's scene of the day (components/FireScene) sits behind the words. It hangs from the bottom of the goal row, so Kiki
+   always stands just above This week, however tall the words are. The left side is darkened so white words stay readable. */
+.hm-camp.sky { overflow: hidden; isolation: isolate; }
+.hm-camp.sky::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, rgba(3,14,14,.52), rgba(3,14,14,.34) 34%, transparent 54%); }
+.hm-m .ks { z-index: -2; width: 390px; height: 440px; right: calc(-1 * var(--cx)); bottom: -126px; }
+.hm-l { min-width: 0; text-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.hm-l .btn { text-shadow: none; }
+.hm-l .bar { max-width: 140px; }
 .hm-who { display: flex; align-items: center; gap: 11px; min-width: 0; }
 .hm-xp { flex: none; gap: 5px; padding: 0 12px; background: rgba(255,255,255,.12); border-color: var(--glass-edge); color: #fff; }
-.hm-m { display: grid; grid-template-columns: minmax(0, 1fr) 138px; margin-top: 19px; }
+.hm-m { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 138px; align-items: start; margin-top: 13px; min-height: 214px; }
 .hm-s { display: flex; align-items: center; gap: 13px; padding-left: 4px; }
 .hm-n { display: block; font-size: 46px; font-weight: 700; line-height: .95; }
 .hm-first { font-size: 16px; font-weight: 600; line-height: 1.15; }
 .hm-g { font-size: 25px; font-weight: 700; line-height: 1.1; }
 .hm-go.btn { color: color-mix(in srgb, var(--pd) 72%, #03140C); width: 132px; height: 36px; margin: 11px 0 3px; padding: 0 8px; border-radius: 14px; font-size: 14px; white-space: nowrap; box-shadow: 0 3px 0 rgba(0,0,0,.18); }
 .hm-go.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.18); }
-.hm-r { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 2px; }
-.hm-kiki { margin-right: -16px; margin-bottom: -2px; }
+.hm-r { display: flex; justify-content: flex-end; }
 .hm-timer { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 99px; white-space: nowrap; font-family: Fredoka, Nunito, sans-serif; font-weight: 600; font-size: 13.5px;
-  background: rgba(255,255,255,.15); border: 1.5px solid rgba(255,255,255,.42); box-shadow: 0 2px 0 rgba(0,0,0,.14); transition: transform 80ms; }
+  background: rgba(12,28,32,.6); border: 1.5px solid rgba(255,255,255,.42); box-shadow: 0 2px 0 rgba(0,0,0,.14); transition: transform 80ms; }
 .hm-timer:active { transform: translateY(2px); }
-.hm-w { margin-top: 10px; padding: 8px 12px 10px; border-radius: 20px; border: 1.5px solid var(--glass-edge); background: var(--glass);
+.hm-w { margin-top: 10px; padding: 6px 12px 8px; border-radius: 18px; border: 1.5px solid var(--glass-edge); background: var(--glass), rgba(5,20,22,.5);
   box-shadow: 0 12px 26px -4px rgba(0,0,0,.55), 0 0 16px rgba(0,0,0,.28), 0 2px 5px rgba(0,0,0,.2), inset 0 -6px 10px -9px rgba(255,255,255,.24); }
-.hm-wk { display: flex; justify-content: space-between; margin-top: 6px; min-height: 54px; }
-.hm-dy { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.hm-wk { display: flex; justify-content: space-between; margin-top: 3px; min-height: 48px; }
+.hm-tip { margin-top: 5px; line-height: 1.3; opacity: .9; }
+.hm-dy { display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .hm-dy > span { font-size: 12px; font-weight: 800; color: rgba(255,255,255,.72); }
 .hm-dy.now > span { color: #FFC83D; }
-.hm-o { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; }
+.hm-o { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; }
 .hm-o.lit { background: radial-gradient(circle at 50% 74%, rgba(255,176,32,.46), rgba(255,176,32,.08) 72%); }
 .hm-o.lit .hm-fl { margin-top: -4px; }
 .hm-o.off { background: rgba(255,255,255,.1); }
@@ -879,10 +887,11 @@ html[data-motion=reduce] .hm-em { display: none; }
 .hm-li-m .h3 { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-li-p { font-size: 19px; font-weight: 700; flex: none; }
 
+/* Narrow phones: the scene moves over a little, so it stays clear of the words. */
+@media (max-width: 379px) { .hm-m .ks { right: -33px; } }
 /* Very narrow phones: Kiki gives up some room so the goal stays on one line. */
 @media (max-width: 359px) {
   .hm-m { grid-template-columns: minmax(0, 1fr) 112px; }
-  .hm-kiki { width: 118px; height: auto; }
   .hm-timer { padding: 0 9px; font-size: 12.5px; }
   .hm-g { font-size: 22px; }
   .hm-bx { padding-inline: 8px; }
@@ -902,22 +911,23 @@ html[data-motion=reduce] .hm-em { display: none; }
   .hm-ns { flex-wrap: wrap; overflow: visible; margin-inline: 0; padding: 0; }
   .hm-nt, .hm-nt:only-child { flex: 1 1 300px; }
   .hm-tiles { gap: 12px; }
-  /* Tablets and laptops: the goal, Kiki with the Study timer, and This week on one line, all the same height, so nothing
-     floats and This week has no empty space under it. Phones keep the stacked panel. */
-  .hm-panes { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.2fr); gap: 28px; margin-top: 19px; }
+  /* Tablets and laptops: the goal on the left, Kiki's scene across the whole panel, and the Study timer over This week on
+     the right. Phones keep the stacked panel. */
+  .hm-camp { --cx: 28px; }
+  .hm-panes { display: grid; grid-template-columns: 210px minmax(0, 1fr) minmax(0, 330px); grid-template-rows: auto 1fr; gap: 14px 16px; margin-top: 19px; min-height: 238px; }
   .hm-m { display: contents; }
-  .hm-r { align-items: center; }
-  .hm-kiki { margin: 0; }
-  .hm-w { display: flex; flex-direction: column; margin-top: 0; padding: 13px 18px 14px; }
-  .hm-wk { flex: 1; align-items: center; }
+  .hm-l { grid-row: 1 / 3; align-self: center; }
+  .hm-r { grid-column: 3; }
+  .hm-m .ks { width: 468px; height: 528px; right: auto; left: calc(50% - 372px); bottom: -122px; }
+  .hm-w { grid-column: 3; align-self: start; margin-top: 0; padding: 11px 16px 13px; }
   .hm-w > p { text-wrap: pretty; }
   .hm-dy > span { font-size: 13px; }
-  .hm-o { width: 40px; height: 40px; }
+  .hm-o { width: 34px; height: 34px; }
 }
-/* Tablets and small laptops: less room, so a smaller Kiki and smaller day circles keep all three on one line. */
+/* Tablets and small laptops: less room, so a smaller scene and smaller day circles. */
 @media (min-width: 768px) and (max-width: 1199px) {
-  .hm-panes { gap: 16px; }
-  .hm-kiki { width: 104px; height: auto; }
+  .hm-panes { grid-template-columns: 170px minmax(0, 1fr) minmax(0, 236px); }
+  .hm-m .ks { width: 390px; height: 440px; left: calc(50% - 298px); bottom: -96px; }
   .hm-g { font-size: 22px; }
   .hm-w { padding: 11px 10px 12px; }
   .hm-dy > span { font-size: 12px; }

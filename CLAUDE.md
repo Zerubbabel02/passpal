@@ -28,6 +28,7 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - `supabase/migrations/`: 001 to 016 are applied to the live database (plus `supabase/seed/schools.sql`); 013 ran at go-live on 21 Oct 2026. Each file is safe to re-run; re-run 016 when its code goes live (it adopts chat messages the older app saved without a chat, and fills `with_user` on challenge events).
 
 ## Rules and decisions
+- Home scenes: Kiki sits in one of seven places, one per day of the week (`src/lib/fireScenes.ts` draws them, `src/app/kiki-fire.css` moves them, `src/components/FireScene.tsx` shows today's). The fire is the streak: cold (none), low (a streak, today not done), lit (practised today); it catches in front of the student once a day (`pp-lit` in localStorage). `src/lib/slowMotion.ts` steps all of it 20 times a second, because full speed kept cheap phones almost fully busy. Kiki must stay the same drawing as `public/kiki/*.svg`.
 - XP: quiz `score*4+10`; essay `10 + round(20*marks/max)`. A streak step is one local calendar day; the client sends `day` (YYYY-MM-DD).
 - `record-practice` sets `cbt_attempts.completed_at` only while it is null, so XP can't be awarded twice.
 - Objective options are stored as `{A,B,C,D}`; v1 rows may hold arrays, and `optionsOf()` handles both. Theory questions: `options` null, `correct_answer` "N marks", `explanation` = marking guide.

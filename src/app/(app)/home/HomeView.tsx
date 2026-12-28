@@ -1,7 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { Avatar, Kiki, KikiFace } from "@/components/Kiki";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Avatar, KikiFace } from "@/components/Kiki";
+import FireScene from "@/components/FireScene";
+import { sceneOf } from "@/lib/fireScenes";
+import { slowMotion } from "@/lib/slowMotion";
 import { BigFire, Fire, FireDefs } from "@/components/Fire";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import { bucket, ymd } from "@/lib/greetings";
@@ -17,6 +20,7 @@ import { createClient, localUser } from "@/lib/supabase/client";
 import { homeSignals, type HomeSignals } from "@/lib/homeSignals";
 
 type Props = {
+  now: string; // today in Nigeria, for the first drawing, before the phone's own date is known
   name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; steps: Steps | null; signals: HomeSignals; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
   days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number | null; exam: string | null }[];
 };
@@ -28,11 +32,12 @@ const hex = (s: string) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
 const mix = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x * t + b[i] * (1 - t)));
 
 // The phone's clock and battery strip takes the colour of the glass behind the greeting: the panel's top colour with the glass's tint over it.
-function paintStatusBar() {
+// The panel is tonight's sky, or the student's own colour while a new student has only the first steps.
+function paintStatusBar(sky: string | null) {
   const meta = document.querySelector('meta[name="theme-color"]');
-  const pd = getComputedStyle(document.documentElement).getPropertyValue("--pd").trim();
+  const pd = sky ?? getComputedStyle(document.documentElement).getPropertyValue("--pd").trim();
   if (!meta || !/^#[0-9a-f]{6}$/i.test(pd)) return;
-  const c = mix([255, 255, 255], mix(hex(pd), [3, 20, 12], 0.38), 0.17);
+  const c = mix([255, 255, 255], sky ? mix(hex(pd), [2, 8, 7], 0.62) : mix(hex(pd), [3, 20, 12], 0.38), 0.17);
   meta.setAttribute("content", `#${c.map((x) => x.toString(16).padStart(2, "0")).join("")}`);
 }
 
@@ -116,32 +121,43 @@ export default function HomeView(p: Props) {
     return () => watch.disconnect();
   }, []);
 
+  // Kiki's place for the day, and how the fire is doing: out with no streak, small until today is done, then burning.
+  const day = today || p.now;
+  const panes = !steps || steps.quiz;
+  const scene = sceneOf(day);
+  const sky = panes ? scene.sky[0] : null;
+
   useEffect(() => {
     if (!matchMedia("(max-width: 767px)").matches) return;
     const h = document.documentElement;
-    paintStatusBar();
-    const watch = new MutationObserver(paintStatusBar);
+    const paint = () => paintStatusBar(sky);
+    paint();
+    const watch = new MutationObserver(paint);
     watch.observe(h, { attributes: true, attributeFilter: ["data-theme", "data-accent"] });
     return () => {
       watch.disconnect();
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", h.dataset.theme === "dark" ? "#0D151B" : "#F2F5F8");
     };
-  }, []);
+  }, [sky]);
 
-  // Flames only move while they're on screen, and never with reduce-motion.
+  // The scene and the flames only move while they're on screen, and never with reduce-motion.
   useEffect(() => {
     const el = panel.current;
     if (!el) return;
     const still = document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let stop = () => {};
     const run = (on: boolean) => {
+      stop();
+      stop = () => {};
       el.classList.toggle("hm-off", !on);
-      el.querySelectorAll<SVGSVGElement>("svg.hm-fl").forEach((s) => { if (on) s.unpauseAnimations(); else s.pauseAnimations(); });
+      if (on) stop = slowMotion(el);
+      else el.querySelectorAll<SVGSVGElement>("svg.hm-fl, svg.ks").forEach((s) => s.pauseAnimations());
     };
-    if (still || !("IntersectionObserver" in window)) { run(!still); return; }
+    if (still || !("IntersectionObserver" in window)) { run(!still); return () => stop(); }
     const io = new IntersectionObserver(([e]) => run(e.isIntersecting));
     io.observe(el);
-    return () => io.disconnect();
-  }, [today, p.last, p.days]);
+    return () => { io.disconnect(); stop(); };
+  }, [today, p.last, p.days, scene.key, panes]);
 
   // Skipping or finishing the first steps is remembered on this phone, and in a cookie so the server doesn't draw them again.
   // "You're all set!" counts as finished the moment it shows, so it's seen once: the next time Home opens, it's gone.
@@ -178,6 +194,9 @@ export default function HomeView(p: Props) {
     return Array.from({ length: 7 }, (_, i) => ymd(new Date(n.getTime() + (i - dow) * 86400000)));
   })();
   const weekDone = week.filter((d) => done.has(d)).length;
+  const dayBefore = ymd(new Date(new Date(day + "T12:00:00").getTime() - 86400000));
+  const lit = done.has(day);
+  const fire = lit ? "lit" : p.streak > 0 && p.last === dayBefore ? "low" : "cold";
 
   // A big goal missed by a long way for a week: offer a smaller one. Streaks never depend on the goal.
   const lastWeek = !today ? [] : Array.from({ length: 7 }, (_, i) => ymd(new Date(new Date(today + "T12:00:00").getTime() - (i + 1) * 86400000)));
@@ -212,7 +231,7 @@ export default function HomeView(p: Props) {
     : { href: "/leaderboard", c: "var(--sky)", ink: "var(--onc)", icon: "trophy", badge: 0, t: "Leaderboard", s: "See who's on top this week" };
 
   return (
-    <main className="hm">
+    <main className="hm" style={sky ? { "--deep": `color-mix(in srgb, ${sky} 62%, #020807)` } as CSSProperties : undefined}>
       <FireDefs />
       {/* On phones this stays at the top while everything else slides under its glass. */}
       <div className="hm-hd">
@@ -225,13 +244,14 @@ export default function HomeView(p: Props) {
         </Link>
         <Link href="/leaderboard" className="pill hm-xp" aria-label={`${p.xp} XP, open the leaderboard`}><Bolt size={21} color="#7CC4FF" />{p.xp.toLocaleString("en-US")}</Link>
       </div>
-      <div className="hm-camp" ref={panel}>
+      <div className={`hm-camp${panes ? " sky" : ""}`} ref={panel} style={panes ? { background: `linear-gradient(178deg, ${scene.sky[0]} 12%, ${scene.sky[1]} 66%)` } : undefined}>
         {steps && stepsDone(steps) < 3 && <StepsPanel steps={steps} />}
 
         {/* Daily goal and this week: stacked on phones, side by side on wide screens. They come in once the first quiz is done. */}
-        {(!steps || steps.quiz) && <div className="hm-panes">
+        {panes && <div className="hm-panes">
           <div className="hm-m">
-            <div style={{ minWidth: 0 }}>
+            <FireScene scene={scene.key} state={fire} before={streak > 1 ? "low" : "cold"} day={day} />
+            <div className="hm-l">
               {streak > 0 ? (
                 <Link href="/me" className="hm-s" aria-label={`${streak} day streak`}>
                   <BigFire size={56} />
@@ -247,18 +267,17 @@ export default function HomeView(p: Props) {
               <p className="f hm-g">{pct >= 100 ? "Goal smashed!" : mins < 60 && p.goal < 60 ? `${mins} of ${p.goal} min` : `${formatMins(mins)} of ${formatMins(p.goal)}`}</p>
               <div className="bar" style={{ height: 12, marginTop: 6, background: "rgba(255,255,255,.18)" }}><i style={{ width: `${pct}%`, background: "#FFC83D" }} /></div>
               <Link href={resume?.href || "/practice/generate"} className="btn white hm-go">
-                {resume ? "Resume quiz" : mins > 0 ? "Keep going" : "Start practising"}
+                {resume ? "Resume quiz" : fire === "lit" ? "Keep going" : fire === "low" ? "Keep it burning" : "Light the fire"}
               </Link>
             </div>
             <div className="hm-r">
               <Link href="/study" className="hm-timer"><Icon name="clock" size={16} sw={2.6} />Study timer</Link>
-              <Kiki mood={pct >= 100 ? "cheer" : streak ? "streak" : "wave"} size={146} className="hm-kiki" />
             </div>
           </div>
 
           <div className="hm-w">
             <div className="flex items-center justify-between">
-              <p className="h3" style={{ fontSize: 15 }}>This week</p>
+              <p className="h3" style={{ fontSize: 14.5 }}>This week</p>
               <p className="xs b8" style={{ opacity: 0.85 }}>{weekDone ? `${weekDone} day${weekDone === 1 ? "" : "s"} strong` : "Start your week"}</p>
             </div>
             <div className="hm-wk">
@@ -270,16 +289,14 @@ export default function HomeView(p: Props) {
                   <div key={d} className={`hm-dy${isT ? " now" : ""}`}>
                     <span>{letter}</span>
                     <i className={`hm-o ${ok ? "lit" : isT ? "due" : "off"}`} aria-label={`${letter}: ${ok ? "practised" : isT ? "today, not practised yet" : "not practised"}`}>
-                      {ok ? <Fire size={26} n={i} /> : isT ? <Flame size={19} muted /> : null}
+                      {ok ? <Fire size={24} n={i} /> : isT ? <Flame size={17} muted /> : null}
                     </i>
                   </div>
                 );
               })}
             </div>
             {today && !done.has(today) && (
-              <p className="xs b7" style={{ marginTop: 7, lineHeight: 1.3, opacity: 0.85 }}>
-                {streak ? `Finish a quiz, an essay or 3 questions with Kiki today to keep your ${streak} day streak.` : "Finish a quiz, an essay or 3 questions with Kiki to start your streak."}
-              </p>
+              <p className="xs b7 hm-tip">Finish a quiz, an essay or 3 Kiki questions today.</p>
             )}
           </div>
         </div>}

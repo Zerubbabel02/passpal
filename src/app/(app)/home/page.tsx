@@ -40,6 +40,7 @@ export default async function Home() {
       avatar={profile.avatar_url ?? null}
       streak={profile.streak_count ?? 0}
       xp={profile.xp ?? 0}
+      now={new Date(Date.now() + 3600000).toISOString().slice(0, 10)}
       last={profile.last_practiced_date ?? null}
       goal={profile.daily_goal_minutes ?? 20}
       days={(days.data ?? []) as { day: string; seconds: number }[]}
