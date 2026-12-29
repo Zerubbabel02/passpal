@@ -1,5 +1,6 @@
 import BottomNav from "@/components/BottomNav";
 import SideNav from "@/components/SideNav";
+import TabFade from "@/components/TabFade";
 import ThemeSync from "@/components/ThemeSync";
 import OwnerGuard from "@/components/OwnerGuard";
 import LiveInvites from "@/components/LiveInvites";
@@ -21,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <BookedPopup userId={user.id} />
       {plan && <PremiumPopup />}
       <SideNav name={profile.full_name || firstName(profile)} avatar={profile.avatar_url} />
-      <div className="withnav"><PlanProvider plan={plan}>{children}</PlanProvider></div>
+      <TabFade><PlanProvider plan={plan}>{children}</PlanProvider></TabFade>
       <BottomNav />
     </>
   );

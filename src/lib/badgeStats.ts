@@ -8,7 +8,7 @@ type Essay = { marks_awarded: number | null; essay_questions: { max_marks: numbe
 
 // Counts what a student has done, for their badges (lib/badges.ts). `supabase` is their own session. Challenges can only
 // be read by the server, so wins come from there.
-export async function badgeStats(supabase: SupabaseClient, userId: string, p: { streak_best?: number | null; xp?: number | null }): Promise<BadgeStats> {
+export async function badgeStats(supabase: SupabaseClient, userId: string, p: { streak_best?: number | null; xp?: number | null }, strict = false): Promise<BadgeStats> {
   const [attempts, essays, buddies, time, wins] = await Promise.all([
     supabase.from("cbt_attempts").select("completed_at,score,total,cbt_set_id").eq("user_id", userId).not("completed_at", "is", null),
     supabase.from("essay_submissions").select("marks_awarded, essay_questions(max_marks)").eq("user_id", userId),
@@ -16,6 +16,7 @@ export async function badgeStats(supabase: SupabaseClient, userId: string, p: { 
     supabase.from("study_time").select("seconds").eq("user_id", userId).order("seconds", { ascending: false }),
     adminClient()?.from("challenges").select("id", { count: "exact", head: true }).eq("winner", userId),
   ]);
+  if (strict && [attempts, essays, buddies, time, wins].some((r) => r?.error)) throw new Error("The badge numbers couldn't be read.");
   const done = (attempts.data ?? []) as { completed_at: string; score: number | null; total: number | null; cbt_set_id: string }[];
   const essay = ((essays.data ?? []) as Essay[]).map((e) => { const q = Array.isArray(e.essay_questions) ? e.essay_questions[0] : e.essay_questions; return q?.max_marks ? ((e.marks_awarded ?? 0) / q.max_marks) * 100 : 0; });
   return {

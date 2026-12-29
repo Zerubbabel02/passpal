@@ -814,12 +814,14 @@ html[data-motion=reduce] *, html[data-motion=reduce] *:before, html[data-motion=
 .hm-o.lit .hm-fl { margin-top: -4px; }
 .hm-o.off { background: rgba(255,255,255,.1); }
 .hm-o.due { border: 2.5px dashed #FFC83D; }
-.hm-fl { display: block; overflow: visible; flex: none; }
+.hm-fl { position: relative; display: block; overflow: hidden; flex: none; }
+.hm-fl > i { position: absolute; left: 0; top: 0; width: 4200%; height: 100%; background: url("./flame.svg") 0 0 / 100% 100% no-repeat; animation: hm-flame 2.6s steps(42) infinite; }
+@keyframes hm-flame { to { transform: translateX(-100%); } }
 .hm-bf { position: relative; display: inline-block; flex: none; }
 .hm-bf::before { content: ""; position: absolute; inset: -28%; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, #FF9F1C 58%, transparent), transparent 68%); animation: hm-glow 2.4s ease-in-out infinite; }
 .hm-bf .hm-fl { position: relative; }
 .hm-em { position: absolute; bottom: 32%; width: 4px; height: 4px; border-radius: 50%; background: #FFC83D; opacity: 0; animation: hm-rise 2s ease-out infinite; }
-.hm-off .hm-bf::before, .hm-off .hm-em { animation-play-state: paused; }
+.hm-off .hm-bf::before, .hm-off .hm-em, .hm-off .hm-fl > i { animation-play-state: paused; }
 html[data-motion=reduce] .hm-em { display: none; }
 @media (prefers-reduced-motion: reduce) { .hm-bf::before { animation: none; } .hm-em { display: none; } }
 @keyframes hm-glow { 0%, 100% { opacity: .72; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.07); } }
@@ -918,7 +920,7 @@ html[data-motion=reduce] .hm-em { display: none; }
   .hm-m { display: contents; }
   .hm-l { grid-row: 1 / 3; align-self: center; }
   .hm-r { grid-column: 3; }
-  .hm-m .ks { width: 468px; height: 528px; right: auto; left: calc(50% - 372px); bottom: -122px; }
+  .hm-m .ks { transform: scale(1.2); transform-origin: left bottom; right: auto; left: calc(50% - 372px); bottom: -122px; }
   .hm-w { grid-column: 3; align-self: start; margin-top: 0; padding: 11px 16px 13px; }
   .hm-w > p { text-wrap: pretty; }
   .hm-dy > span { font-size: 13px; }
@@ -927,7 +929,7 @@ html[data-motion=reduce] .hm-em { display: none; }
 /* Tablets and small laptops: less room, so a smaller scene and smaller day circles. */
 @media (min-width: 768px) and (max-width: 1199px) {
   .hm-panes { grid-template-columns: 170px minmax(0, 1fr) minmax(0, 236px); }
-  .hm-m .ks { width: 390px; height: 440px; left: calc(50% - 298px); bottom: -96px; }
+  .hm-m .ks { transform: none; left: calc(50% - 298px); bottom: -96px; }
   .hm-g { font-size: 22px; }
   .hm-w { padding: 11px 10px 12px; }
   .hm-dy > span { font-size: 12px; }

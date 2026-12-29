@@ -1,11 +1,12 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/LaterLink";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Avatar, KikiFace } from "@/components/Kiki";
 import FireScene from "@/components/FireScene";
 import { sceneOf } from "@/lib/fireScenes";
-import { slowMotion } from "@/lib/slowMotion";
-import { BigFire, Fire, FireDefs } from "@/components/Fire";
+import { useFresh } from "@/lib/useFresh";
+import type { HomeData } from "@/lib/homeData";
+import { BigFire, Fire } from "@/components/Fire";
 import { Bolt, Flame, Icon } from "@/components/Icon";
 import { bucket, ymd } from "@/lib/greetings";
 import { shortCode } from "@/lib/courses";
@@ -13,17 +14,12 @@ import PasskeyTip from "./PasskeyTip";
 import ChallengeTip from "./ChallengeTip";
 import { InstallTip } from "@/components/InstallApp";
 import NotifyTip from "./NotifyTip";
-import FirstSteps, { StepsPanel, stepsDone, type Steps } from "./FirstSteps";
+import FirstSteps, { StepsPanel, stepsDone } from "./FirstSteps";
 import { formatMins } from "@/lib/goals";
 import { flushStudy, pendingToday } from "@/lib/studyTime";
 import { createClient, localUser } from "@/lib/supabase/client";
 import { homeSignals, type HomeSignals } from "@/lib/homeSignals";
 
-type Props = {
-  now: string; // today in Nigeria, for the first drawing, before the phone's own date is known
-  name: string; avatar: string | null; streak: number; xp: number; last: string | null; goal: number; steps: Steps | null; signals: HomeSignals; needSchool?: boolean; rep?: { id: string; title: string; sub: string } | null;
-  days: { day: string; seconds: number }[]; study: { day: string; seconds: number }[]; courses: { id: string; code: string; name: string; pct: number | null; exam: string | null }[];
-};
 // Changes every Monday, so a dismissed offer can come back next week.
 const weekKey = (d: Date) => ymd(new Date(d.getTime() - ((d.getDay() + 6) % 7) * 86400000));
 const HI = { morning: "Good morning", afternoon: "Good afternoon", evening: "Good evening", night: "Up late" } as const;
@@ -46,7 +42,8 @@ function keepSteps(how: "skip" | "done") {
   document.cookie = `pp-first=${how}; path=/; max-age=${30 * 86400}; samesite=lax`;
 }
 
-export default function HomeView(p: Props) {
+export default function HomeView({ first }: { first: HomeData }) {
+  const p = useFresh(first, "/api/home");
   // Dates depend on the phone's clock, so they are worked out in the browser after the first render.
   const [today, setToday] = useState("");
   const [yesterday, setYesterday] = useState("");
@@ -140,24 +137,14 @@ export default function HomeView(p: Props) {
     };
   }, [sky]);
 
-  // The scene and the flames only move while they're on screen, and never with reduce-motion.
+  // The scene and the flames only move while they're on screen. (With reduce-motion the styles keep them still.)
   useEffect(() => {
     const el = panel.current;
-    if (!el) return;
-    const still = document.documentElement.dataset.motion === "reduce" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let stop = () => {};
-    const run = (on: boolean) => {
-      stop();
-      stop = () => {};
-      el.classList.toggle("hm-off", !on);
-      if (on) stop = slowMotion(el);
-      else el.querySelectorAll<SVGSVGElement>("svg.hm-fl, svg.ks").forEach((s) => s.pauseAnimations());
-    };
-    if (still || !("IntersectionObserver" in window)) { run(!still); return () => stop(); }
-    const io = new IntersectionObserver(([e]) => run(e.isIntersecting));
+    if (!el || !("IntersectionObserver" in window)) return;
+    const io = new IntersectionObserver(([e]) => el.classList.toggle("hm-off", !e.isIntersecting));
     io.observe(el);
-    return () => { io.disconnect(); stop(); };
-  }, [today, p.last, p.days, scene.key, panes]);
+    return () => io.disconnect();
+  }, []);
 
   // Skipping or finishing the first steps is remembered on this phone, and in a cookie so the server doesn't draw them again.
   // "You're all set!" counts as finished the moment it shows, so it's seen once: the next time Home opens, it's gone.
@@ -232,7 +219,6 @@ export default function HomeView(p: Props) {
 
   return (
     <main className="hm" style={sky ? { "--deep": `color-mix(in srgb, ${sky} 62%, #020807)` } as CSSProperties : undefined}>
-      <FireDefs />
       {/* On phones this stays at the top while everything else slides under its glass. */}
       <div className="hm-hd">
         <Link href="/me" className="hm-who">

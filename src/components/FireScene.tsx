@@ -10,7 +10,7 @@ const calm = () => document.documentElement.dataset.motion === "reduce" || match
 // The drawing only changes with the day. React must not touch it when the fire changes, or every movement would start again.
 const Drawing = memo(function Drawing({ scene, look }: { scene: string; look: string }) {
   const html = useMemo(() => drawScene(scene), [scene]);
-  return <svg className={`ks k-${scene} ${look}`} viewBox="0 0 390 440" aria-hidden dangerouslySetInnerHTML={{ __html: html }} />;
+  return <div className={`ks k-${scene} ${look}`} aria-hidden dangerouslySetInnerHTML={{ __html: html }} />;
 });
 
 /** Kiki and the fire on Home. `before` is how the fire looked before today's practice. */

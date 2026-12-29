@@ -6,9 +6,10 @@ export type CourseStat = MyCourse & { readiness: number; attempts: number; quizz
 const one = <T,>(x: T | T[] | null | undefined): T | null => (Array.isArray(x) ? x[0] ?? null : x ?? null);
 
 // The student's courses. Falls back gracefully if migration 004 (exam_date) has not been run yet.
-export async function myCourses(supabase: SupabaseClient, userId: string): Promise<MyCourse[]> {
+export async function myCourses(supabase: SupabaseClient, userId: string, strict = false): Promise<MyCourse[]> {
   const first = await supabase.from("profile_courses").select("exam_date, courses(id,code,name)").eq("profile_id", userId);
   const res = first.error ? await supabase.from("profile_courses").select("courses(id,code,name)").eq("profile_id", userId) : first;
+  if (strict && res.error) throw new Error("The courses couldn't be read.");
   return ((res.data ?? []) as { exam_date?: string | null; courses: unknown }[])
     .map((r) => {
       const c = one(r.courses as MyCourse | MyCourse[]);
@@ -19,7 +20,7 @@ export async function myCourses(supabase: SupabaseClient, userId: string): Promi
 }
 
 // Readiness = average quiz accuracy for the course, plus how much material exists for it.
-export async function courseStats(supabase: SupabaseClient, userId: string, courses: MyCourse[]): Promise<CourseStat[]> {
+export async function courseStats(supabase: SupabaseClient, userId: string, courses: MyCourse[], strict = false): Promise<CourseStat[]> {
   if (!courses.length) return [];
   const ids = courses.map((c) => c.id);
   const [atts, sets, essays, hand, papers] = await Promise.all([
@@ -29,6 +30,7 @@ export async function courseStats(supabase: SupabaseClient, userId: string, cour
     supabase.from("handouts").select("course_id").eq("user_id", userId).in("course_id", ids),
     supabase.from("library_items").select("course_id").in("course_id", ids),
   ]);
+  if (strict && atts.error) throw new Error("The scores couldn't be read.");
   const count = (rows: { course_id: string | null }[] | null, id: string) => (rows ?? []).filter((r) => r.course_id === id).length;
   const acc: Record<string, { s: number; n: number }> = {};
   for (const a of (atts.data ?? []) as { score: number | null; total: number | null; cbt_sets: unknown }[]) {

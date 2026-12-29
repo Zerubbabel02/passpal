@@ -1,8 +1,9 @@
 // Kiki by the fire on Home: seven places, one for each day of the week. Kiki is the same drawing as public/kiki/*.svg, only posed.
 // The fire is the streak: "cold" (no streak), "low" (a streak, but today isn't done yet) and "lit" (practised today).
-// These functions only make the SVG's words. The class on it (cold, low, lit) and src/app/kiki-fire.css do the moving.
+// These functions only write the drawing. fireLayers.ts cuts it into layers, and the class on it (cold, low, lit) and
+// src/app/kiki-fire.css do the moving. A part that gets a new movement must be added to MOVES there.
 // Nothing here is random: the server and the phone must draw exactly the same thing.
-import { COR, MID, OUT, SPLINES as SPL } from "@/components/Fire";
+import { toLayers } from "@/lib/fireLayers";
 
 export type FireState = "cold" | "low" | "lit";
 const C = { head: "#8F9DAB", body: "#8693A2", wing: "#6E7C8B", wingD: "#5B6876", belly: "#B9C4CF", face: "#F4F6F8", eye: "#FFC83D", pupil: "#1B2733", beak: "#22272D", red: "#E2453C", redD: "#B9322A", blush: "#F6A3A0" };
@@ -12,10 +13,8 @@ const times = (n: number, f: (i: number) => string) => Array.from({ length: n },
 const f1 = (x: number) => Math.round(x * 10) / 10;
 
 // ---------- the fire ----------
-const morph = (s: string[], d: number, fill: string, b: number) => `<path d="${s[0]}" fill="${fill}"><animate attributeName="d" dur="${d}s" begin="-${b}s" repeatCount="indefinite" calcMode="spline" keyTimes="0;.25;.5;.75;1" keySplines="${SPL}" values="${[...s, s[0]].join(";")}"/></path>`;
-const flame24 = (n = 0) => morph(OUT, 1.3, "url(#fire-o)", (n * 0.37) % 1.3) + morph(MID, 1.05, "url(#fire-m)", (n * 0.61) % 1) + morph(COR, 0.85, "#FFF3C4", (n * 0.23) % 0.8);
 // A flame standing on (x, y). w is how wide it is when it burns.
-const flame = (x: number, y: number, w: number, n: number) => `<g transform="translate(${x} ${y})"><g class="k-flame"><g transform="scale(${f1(w / 15 * 10) / 10}) translate(-12 -22)">${flame24(n)}</g></g></g>`;
+const flame = (x: number, y: number, w: number, n: number) => `<g transform="translate(${x} ${y})"><flame class="k-flame" style="--w:${f1(w * 1.6)}px" wait="${f1((n * 0.77) % 2.6)}"/></g>`;
 const glow = (x: number, y: number, r: number) => `<circle class="k-glow" cx="${x}" cy="${y}" r="${r}" fill="url(#k-gl)"/>`;
 const embers = (x: number, y: number, n: number, seed = 5) => { const r = seeded(seed); return `<g class="k-embers">${times(n, () => `<circle class="k-em" cx="${f1(x + r(-13, 13))}" cy="${y}" r="${f1(r(1.1, 2.3))}" fill="#FFC83D" style="--x:${f1(r(-26, 20))}px;animation-duration:${f1(r(1.7, 3.2))}s;animation-delay:-${f1(r(0, 3))}s"/>`)}</g>`; };
 const sparks = (x: number, y: number) => `<g transform="translate(${x} ${y})">${times(12, (i) => `<g transform="rotate(${i * 30})"><rect class="k-spark" x="-1.4" y="-12" width="2.8" height="8" rx="1.4" fill="${i % 2 ? "#FFC83D" : "#FF9F1C"}"/></g>`)}</g>`;
@@ -24,8 +23,12 @@ ${[[-31, 1, 8, 6], [-18, 5, 9, 6], [18, 5, 9, 6], [31, 1, 8, 6], [0, 7, 10, 6]].
 <g transform="rotate(-15)"><rect x="-27" y="-9" width="54" height="11" rx="5.5" fill="#6B4426"/><circle cx="26" cy="-3.5" r="5" fill="#C79A63"/><circle cx="26" cy="-3.5" r="2.4" fill="#A4733F"/></g>
 <g transform="rotate(15)"><rect x="-27" y="-9" width="54" height="11" rx="5.5" fill="#7E5230"/><circle cx="-26" cy="-3.5" r="5" fill="#D3A871"/><circle cx="-26" cy="-3.5" r="2.4" fill="#A4733F"/></g>
 <rect class="k-coal" x="-15" y="-7" width="30" height="7" rx="3.5" fill="#FF7A1A"/>${snow ? `<path class="k-onlycold" d="M-28 -11 Q-18 -19 -6 -13 Q4 -20 16 -13 Q26 -14 29 -7 Q10 -5 -4 -7 Q-18 -4 -28 -11Z" fill="#F2F8FD"/>` : ""}</g>`;
-const smoke = (x: number, y: number) => `<g class="k-smoke" fill="none" stroke="#fff" stroke-linecap="round">${[0, 1.7].map((d) => `<path d="M${x} ${y} q-7 -11 0 -21 t0 -21" stroke-width="3.4" style="animation-delay:-${d}s"/>`).join("")}</g>`;
-const stars = (n: number, seed: number, h = 170) => { const r = seeded(seed); return `<g class="k-stars" fill="#fff">${times(n, (i) => `<circle class="${i % 3 ? "" : "k-tw"}" cx="${f1(r(-350, 740))}" cy="${f1(r(62, h))}" r="${f1(r(0.6, 1.7))}" opacity="${f1(r(0.3, 0.95))}" style="animation-delay:-${f1(r(0, 4))}s"/>`)}</g>`; };
+const smoke = (x: number, y: number) => `<g class="k-smoke" fill="none" stroke="#fff" stroke-linecap="round">${[0, 1.7].map((d) => `<path class="k-pf" d="M${x} ${y} q-7 -11 0 -21 t0 -21" stroke-width="3.4" style="animation-delay:-${d}s"/>`).join("")}</g>`;
+const stars = (n: number, seed: number, h = 170) => {
+  const r = seeded(seed), still: string[] = [], tw: string[][] = [[], [], []]; // the twinkling ones share three timings
+  for (let i = 0; i < n; i++) { const c = `<circle cx="${f1(r(-350, 740))}" cy="${f1(r(62, h))}" r="${f1(r(0.6, 1.7))}" opacity="${f1(r(0.3, 0.95))}"/>`; r(0, 4); (i % 3 ? still : tw[(i / 3) % 3]).push(c); }
+  return `<g class="k-stars" fill="#fff">${still.join("")}${tw.map((l, i) => `<g class="k-tw" style="animation-delay:-${i * 1.2}s">${l.join("")}</g>`).join("")}</g>`;
+};
 const moon = (x: number, y: number, r = 14, shade = "#0A2A26") => `<g><circle cx="${x}" cy="${y}" r="${r * 2.1}" fill="#FFF6D8" opacity=".09"/><circle cx="${x}" cy="${y}" r="${r}" fill="#FFF3CF"/><circle cx="${x + r * 0.42}" cy="${y - r * 0.24}" r="${r * 0.86}" fill="${shade}"/></g>`;
 const ground = (d: string, top: string, bottom: string) => { const id = "k-g" + ++uid; return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".5" stop-color="${bottom}"/></linearGradient><path d="M-360 ${d} V520 H750 V300Z" fill="url(#${id})"/>`; };
 const pine = (x: number, y: number, h: number, a: string, b: string) => `<g transform="translate(${x} ${y})"><rect x="${-h * 0.035}" y="${-h * 0.14}" width="${h * 0.07}" height="${h * 0.16}" fill="${b}"/>${[[0.1, 0.3, 0.45], [0.33, 0.24, 0.72], [0.56, 0.17, 1]].map(([lo, w, hi]) => `<path d="M0 ${-h * hi} L${h * w} ${-h * lo} Q0 ${-h * (lo - 0.045)} ${-h * w} ${-h * lo}Z" fill="${a}"/><path d="M0 ${-h * hi} L${h * w} ${-h * lo} Q${h * w * 0.4} ${-h * (lo - 0.035)} 0 ${-h * (lo - 0.02)}Z" fill="${b}"/>`).join("")}</g>`;
@@ -47,11 +50,11 @@ function kiki(x: number, y: number, s: number, o: Pose = {}) {
 <g class="k-hop"><g class="k-shiver"><g class="k-breathe">${o.back || ""}${o.noShadow ? "" : o.stand ? `<path d="M86 196 L100 226 L114 196 Z" fill="${C.red}"/><path d="M95 200 L100 222 L105 200 Z" fill="${C.redD}"/>` : TAIL}${o.wingsBack ? wing("L", o.left) + wing("R", o.right) : ""}${BODY}${o.stand ? STAND : SIT}${o.wingsBack ? "" : wing("R", o.right) + wing("L", o.left)}
 <g class="k-head"><circle cx="100" cy="80" r="52" fill="${C.head}"/><path d="M58 70 C60 50 76 40 92 40 C80 48 72 58 70 72 Z" fill="#9DAAB7" opacity=".7"/>
 <g class="k-look"><ellipse cx="100" cy="88" rx="40" ry="31" fill="${C.face}"/><g fill="${C.blush}" opacity=".75"><ellipse cx="68" cy="104" rx="8" ry="4.5"/><ellipse cx="132" cy="104" rx="8" ry="4.5"/></g>${EYES}${BEAK}</g>${o.hat || ""}</g>${o.front || ""}</g></g></g>
-${o.breath ? `<g class="k-breath" fill="#fff">${[0, 1, 2].map((i) => `<circle cx="74" cy="122" r="${7 - i}" style="animation-delay:${i * 0.22}s"/>`).join("")}</g>` : ""}</g>`;
+${o.breath ? `<g class="k-breath" fill="#fff">${[0, 1, 2].map((i) => `<circle class="k-br" cx="74" cy="122" r="${7 - i}" style="animation-delay:${i * 0.22}s"/>`).join("")}</g>` : ""}</g>`;
 }
 
-// ---------- falling and blowing things: one tile, repeated, so it stays light on phones ----------
-const tiles = (cls: string, inner: string, w = 390, h = 440) => { const id = "k-t" + ++uid; return `<g class="${cls}"><g id="${id}">${inner}</g><use href="#${id}" x="${w}"/><use href="#${id}" y="-${h}"/><use href="#${id}" x="${w}" y="-${h}"/><use href="#${id}" class="k-wideonly" x="-${w}"/><use href="#${id}" class="k-wideonly" x="-${w}" y="-${h}"/></g>`; };
+// ---------- falling and blowing things: one tile, repeated ----------
+const air = (cls: string, paint: string, inner: string) => `<air class="k-air ${cls}" ${paint}>${inner}</air>`;
 const snowTile = (n: number, seed: number, a: number, b: number) => { const r = seeded(seed); return times(n, () => `<circle cx="${f1(r(0, 390))}" cy="${f1(r(0, 440))}" r="${f1(r(a, b))}"/>`); };
 const lineTile = (n: number, seed: number, dx: number, dy: number, w: number) => { const r = seeded(seed); return `<path d="${times(n, () => { const l = r(0.6, 1.3); return `M${f1(r(0, 390))} ${f1(r(0, 440))}l${f1(dx * l)} ${f1(dy * l)}`; })}" fill="none" stroke-width="${w}" stroke-linecap="round"/>`; };
 
@@ -66,20 +69,19 @@ ${[[-320, 270, 90], [-262, 276, 116], [-190, 268, 84], [-120, 276, 108], [-52, 2
 <g><path d="M232 290 L322 158 L412 290Z" fill="#C8772B"/><path d="M322 158 L412 290 H352Z" fill="#9C5720"/><path d="M322 172 L272 290 H372Z" fill="#2B1B12"/><path class="k-onlylit" d="M322 172 L272 290 H372Z" fill="#FFB648" opacity=".55"/><path d="M322 158 l0 -9" stroke="#E9C48D" stroke-width="3" stroke-linecap="round"/><path d="M322 150 l13 4 l-13 5z" fill="#E2453C"/></g>
 ${ground("276 Q-180 262 0 272 T360 268 T750 274", "#14573F", "#08291F")}
 ${times(26, (i) => { const x = -340 + i * 42; return x > 150 && x < 390 ? "" : `<path d="M${x} 296 q2 -9 -3 -13 M${x + 3} 296 q0 -10 4 -15 M${x + 6} 296 q3 -6 8 -8" stroke="#1E7352" stroke-width="2" fill="none" stroke-linecap="round"/>`; })}
-<g class="k-flies k-onlylit">${[[176, 214], [236, 186], [262, 150], [150, 190], [378, 240]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2" fill="#E8FF9A" style="animation-delay:-${i * 0.9}s"/>`).join("")}</g>
+<g class="k-flies k-onlylit">${[[176, 214], [236, 186], [262, 150], [150, 190], [378, 240]].map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="2" class="k-fy" fill="#E8FF9A" style="animation-delay:-${i * 0.9}s"/>`).join("")}</g>
 ${glow(FX, FY - 16, 125)}${logs(FX, FY)}${smoke(FX, FY - 14)}${flame(FX, FY - 2, 44, 1)}${embers(FX, FY - 26, 7)}${sparks(FX, FY - 24)}
 ${kiki(KX, KY, KS, { breath: true, left: `<g class="k-onlylit"><path d="M46 186 L46 262" stroke="#8B5A33" stroke-width="5" stroke-linecap="round"/><rect x="36" y="244" width="20" height="24" rx="7" fill="#FFF6EA"/><path d="M36 256 h20 v5 a7 7 0 0 1 -7 7 h-6 a7 7 0 0 1 -7 -7z" fill="#D9995A"/></g>` })}` },
 
   { key: "snow", day: "Tuesday", name: "Blizzard", sky: ["#12273F", "#3C6486"],
-    draw: () => `<g class="k-aurora k-onlylit">${([["#5BF0B0", 0], ["#7CC4FF", 26], ["#B79BFF", 48]] as [string, number][]).map(([c, d]) => `<path d="M-360 ${120 + d} Q-220 ${70 + d} -80 ${116 + d} T200 ${104 + d} T480 ${96 + d} T750 ${112 + d} V${150 + d} Q610 ${186 + d} 480 ${150 + d} T200 ${158 + d} T-80 ${168 + d} T-360 ${164 + d}Z" fill="${c}" opacity=".17"/>`).join("")}</g>${stars(40, 8, 150)}
+    draw: () => `<g class="k-aurora k-onlylit">${([["#5BF0B0", 0], ["#7CC4FF", 26], ["#B79BFF", 48]] as [string, number][]).map(([c, d]) => `<path d="M-360 ${120 + d} Q-220 ${70 + d} -80 ${116 + d} T200 ${104 + d} T480 ${96 + d} T750 ${112 + d} V${150 + d} Q610 ${186 + d} 480 ${150 + d} T200 ${158 + d} T-80 ${168 + d} T-360 ${164 + d}Z" class="k-au" fill="${c}" opacity=".17"/>`).join("")}</g>${stars(40, 8, 150)}
 <path d="M-360 250 L-270 168 L-200 226 L-110 150 L-20 230 L60 176 L130 232 L210 160 L300 232 L400 158 L500 236 L590 170 L680 232 L750 190 V310 H-360Z" fill="#33597A"/><path d="M-110 150 l-26 22 l14 -2 l10 10 l12 -10 l16 4z M210 160 l-28 25 l16 -3 l10 11 l12 -11 l16 4z M400 158 l-26 23 l14 -2 l12 10 l12 -10 l16 5z M60 176 l-20 16 l12 -2 l8 8 l10 -8 l12 3z" fill="#DCEBF7"/>
 <g class="k-sway">${[[-300, 280, 100], [-230, 284, 76], [-150, 282, 110], [-60, 284, 84], [150, 276, 62], [430, 284, 112], [520, 280, 84], [610, 284, 104]].map(([x, y, h]) => pine(x, y, h, "#DDEBF6", "#2C5B62")).join("")}</g>
 <g><path d="M230 292 A92 92 0 0 1 414 292Z" fill="#CFE2F0"/><path d="M322 200 A92 92 0 0 1 414 292 H340Z" fill="#AECADF"/><path d="M246 256 H398 M236 276 H408 M262 234 H382 M322 200 V234 M290 234 V256 M354 234 V256 M270 256 V276 M322 256 V276 M374 256 V276" stroke="#93B4CD" stroke-width="2" fill="none"/></g>
 ${ground("282 Q-220 264 -60 278 T230 272 T480 280 T750 270", "#EAF4FB", "#7FA6C2")}
 ${glow(FX, FY - 16, 120)}${logs(FX, FY, true)}${flame(FX, FY - 2, 44, 2)}${embers(FX, FY - 26, 6, 9)}${sparks(FX, FY - 24)}
 ${kiki(KX, KY, KS, { breath: true, hat: `<g class="k-cap-snow"><path d="M54 56 Q62 18 100 22 Q140 18 147 56 Q134 46 122 54 Q110 44 98 54 Q84 44 74 55 Q64 48 54 56Z" fill="#F6FBFF"/><path d="M58 53 Q66 28 96 27 Q78 34 72 50Z" fill="#fff"/></g>`, front: `<path d="M56 116 Q100 142 144 116 Q148 126 142 133 Q100 156 58 133 Q52 126 56 116Z" fill="#E2453C"/><path d="M76 126 l-3 12 M100 131 v13 M124 126 l3 12" stroke="#FFC83D" stroke-width="4"/><g class="k-tails"><path d="M138 128 Q160 134 178 124 T214 130 L212 144 Q194 138 178 142 T136 142Z" fill="#CC3A32"/><path d="M196 126 l-2 14 M206 128 l-2 14" stroke="#FFC83D" stroke-width="4"/></g><path class="k-drift" d="M34 214 Q46 184 74 200 Q100 184 128 200 Q158 184 170 214Z" fill="#F2F8FD"/>` })}
-<g class="k-weather" fill="#fff">${tiles("k-snowA", snowTile(46, 4, 1.3, 3))}${tiles("k-snowB", snowTile(30, 6, 0.8, 1.7))}</g><g class="k-calm" fill="#fff">${tiles("k-snowC", snowTile(20, 12, 1.2, 2.6))}</g>
-<g class="k-weather k-gust" stroke="#fff" opacity=".5">${tiles("k-gustA", lineTile(9, 5, -64, 5, 1.6))}</g>` },
+<g class="k-weather">${air("k-snowA", `fill="#fff"`, snowTile(46, 4, 1.3, 3))}${air("k-snowB", `fill="#fff"`, snowTile(30, 6, 0.8, 1.7))}${air("k-gustA", `stroke="#fff" opacity=".5"`, lineTile(9, 5, -64, 5, 1.6))}</g><g class="k-calm">${air("k-snowC", `fill="#fff"`, snowTile(20, 12, 1.2, 2.6))}</g>` },
 
   { key: "rain", day: "Wednesday", name: "Rainy night", sky: ["#0C1A33", "#27466A"],
     draw: () => `${stars(46, 11, 150)}<g class="k-onlylit">${moon(222, 150, 13, "#14294A")}</g><rect class="k-bolt" x="-360" y="-200" width="1110" height="740" fill="#DCE9FF"/>
@@ -87,21 +89,21 @@ ${kiki(KX, KY, KS, { breath: true, hat: `<g class="k-cap-snow"><path d="M54 56 Q
 ${[[-310, 1], [-190, 1.2], [-60, 0.9], [404, 1.25], [520, 1], [640, 1.2]].map(([x, s]) => `<g transform="translate(${x} 284) scale(${s})"><path d="M-3 0 Q0 -46 4 -78 L9 -78 Q6 -40 7 0Z" fill="#2B3B3A"/><g class="k-palm" fill="#1F5A4C">${[-150, -112, -68, -28, 6, 172].map((a) => `<path d="M0 0 Q26 -17 54 4 Q26 -3 0 6Z" transform="translate(6 -78) rotate(${a})"/>`).join("")}</g></g>`).join("")}
 <g class="k-clouds" fill="#50678A">${[[-250, 74, 1.2], [-70, 62, 1.35], [120, 70, 1], [330, 60, 1.35], [560, 70, 1.3]].map(([x, y, s]) => `<path transform="translate(${x} ${y}) scale(${s})" d="M-70 14 a20 20 0 0 1 14 -34 a30 30 0 0 1 56 -8 a24 24 0 0 1 42 12 a18 18 0 0 1 14 30z"/>`).join("")}</g>
 ${ground("282 Q-200 270 0 278 T380 274 T750 280", "#2D5A4E", "#10292F")}
-<g><ellipse cx="156" cy="303" rx="30" ry="5" fill="#4C7BA0" opacity=".7"/><ellipse cx="-110" cy="300" rx="52" ry="7" fill="#4C7BA0" opacity=".6"/><ellipse cx="480" cy="300" rx="56" ry="7" fill="#4C7BA0" opacity=".6"/><g class="k-weather" fill="none" stroke="#CFE4FA" stroke-width="1.5">${[[150, 302], [166, 304], [-126, 299], [-92, 302], [470, 300], [500, 301]].map(([x, y], i) => `<ellipse class="k-ring" cx="${x}" cy="${y}" rx="10" ry="2.8" style="animation-delay:-${i * 0.31}s"/>`).join("")}</g></g>
+<g><ellipse cx="156" cy="303" rx="30" ry="5" fill="#4C7BA0" opacity=".7"/><ellipse cx="-110" cy="300" rx="52" ry="7" fill="#4C7BA0" opacity=".6"/><ellipse cx="480" cy="300" rx="56" ry="7" fill="#4C7BA0" opacity=".6"/><g class="k-weather" fill="none" stroke="#CFE4FA" stroke-width="1.5">${[[150, 302], [166, 304], [-126, 299], [-92, 302], [470, 300], [500, 301]].map(([x, y], i) => `<ellipse class="k-ring" cx="${x}" cy="${y}" rx="10" ry="2.8" style="transform-origin:${x}px ${y}px;animation-delay:-${i * 0.31}s"/>`).join("")}</g></g>
 ${glow(FX, FY - 16, 120)}${logs(FX, FY)}${smoke(FX, FY - 14)}${flame(FX, FY - 2, 44, 3)}${embers(FX, FY - 26, 6, 13)}${sparks(FX, FY - 24)}
 <g class="k-frog k-onlylit" transform="translate(163 298)"><ellipse cx="0" cy="1" rx="13" ry="3" fill="#000" opacity=".25"/><path d="M-12 0 Q-14 -13 0 -14 Q14 -13 12 0Z" fill="#5CBF4A"/><circle cx="-6" cy="-14" r="4.6" fill="#5CBF4A"/><circle cx="6" cy="-14" r="4.6" fill="#5CBF4A"/><circle cx="-6" cy="-14.5" r="2.4" fill="#12261C"/><circle cx="6" cy="-14.5" r="2.4" fill="#12261C"/><path d="M-5 -6 Q0 -2.500 5 -6" stroke="#12261C" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>
 ${kiki(KX, KY, KS, { breath: true, front: `<g class="k-brolly" transform="translate(5 72)"><g class="k-tilt"><path d="M0 -118 V26 q0 11 -10 11 q-9 0 -9 -9" stroke="#D9C2A0" stroke-width="5.500" fill="none" stroke-linecap="round"/><path d="M-94 -46 Q-86 -118 0 -122 Q86 -118 94 -46 Q78 -58 62 -46 Q47 -60 31 -47 Q15 -60 0 -47 Q-15 -60 -31 -47 Q-47 -60 -62 -46 Q-78 -58 -94 -46Z" fill="#FFC83D"/><path d="M0 -122 Q86 -118 94 -46 Q78 -58 62 -46 Q50 -100 0 -122Z M0 -122 Q-34 -98 -31 -47 Q-15 -60 0 -47 Q15 -60 31 -47 Q34 -98 0 -122Z" fill="#E09B12"/><path d="M0 -122 v-9" stroke="#D9C2A0" stroke-width="5" stroke-linecap="round"/></g><g class="k-grip"><path d="M-9 -9 Q0 -14 9 -8 Q13 0 9 9 Q0 14 -9 9 Q-13 0 -9 -9Z" fill="${C.wing}"/><path d="M-9 -3 Q0 -6 10 -2 M-9 4 Q0 1 10 4" stroke="${C.wingD}" stroke-width="2.400" fill="none" stroke-linecap="round"/></g></g>` })}
-<g class="k-weather" stroke="#BFD9F5" opacity=".8">${tiles("k-rainA", lineTile(54, 21, -5, 22, 1.7))}${tiles("k-rainB", lineTile(34, 23, -4, 15, 1.1))}</g>` },
+<g class="k-weather">${air("k-rainA", `stroke="#BFD9F5" opacity=".8"`, lineTile(54, 21, -5, 22, 1.7))}${air("k-rainB", `stroke="#BFD9F5" opacity=".8"`, lineTile(34, 23, -4, 15, 1.1))}</g>` },
 
   { key: "dust", day: "Thursday", name: "Harmattan", sky: ["#3A2415", "#A0642B"],
     draw: () => `<g class="k-onlylit"><rect x="-360" y="-200" width="1110" height="740" fill="url(#k-dusk)"/>${stars(30, 17, 120)}</g><circle class="k-sun" cx="178" cy="226" r="30" fill="#FFD98A"/>
 <path d="M-360 262 Q-200 236 -40 254 T260 246 T520 256 T750 240 V320 H-360Z" fill="#7A4A22"/>
 ${[[334, 1], [-250, 1.05], [560, 0.9]].map(([x, s]) => `<g transform="translate(${x} 288) scale(${s})" fill="#3B2314"><path d="M-30 2 Q-19 -30 -23 -72 Q-46 -90 -62 -92 Q-44 -98 -26 -88 Q-32 -108 -50 -120 Q-26 -114 -14 -94 Q-10 -122 -20 -138 Q-2 -122 0 -96 Q10 -118 28 -126 Q16 -108 12 -92 Q32 -106 58 -104 Q36 -96 22 -74 Q19 -30 30 2Z"/><g fill="#5E6B2E">${[[-62, -94, 15, 8], [-48, -121, 16, 9], [-18, -139, 18, 9], [30, -128, 17, 9], [58, -106, 16, 8]].map(([a, b, c, d]) => `<ellipse cx="${a}" cy="${b}" rx="${c}" ry="${d}"/><ellipse cx="${a + 9}" cy="${b + 4}" rx="${c * 0.7}" ry="${d * 0.7}" fill="#4B5724"/>`).join("")}</g></g>`).join("")}
 ${ground("282 Q-220 268 -40 280 T260 274 T500 280 T750 272", "#B9793A", "#4B2C16")}
-<g class="k-grass" stroke="#D9A85A" stroke-width="2.200" fill="none" stroke-linecap="round">${times(24, (i) => { const x = -340 + i * 46; return x > 165 && x < 385 ? "" : `<g class="k-blade" style="animation-delay:-${(i % 5) * 0.2}s"><path d="M${x} 299 q-1 -13 -8 -21 M${x + 4} 299 q0 -16 -4 -26 M${x + 8} 299 q2 -12 -2 -20"/></g>`; })}</g>
+<g class="k-grass" stroke="#D9A85A" stroke-width="2.200" fill="none" stroke-linecap="round">${times(5, (g) => `<g class="k-blade" style="animation-delay:-${f1(g * 0.2)}s"><path d="${times(24, (i) => { const x = -340 + i * 46; return i % 5 !== g || (x > 165 && x < 385) ? "" : `M${x} 299 q-1 -13 -8 -21 M${x + 4} 299 q0 -16 -4 -26 M${x + 8} 299 q2 -12 -2 -20 `; })}"/></g>`)}</g>
 ${glow(FX, FY - 16, 120)}${logs(FX, FY)}${smoke(FX, FY - 14)}${flame(FX, FY - 2, 44, 4)}${embers(FX, FY - 26, 6, 17)}${sparks(FX, FY - 24)}
 ${kiki(KX, KY, KS, { hat: `<g><path d="M48 72 Q46 22 100 22 Q154 22 152 72 Q144 48 100 47 Q56 48 48 72Z" fill="#F3E3C3"/><path d="M52 58 Q70 34 112 30 M60 48 Q90 28 132 36 M146 58 Q130 40 104 40" stroke="#D3B98A" stroke-width="3" fill="none" stroke-linecap="round"/><g class="k-tails"><path d="M146 58 Q166 62 180 54 T212 62 L208 78 Q190 72 176 76 T146 74Z" fill="#E5CFA4"/></g></g>`, front: `<path d="M50 118 Q100 146 150 118 Q160 150 154 170 Q100 194 46 170 Q40 150 50 118Z" class="k-onlycold" fill="#F3E3C3"/><path class="k-onlycold" d="M62 134 Q100 156 138 134 M58 152 Q100 174 142 152" stroke="#D3B98A" stroke-width="3" fill="none"/>` })}
-<g class="k-weather">${tiles("k-dustA", `<g fill="#F0C98A" opacity=".55">${snowTile(50, 31, 0.8, 2.200)}</g>`)}<g stroke="#F3D7A4" opacity=".5">${tiles("k-dustB", lineTile(16, 33, -80, 4, 2.200))}</g><rect x="-360" y="-200" width="1110" height="740" fill="#C98B45" opacity=".17"/></g>
+<g class="k-weather">${air("k-dustA", `fill="#F0C98A" opacity=".55"`, snowTile(50, 31, 0.8, 2.2))}${air("k-dustB", `stroke="#F3D7A4" opacity=".5"`, lineTile(16, 33, -80, 4, 2.2))}<rect x="-360" y="-200" width="1110" height="740" fill="#C98B45" opacity=".17"/></g>
 <g class="k-tumble k-onlycold"><g class="k-roll"><circle r="13" fill="none" stroke="#7B5327" stroke-width="2"/><path d="M-12 -4 Q0 10 12 -5 M-9 9 Q2 -12 9 9 M-13 2 Q0 -8 13 4 M0 -13 Q-8 0 2 13" stroke="#7B5327" stroke-width="2" fill="none"/></g></g>` },
 
   { key: "nepa", day: "Friday", name: "No light", sky: ["#0B0F22", "#1C2342"],
@@ -129,7 +131,7 @@ ${glow(FX, FY - 40, 120)}
 ${flame(FX - 14, FY - 28, 22, 6)}${flame(FX + 14, FY - 28, 22, 7)}
 <g transform="translate(${FX} ${FY})"><path d="M-38 -38 H38 Q36 -10 0 -10 Q-36 -10 -38 -38Z" fill="#5A6070"/><path d="M4 -38 H38 Q36 -10 0 -10 Q14 -20 4 -38Z" fill="#444A58"/><rect class="k-coal" x="-32" y="-37" width="64" height="7" rx="3.500" fill="#FF7A1A"/><path d="M-41 -39 H41" stroke="#A9B4C6" stroke-width="3.500" stroke-linecap="round"/>
 ${[-20, 6].map((x, i) => `<g class="k-cob" transform="translate(${x} -47) rotate(${i ? 5 : -5})"><path d="M-19 -5 Q-26 0 -19 6 L-10 5 V-5Z" fill="#7DB356"/><rect x="-14" y="-7" width="34" height="14" rx="7" fill="#FFD75A"/><path d="M-6 -6 V6 M1 -6.500 V6.500 M8 -6.500 V6.500 M14 -5 V5 M-13 0 H19" stroke="#E0A526" stroke-width="1.300"/><g class="k-onlylit" fill="#8A4B16"><circle cx="-4" cy="-3" r="2.300"/><circle cx="5" cy="2.500" r="2.600"/><circle cx="12" cy="-3" r="2.200"/><circle cx="-8" cy="3" r="1.800"/></g></g>`).join("")}</g>
-<g class="k-steam" fill="none" stroke="#fff" stroke-linecap="round">${[-18, 2, 20].map((d, i) => `<path d="M${FX + d} ${FY - 58} q-7 -11 0 -21 t0 -20" stroke-width="3.600" style="animation-delay:-${i * 0.8}s"/>`).join("")}</g>${embers(FX, FY - 48, 6, 43)}${sparks(FX, FY - 50)}
+<g class="k-steam" fill="none" stroke="#fff" stroke-linecap="round">${[-18, 2, 20].map((d, i) => `<path class="k-pf" d="M${FX + d} ${FY - 58} q-7 -11 0 -21 t0 -20" stroke-width="3.600" style="animation-delay:-${i * 0.8}s"/>`).join("")}</g>${embers(FX, FY - 48, 6, 43)}${sparks(FX, FY - 50)}
 ${kiki(KX + 5, KY + 2, KS, { stand: true, left: `<g class="k-fan"><path d="M50 184 L50 214" stroke="#8B5A33" stroke-width="6" stroke-linecap="round"/><path d="M50 206 Q14 218 16 250 Q50 268 84 250 Q86 218 50 206Z" fill="#E8C37A"/><path d="M50 210 V258 M50 210 L30 254 M50 210 L70 254 M50 210 L18 244 M50 210 L82 244" stroke="#B98A3E" stroke-width="2.500"/><path d="M16 250 Q50 268 84 250" stroke="#E2453C" stroke-width="5" fill="none" stroke-linecap="round"/></g>`, front: `<g class="k-onlycold k-growl" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M70 164 q5 -7 10 0 t10 0"/><path d="M112 172 q5 -7 10 0 t10 0"/></g>` })}` },
 
   { key: "balloon", day: "Sunday", name: "Lift-off", sky: ["#152457", "#C46A5C"],
@@ -152,5 +154,5 @@ const GRADIENTS = `<defs><radialGradient id="k-gl"><stop offset="0" stop-color="
 export const sceneOf = (day: string) => SCENES[(new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7];
 export function drawScene(key: string) {
   uid = 0;
-  return GRADIENTS + SCENES.find((s) => s.key === key)!.draw();
+  return toLayers(GRADIENTS + SCENES.find((s) => s.key === key)!.draw());
 }

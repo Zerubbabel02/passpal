@@ -4,6 +4,9 @@ import type { NextConfig } from "next";
 const OLD_HOSTS = ["passpal-app.vercel.app", "passpal-v2.vercel.app"];
 
 const nextConfig: NextConfig = {
+  // The tabs are fetched ahead of time and kept for 30 minutes (Next's own 5 made them slow again), so a tap opens them at once.
+  // Home and Profile bring their numbers up to date by themselves (lib/useFresh.ts); the other tabs always did.
+  experimental: { staleTimes: { static: 1800 } },
   async headers() {
     return [
       {

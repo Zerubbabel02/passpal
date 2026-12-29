@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon, TabIcon } from "./Icon";
 import { Avatar, KikiFace } from "./Kiki";
-import { NAV_ITEMS, navActive } from "./nav";
+import { NAV_ITEMS, navActive, useTapped } from "./nav";
 import { useInstall } from "./InstallApp";
 
 const EXTRA = [
@@ -16,6 +16,7 @@ const EXTRA = [
 // the bottom tab bar. Same five places as the tab bar, plus quick links that sit inside Profile on phones.
 export default function SideNav({ name, avatar }: { name: string; avatar: string | null }) {
   const path = usePathname();
+  const [tapped, tap] = useTapped(path);
   const app = useInstall();
   return (
     <>
@@ -25,9 +26,9 @@ export default function SideNav({ name, avatar }: { name: string; avatar: string
         <span className="word f" style={{ fontSize: 24, fontWeight: 700 }}>PassPal</span>
       </Link>
       {NAV_ITEMS.map(([k, label, href, col]) => {
-        const on = navActive(path, k, href) && !EXTRA.some((e) => path.startsWith(e[3]));
+        const on = tapped ? tapped === href : navActive(path, k, href) && !EXTRA.some((e) => path.startsWith(e[3]));
         return (
-          <Link key={k} href={href} prefetch className={`snav${on ? " on" : ""}`} style={{ ["--tc" as string]: col }} aria-current={on ? "page" : undefined}>
+          <Link key={k} href={href} prefetch onClick={tap(href)} className={`snav${on ? " on" : ""}`} style={{ ["--tc" as string]: col }} aria-current={on ? "page" : undefined}>
             <TabIcon name={k} active={on} size={30} />
             <span className="lbl-short">{label}</span><span className="lbl-full">{label}</span>
           </Link>
@@ -35,7 +36,7 @@ export default function SideNav({ name, avatar }: { name: string; avatar: string
       })}
       <div className="snav-sep" />
       {EXTRA.map(([ic, full, short, href, col]) => {
-        const on = path === href || path.startsWith(href + "/");
+        const on = tapped ? false : path === href || path.startsWith(href + "/");
         return (
           <Link key={href} href={href} className={`snav${on ? " on" : ""}`} style={{ ["--tc" as string]: col }} aria-current={on ? "page" : undefined} title={full}>
             <span style={{ width: 30, height: 30, display: "grid", placeItems: "center" }}><Icon name={ic} size={22} /></span>
