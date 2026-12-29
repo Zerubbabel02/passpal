@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy policy - PassPal" };
+export const metadata: Metadata = { title: "Privacy policy - PassPal", alternates: { canonical: "/privacy" } };
 
 const CONTACT = "hello@passpal.ng";
 const UPDATED = "25 December 2026";
