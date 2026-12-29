@@ -42,7 +42,7 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - AI calls: Haiku 5.5 with `effort` low (medium for marking). Haiku 4.5 rejects `effort`, so `effort()` omits it for that model. Keep `parseJson()` as the fallback after structured outputs.
 
 ## Sign-in
-- Methods: Google OAuth (PKCE), Supabase native passkeys (`signInWithPasskey`, `registerPasskey`, `auth.passkey.*`, plus conditional-UI autofill on the email box), email magic link, 8-digit email OTP. The login page reads `/auth/v1/settings` to show Google/passkey buttons only when enabled.
+- Methods: Google OAuth (PKCE), Supabase native passkeys (`signInWithPasskey`, `registerPasskey`, `auth.passkey.*`, plus conditional-UI autofill on the email box), email magic link, 6-digit email OTP (length set in Supabase; the box takes 6 to 10). The login page reads `/auth/v1/settings` to show Google/passkey buttons only when enabled.
 - Passkeys are bound to RP id `passpal.ng` (Supabase `webauthn_rp_id`, moved from `passpal-app.vercel.app` on 29 Oct 2026, so older passkeys had to be added again), so they only work on that host (`NEXT_PUBLIC_PASSKEY_HOST`). The main address is https://passpal.ng; passpal-app.vercel.app still serves the same app.
 - "Keep me signed in": @supabase/ssr forces 400-day cookies, so `src/lib/remember.ts` gives auth cookies a rolling 2-hour lifetime when the `pp-remember=0` cookie is set (session-only cookies survive on phones). Applied in the browser client, the server client (incl. `/auth/callback`) and `proxy.ts`; the proxy re-sends pp-remember as an HTTP cookie (Safari caps script cookies at 7 days). `OwnerGuard` wipes local data when a different user signs in on the device.
 - PKCE: `appendPkceFlowIdToRedirects` is on; `/auth/callback` passes `sb_flow_id` to exchangeCodeForSession. Expired email links arrive as ?error=...&error_code=otp_expired.
@@ -148,7 +148,7 @@ Optional env vars for tutoring: `DAILY_API_KEY` (in-app calls, with `DAILY_ROOMS
 - Route `params` are Promises: use `use(params)` in client pages. Read the query string in an effect, not with `useSearchParams`.
 - Fonts are files in `public/fonts` with `@font-face` at the top of `globals.css` (next/font/google fails offline; moving off the Google `<link>` removed two connections but did not measurably speed up first visits). Don't preload them: on a slow connection that made first paint 200 to 400 ms slower.
 - Free Supabase projects pause after about a week idle (the cron in `vercel.json` pings `/api/keepalive`).
-- Magic links redirect to localhost until Supabase Site URL and Redirect URLs are set. The installed iPhone app needs the emailed code (8 digits here; the email templates include `{{ .Token }}`).
+- Magic links redirect to localhost until Supabase Site URL and Redirect URLs are set. The installed iPhone app needs the emailed code (6 digits; the email templates include `{{ .Token }}`).
 - Vercel request bodies max out around 4.5 MB: `/api/extract` takes files up to 4 MB (photos are shrunk in the browser). Library files go straight to Supabase Storage with signed upload URLs instead, so they can be 15 MB.
 - Tailwind's reset makes SVGs `display: block` and removes list bullets: put an icon and its text in a flex row, and give lists `listStyle: "disc"`.
 - Grid items with long unbreakable text need `min-width: 0`, or they push the page wider than the phone.

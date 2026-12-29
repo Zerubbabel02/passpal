@@ -235,7 +235,7 @@ export default function Login() {
       ) : (
         <form onSubmit={verify} className="w-full flex flex-col lg-list">
           <input className="inp f" style={{ textAlign: "center", fontSize: 24, letterSpacing: 8 }} inputMode="numeric" autoComplete="one-time-code"
-            maxLength={10} placeholder="12345678" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Sign-in code" />
+            maxLength={10} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} aria-label="Sign-in code" />
           {msg && <p className="xs b8" style={{ color: "var(--tail)" }}>{msg}</p>}
           {note && <p className="xs b8" style={{ color: "var(--p)", textAlign: "center" }}>{note}</p>}
           <button className="btn" disabled={code.length < 6 || st === "checking"}>{st === "checking" ? "Checking..." : "Continue"}</button>
